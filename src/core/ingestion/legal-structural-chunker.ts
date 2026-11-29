@@ -33,6 +33,7 @@
  *   - Deterministic SHA-256 Chunk Hash for citation verification (REG-AI-05)
  */
 
+import * as crypto from "node:crypto";
 import {
   LEGAL_RESOURCE_MASTER_CORPUS,
   type LegalResourceMasterRecord,
@@ -40,18 +41,10 @@ import {
 import type { LegalAuthorityTier } from "../graph/graph-schema";
 
 function computeDeterministicHexHash(input: string, seedHex: string): string {
-  let h1 = 0xdeadbeef ^ input.length;
-  let h2 = 0x41c6ce57 ^ input.length;
-  for (let i = 0; i < input.length; i++) {
-    const ch = input.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  const p1 = (h1 >>> 0).toString(16).padStart(8, "0");
-  const p2 = (h2 >>> 0).toString(16).padStart(8, "0");
-  return `${p1}${p2}${(seedHex || "").slice(0, 48).padEnd(48, "0")}`.slice(0, 64);
+  return crypto
+    .createHash("sha256")
+    .update(`${seedHex || ""}:${input}`, "utf8")
+    .digest("hex");
 }
 
 export type LegalDocumentArchetype =
@@ -117,7 +110,11 @@ export interface LegalStructuralChunk {
   section_or_clause_label: string; // e.g., "มาตรา 8", "ข้อ 4", "ฎีกาที่ 575/2560 (คำวินิจฉัย)"
   title_th: string;
   title_en: string;
-  chapeau_context: string; // Governing lead-in clause preserved when sub-chunking
+  chapeau_context: string; // Governing lead-in clause preserved separately from verbatim raw_text
+  parent_provision_ref?: string;
+  dependent_conditions_or_exceptions?: string[];
+  linked_amendment_notes?: string[];
+  verbatim_span_preserved?: true;
   raw_text: string;
   contextualized_text: string; // Prepended with full legal provenance header for Vector + BM25 Hybrid RAG
   extracted_citations: string[];
@@ -242,7 +239,8 @@ export function extractLegalCitations(text: string, fallbackProvisions: string):
   const norm = normalizeThaiDigits(text + " " + fallbackProvisions);
   const found = new Set<string>();
 
-  const matraRegex = /(?:มาตรา|ม\.)\s*(\d+(?:\/\d+)?(?:\s*(?:ทวิ|ตรี|จัตวา|เบญจ|ฉ|สัตต|อัฐ|นพ))?(?:\s*\(\d+\))?)/g;
+  const matraRegex =
+    /(?:มาตรา|ม\.)\s*(\d+(?:\/\d+)?(?:\s*(?:อัฏฐารส|อัฐารส|สัตตรส|เอกาทศ|ทวาทศ|ปัณรส|จตุทศ|เตรส|โสฬส|จัตวา|เบญจ|สัตต|ทวิ|ตรี|อัฐ|นว|นพ|ทศ|ฉ))?(?:\s*\(\d+\))?)/g;
   let m: RegExpExecArray | null;
   while ((m = matraRegex.exec(norm)) !== null) {
     found.add(`มาตรา ${m[1].trim()}`);
@@ -274,14 +272,25 @@ export function extractLegalCitations(text: string, fallbackProvisions: string):
 }
 
 const THAI_SUBSECTION_SUFFIX_MAP: Record<string, string> = {
-  ทวิ: "bis",
-  ตรี: "ter",
-  จัตวา: "quater",
-  เบญจ: "quinquies",
-  ฉ: "sexies",
-  สัตต: "septies",
-  อัฐ: "octies",
+  อัฏฐารส: "octodecies",
+  อัฐารส: "octodecies",
+  สัตตรส: "septendecies",
+  โสฬส: "sedecies",
+  ปัณรส: "quindecies",
+  จตุทศ: "quattuordecies",
+  เตรส: "tredecies",
+  ทวาทศ: "duodecies",
+  เอกาทศ: "undecies",
+  ทศ: "decies",
+  นว: "novies",
   นพ: "novies",
+  อัฐ: "octies",
+  สัตต: "septies",
+  ฉ: "sexies",
+  เบญจ: "quinquies",
+  จัตวา: "quater",
+  ตรี: "ter",
+  ทวิ: "bis",
 };
 
 function normalizeSectionToken(raw: string): string {
@@ -346,7 +355,9 @@ export function deriveCanonicalProvisionKey(
     record.code
   );
   const normLabel = normalizeThaiDigits(sectionLabel);
-  const matraMatch = normLabel.match(/(?:มาตรา|ม\.|Section|Sec\.)\s*(\d+(?:\/\d+)?(?:\s*(?:ทวิ|ตรี|จัตวา|เบญจ|bis|ter|quater))?)/i);
+  const matraMatch = normLabel.match(
+    /(?:มาตรา|ม\.|Section|Sec\.)\s*(\d+(?:\/\d+)?(?:\s*(?:อัฏฐารส|อัฐารส|สัตตรส|เอกาทศ|ทวาทศ|ปัณรส|จตุทศ|เตรส|โสฬส|จัตวา|เบญจ|สัตต|ทวิ|ตรี|อัฐ|นว|นพ|ทศ|ฉ|bis|ter|quater))?)/i
+  );
   if (matraMatch) {
     return `th:${slug}#sec:${normalizeSectionToken(matraMatch[1])}`;
   }
@@ -521,6 +532,181 @@ export function detectStructuralUnitType(
   return "REGULATORY_CLAUSE_KHO";
 }
 
+const CHUNKER_AMENDMENT_OR_NOTE_LINE_RE =
+  /^\s*\(\s*(?:แก้ไขเพิ่มเติมโดย|ความเดิม(?:ถูกยกเลิก)?|เพิ่มความโดย|ยกเลิกโดย|เพิ่มเติมโดย|พระราชบัญญัติ\s*แก้ไขเพิ่มเติม|พระราชกำหนด\s*แก้ไขเพิ่มเติม|ประกาศของคณะปฏิวัติ|ดู|ประกาศกรมสรรพากร|ประกาศอธิบดีกรมสรรพากร|พระราชกฤษฎีกา|พระราชกฤษฏีกา|กฎกระทรวง|คำสั่งกรมสรรพากร|คำวินิจฉัยของคณะกรรมการ)/;
+
+const CHUNKER_AMENDMENT_NOTE_ONLY_RE =
+  /^\s*\(\s*(?:แก้ไขเพิ่มเติมโดย|ความเดิม(?:ถูกยกเลิก)?|เพิ่มความโดย|ยกเลิกโดย|เพิ่มเติมโดย|พระราชบัญญัติ\s*แก้ไขเพิ่มเติม|พระราชกำหนด\s*แก้ไขเพิ่มเติม|ประกาศของคณะปฏิวัติ)/;
+
+const CHUNKER_NUMBERED_SUBITEM_RE = /^\s*(?:["“”']\s*)?\((\d+(?:\/\d+)?(?:\s*(?:ทวิ|ตรี|จัตวา))?)\)/;
+const CHUNKER_THAI_LETTER_SUBITEM_RE = /^\s*(?:["“”']\s*)?\(([ก-ฮ])\)/;
+
+interface ChunkRawSegment {
+  sectionLabel: string;
+  hierarchyPath: string;
+  chapeau: string;
+  parentProvisionRef: string;
+  dependentConditions: string[];
+  linkedAmendmentNotes: string[];
+  body: string;
+}
+
+function extractInlineConditions(text: string): string[] {
+  const out: string[] = [];
+  const patterns: RegExp[] = [
+    /(ภายใต้บังคับ(?:มาตรา|ข้อ|บทบัญญัติ)[^\n]{0,120})/,
+    /(เว้นแต่[^\n]{10,300})/,
+    /(ทั้งนี้\s*(?:เฉพาะ|เว้นแต่|ไม่รวมถึง|มิให้|ต้อง|ตามหลักเกณฑ์)[^\n]{8,240})/,
+  ];
+  for (const re of patterns) {
+    const m = text.match(re);
+    if (m && m[1]) {
+      const cleaned = m[1].trim();
+      if (cleaned.length >= 12 && !out.includes(cleaned)) {
+        out.push(cleaned);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Sub-chunks a long statutory section or notification clause while:
+ * 1. Keeping every parenthetical amendment/repeal note bound directly to the clause it qualifies
+ *    (never emitting a standalone amendment-note-only chunk or splitting a clause from its note).
+ * 2. Preserving governing section chapeau + active parent clause/sub-item lead-in separately in
+ *    `chapeau` and `parentProvisionRef` so verbatim `body` (`raw_text`) stays 100% untouched.
+ */
+function subChunkProvisionKeepingContextAndNotesBound(
+  segText: string,
+  secLabel: string,
+  currentDivision: string,
+  maxChunkChars = 1500
+): ChunkRawSegment[] {
+  const rawLines = segText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+  if (rawLines.length === 0) return [];
+
+  // Step 1: Group lines into atomic units so parenthetical amendment/editorial notes ALWAYS stay
+  // glued to the immediately preceding substantive clause they qualify.
+  const atomicUnits: Array<{
+    text: string;
+    amendmentNotes: string[];
+    numberedMarker: string | null;
+    isThaiLetterSubitem: boolean;
+  }> = [];
+
+  for (const line of rawLines) {
+    const isNote = CHUNKER_AMENDMENT_OR_NOTE_LINE_RE.test(line);
+    const isAmend = CHUNKER_AMENDMENT_NOTE_ONLY_RE.test(line);
+    if (isNote && atomicUnits.length > 0) {
+      const prev = atomicUnits[atomicUnits.length - 1];
+      prev.text = `${prev.text}\n${line}`;
+      if (isAmend) {
+        prev.amendmentNotes.push(line);
+      }
+      continue;
+    }
+    const numMatch = line.match(CHUNKER_NUMBERED_SUBITEM_RE);
+    const letterMatch = line.match(CHUNKER_THAI_LETTER_SUBITEM_RE);
+    atomicUnits.push({
+      text: line,
+      amendmentNotes: isAmend ? [line] : [],
+      numberedMarker: numMatch ? `(${numMatch[1].trim()})` : null,
+      isThaiLetterSubitem: Boolean(letterMatch),
+    });
+  }
+
+  // Step 2: Determine governing section chapeau (first non-note substantive line)
+  const sectionChapeau =
+    atomicUnits.find((u) => !CHUNKER_AMENDMENT_OR_NOTE_LINE_RE.test(u.text))?.text.split("\n")[0] ||
+    rawLines[0];
+
+  // If the entire section fits within maxChunkChars, emit a single atomic segment
+  if (segText.length <= maxChunkChars) {
+    const allNotes = atomicUnits.flatMap((u) => u.amendmentNotes);
+    return [
+      {
+        sectionLabel: secLabel,
+        hierarchyPath: `${currentDivision} > ${secLabel}`,
+        chapeau: sectionChapeau,
+        parentProvisionRef: secLabel,
+        dependentConditions: extractInlineConditions(sectionChapeau),
+        linkedAmendmentNotes: allNotes,
+        body: segText,
+      },
+    ];
+  }
+
+  // Step 3: Pack atomic units into bounded chunks while tracking governing parent clause context
+  const segments: ChunkRawSegment[] = [];
+  let activeNumberedLeadIn: string | null = null;
+  let activeNumberedMarker: string | null = null;
+
+  let curUnits: typeof atomicUnits = [];
+  let curLen = 0;
+  let chunkStartNumberedLeadIn: string | null = null;
+  let chunkStartNumberedMarker: string | null = null;
+
+  const flushChunk = () => {
+    if (curUnits.length === 0) return;
+    const chunkBody = curUnits.map((u) => u.text).join("\n");
+    const firstUnit = curUnits[0];
+    const needsParentNumbered =
+      firstUnit.isThaiLetterSubitem && Boolean(chunkStartNumberedLeadIn);
+    const effectiveChapeau = needsParentNumbered
+      ? `${sectionChapeau}\n${chunkStartNumberedLeadIn}`
+      : sectionChapeau;
+    const parentRef = needsParentNumbered
+      ? `${secLabel} > ${chunkStartNumberedMarker}`
+      : secLabel;
+    const depConditions: string[] = [];
+    for (const c of extractInlineConditions(sectionChapeau)) {
+      if (!depConditions.includes(c)) depConditions.push(c);
+    }
+    if (needsParentNumbered && chunkStartNumberedLeadIn) {
+      for (const c of extractInlineConditions(chunkStartNumberedLeadIn)) {
+        if (!depConditions.includes(c)) depConditions.push(c);
+      }
+    }
+    const notes = curUnits.flatMap((u) => u.amendmentNotes);
+    const unitNum = segments.length + 1;
+    segments.push({
+      sectionLabel: `${secLabel} วรรค ${unitNum}`,
+      hierarchyPath: `${currentDivision} > ${secLabel} > วรรค ${unitNum}`,
+      chapeau: effectiveChapeau,
+      parentProvisionRef: parentRef,
+      dependentConditions: depConditions,
+      linkedAmendmentNotes: notes,
+      body: chunkBody,
+    });
+    curUnits = [];
+    curLen = 0;
+  };
+
+  for (const unit of atomicUnits) {
+    if (curUnits.length > 0 && curLen + unit.text.length + 1 > maxChunkChars) {
+      flushChunk();
+    }
+    if (curUnits.length === 0) {
+      chunkStartNumberedLeadIn = activeNumberedLeadIn;
+      chunkStartNumberedMarker = activeNumberedMarker;
+    }
+    curUnits.push(unit);
+    curLen += unit.text.length + 1;
+
+    if (unit.numberedMarker) {
+      activeNumberedLeadIn = unit.text.split("\n")[0];
+      activeNumberedMarker = unit.numberedMarker;
+    }
+  }
+  flushChunk();
+
+  return segments;
+}
+
 /**
  * Performs Legal Structural & Contextual Chunking on a single LegalResourceMasterRecord
  * (and optional full extracted text if available from PDF/DOCX/TXT).
@@ -538,12 +724,7 @@ export function chunkLegalDocumentRecord(
     ).trim()
   );
 
-  const rawSegments: Array<{
-    sectionLabel: string;
-    hierarchyPath: string;
-    chapeau: string;
-    body: string;
-  }> = [];
+  const rawSegments: ChunkRawSegment[] = [];
 
   if (archetype === "JUDICIAL_DECISION_DEKA") {
     // Split Supreme Court Deka decisions into Facts/Issues vs Reasoning/Holding
@@ -555,12 +736,18 @@ export function chunkLegalDocumentRecord(
         sectionLabel: `${record.code} — ข้อเท็จจริงและประเด็นข้อพิพาท`,
         hierarchyPath: `${record.folder_path} > ${record.code} > ข้อเท็จจริงและกฎหมายที่เกี่ยวข้อง`,
         chapeau: `${record.title_th} (${record.legal_provisions})`,
+        parentProvisionRef: record.code,
+        dependentConditions: [],
+        linkedAmendmentNotes: [],
         body: factsPart || record.summary_th,
       });
       rawSegments.push({
         sectionLabel: `${record.code} — คำวินิจฉัยศาลฎีกา (Holding)`,
         hierarchyPath: `${record.folder_path} > ${record.code} > คำวินิจฉัยศาลฎีกา`,
         chapeau: `${record.title_th} (${record.legal_provisions})`,
+        parentProvisionRef: record.code,
+        dependentConditions: [],
+        linkedAmendmentNotes: [],
         body: holdingPart.slice(0, 2200),
       });
     } else {
@@ -568,6 +755,9 @@ export function chunkLegalDocumentRecord(
         sectionLabel: `${record.code} — คำพิพากษาและหลักกฎหมาย (${record.legal_provisions})`,
         hierarchyPath: `${record.folder_path} > ${record.code}`,
         chapeau: record.title_th,
+        parentProvisionRef: record.code,
+        dependentConditions: [],
+        linkedAmendmentNotes: [],
         body: fullBody.slice(0, 2200),
       });
     }
@@ -589,12 +779,23 @@ export function chunkLegalDocumentRecord(
           currentDivision = `${record.folder_path} > ${divMatch[0].trim()}`;
         }
         const labelMatch = seg.match(
-          /^(?:\[\s*)?((?:มาตรา|ข้อ|Section|Clause|Article)\s*[^\s\]:\n]+(?:\s*(?:ทวิ|ตรี|จัตวา))?)/i
+          /^(?:\[\s*)?((?:มาตรา|ข้อ|Section|Clause|Article)\s*[^\s\]:\n]+(?:\s*(?:อัฏฐารส|อัฐารส|สัตตรส|เอกาทศ|ทวาทศ|ปัณรส|จตุทศ|เตรส|โสฬส|จัตวา|เบญจ|สัตต|ทวิ|ตรี|อัฐ|นว|นพ|ทศ|ฉ))?)/i
         );
         const secLabel = labelMatch ? labelMatch[1].trim() : `${record.code} #${i + 1}`;
-        const firstLine = seg.split("\n")[0].slice(0, 160);
+        const hasExtractedFullText = Boolean(extractedFullText && extractedFullText.trim().length > 80);
 
-        // If a single section exceeds 1,500 chars, sub-chunk by paragraph (วรรค) while preserving firstLine as Chapeau!
+        if (hasExtractedFullText) {
+          const subSegs = subChunkProvisionKeepingContextAndNotesBound(
+            seg,
+            secLabel,
+            currentDivision,
+            1500
+          );
+          rawSegments.push(...subSegs);
+          continue;
+        }
+
+        const firstLine = seg.split("\n")[0].slice(0, 160);
         if (seg.length > 1500) {
           const paragraphs = seg.split(/\n{2,}/).filter((p) => p.trim().length > 0);
           if (paragraphs.length > 1) {
@@ -604,7 +805,13 @@ export function chunkLegalDocumentRecord(
                 sectionLabel: `${secLabel} วรรค ${w + 1}`,
                 hierarchyPath: `${currentDivision} > ${secLabel} > วรรค ${w + 1}`,
                 chapeau,
-                body: w === 0 ? paragraphs[w] : `[วรรคหนึ่ง/หลักเกณฑ์ตั้งต้น: ${chapeau}]\n${paragraphs[w]}`,
+                parentProvisionRef: secLabel,
+                dependentConditions: extractInlineConditions(chapeau),
+                linkedAmendmentNotes: paragraphs[w]
+                  .split(/\r?\n/)
+                  .map((l) => l.trim())
+                  .filter((l) => CHUNKER_AMENDMENT_NOTE_ONLY_RE.test(l)),
+                body: paragraphs[w],
               });
             }
             continue;
@@ -615,18 +822,43 @@ export function chunkLegalDocumentRecord(
           sectionLabel: secLabel,
           hierarchyPath: `${currentDivision} > ${secLabel}`,
           chapeau: firstLine,
+          parentProvisionRef: secLabel,
+          dependentConditions: extractInlineConditions(firstLine),
+          linkedAmendmentNotes: seg
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter((l) => CHUNKER_AMENDMENT_NOTE_ONLY_RE.test(l)),
           body: seg.slice(0, 2200),
         });
       }
     } else {
-      // Single atomic provision/instrument record: split cleanly by semicolon-separated provisions if multiple distinct clauses exist, or keep as atomic provision unit
       const provLabel = record.legal_provisions.split(";")[0]?.trim() || record.instrument_type;
-      rawSegments.push({
-        sectionLabel: provLabel.slice(0, 80),
-        hierarchyPath: `${record.folder_path} > ${record.code} > ${provLabel.slice(0, 60)}`,
-        chapeau: record.title_th,
-        body: fullBody.slice(0, 2200),
-      });
+      if (extractedFullText && extractedFullText.trim().length > 80) {
+        const singleSegs = subChunkProvisionKeepingContextAndNotesBound(
+          fullBody,
+          provLabel.slice(0, 80),
+          `${record.folder_path} > ${record.code}`,
+          1500
+        );
+        if (singleSegs.length > 0) {
+          rawSegments.push(...singleSegs);
+        }
+      }
+      if (rawSegments.length === 0) {
+        const firstLine = fullBody.split("\n")[0] || record.title_th;
+        rawSegments.push({
+          sectionLabel: provLabel.slice(0, 80),
+          hierarchyPath: `${record.folder_path} > ${record.code} > ${provLabel.slice(0, 60)}`,
+          chapeau: record.title_th || firstLine,
+          parentProvisionRef: provLabel.slice(0, 80),
+          dependentConditions: extractInlineConditions(fullBody),
+          linkedAmendmentNotes: fullBody
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter((l) => CHUNKER_AMENDMENT_NOTE_ONLY_RE.test(l)),
+          body: fullBody.slice(0, 2200),
+        });
+      }
     }
   }
 
@@ -662,14 +894,19 @@ export function chunkLegalDocumentRecord(
     );
 
     // Anthropic-style Contextual RAG Header tailored for Legal & Regulatory precision (REG-AI-01)
-    const contextualHeader = [
+    // Preserves governing chapeau in search/contextualized header strictly separate from verbatim `raw_text`.
+    const contextualHeaderLines = [
       `[AUTHORITY: ${record.authority_code || record.collection} — ${record.regulator}]`,
       `[INSTRUMENT: ${record.title_th} | ${record.title_en} (${record.code})]`,
       `[STRUCTURAL_PATH: ${seg.hierarchyPath}]`,
       `[PROVISION_UNIT: ${seg.sectionLabel} (${unitType})]`,
       `[TEMPORAL_VALIDITY: ${record.effective_date} -> ${effectiveTo || "PRESENT"} | STATUS: ${record.status}]`,
       `[AUTHORITY_TIER: ${tier} | BINDING_LAW: ${isBinding}]`,
-    ].join("\n");
+    ];
+    if (seg.chapeau && !seg.body.startsWith(seg.chapeau.split("\n")[0])) {
+      contextualHeaderLines.push(`[GOVERNING_CHAPEAU: ${seg.chapeau.replace(/\n/g, " | ")}]`);
+    }
+    const contextualHeader = contextualHeaderLines.join("\n");
 
     const contextualizedText = `${contextualHeader}\n\n${seg.body}`;
     const chunkHash = computeDeterministicHexHash(
@@ -695,6 +932,10 @@ export function chunkLegalDocumentRecord(
       title_th: `${record.title_th} (${seg.sectionLabel})`,
       title_en: `${record.title_en} (${seg.sectionLabel})`,
       chapeau_context: seg.chapeau,
+      parent_provision_ref: seg.parentProvisionRef,
+      dependent_conditions_or_exceptions: seg.dependentConditions,
+      linked_amendment_notes: seg.linkedAmendmentNotes,
+      verbatim_span_preserved: true,
       raw_text: seg.body,
       contextualized_text: contextualizedText,
       extracted_citations: citations,

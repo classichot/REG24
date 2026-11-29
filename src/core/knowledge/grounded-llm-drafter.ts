@@ -29,6 +29,11 @@ import {
   resolveVerifiedOfficialUrlForDoc,
 } from "./claim-traceability-engine";
 import {
+  isBareDetachedAmendmentNotePassage,
+  resolveClauseRetrievalContextForPassage,
+  type ClauseRetrievalContext,
+} from "./clause-context-resolver";
+import {
   CLEARED_STANDARD_RATE_VAT_DECREES,
   isQuarantinedStandardRateVatWork,
   orderStandardRateVatCitations,
@@ -88,6 +93,8 @@ export interface GroundedPassagePackItem {
   official_url: string | null;
   representation_kind: "official_scan_pdf" | "verified_official_transcript";
   verbatim_text: string;
+  /** Structured parent provision chapeau, conditions/exceptions & linked amendment notes kept strictly separate from `verbatim_text`. */
+  retrieval_context?: ClauseRetrievalContext | null;
 }
 
 export interface LlmProposedCalculation {
@@ -392,6 +399,7 @@ export function buildGroundedPassagePack(params: {
     if (seen.has(p.passage_id)) continue;
     if (p.extraction_id.startsWith("ext.dep.")) continue;
     if (isNavigationOrBoilerplatePassageText(p.exact_text)) continue;
+    if (isBareDetachedAmendmentNotePassage(p)) continue;
     seen.add(p.passage_id);
 
     const work = params.state.works[p.work_id];
@@ -499,6 +507,7 @@ export function buildGroundedPassagePack(params: {
       official_url: resolvedUrl,
       representation_kind: isPdf ? "official_scan_pdf" : "verified_official_transcript",
       verbatim_text: p.exact_text.slice(0, 1800),
+      retrieval_context: resolveClauseRetrievalContextForPassage(params.state, p),
     });
 
     if (out.length >= maxPassages) break;
@@ -1000,6 +1009,22 @@ export function buildGroundedLlmUserPrompt(params: {
       version_id: p.version_id,
       effective_dates: p.effective_dates,
       pinpoint: p.pinpoint,
+      ...(p.retrieval_context &&
+      (p.retrieval_context.is_subitem_continuation ||
+        p.retrieval_context.linked_amendment_notes.length > 0 ||
+        p.retrieval_context.leading_detached_amendment_note !== null)
+        ? {
+            retrieval_context: {
+              parent_provision_ref: p.retrieval_context.parent_provision_ref,
+              governing_lead_in: p.retrieval_context.governing_lead_in,
+              parent_clause_lead_in: p.retrieval_context.parent_clause_lead_in,
+              dependent_conditions_or_exceptions:
+                p.retrieval_context.dependent_conditions_or_exceptions,
+              linked_amendment_notes: p.retrieval_context.linked_amendment_notes,
+              leading_detached_amendment_note: p.retrieval_context.leading_detached_amendment_note,
+            },
+          }
+        : {}),
       verbatim_text: p.verbatim_text,
     })),
   };

@@ -30,6 +30,7 @@ import {
   verifySection47AllowanceComponentsFromFacts,
 } from "./tax-calculation-verifier";
 import { isPassageCurrentlyAuthorizedAndActive } from "./evidence";
+import { normalizeOfficialLocatorUri } from "./clause-context-resolver";
 import {
   CLEARED_STANDARD_RATE_VAT_DECREES,
   evaluateVatCitationEligibility,
@@ -233,22 +234,16 @@ export function resolveVerifiedOfficialUrlForDoc(
 ): string {
   const trimmed = String(candidateUrl || "").trim();
   if (trimmed && !isSyntheticPlaceholderOfficialUrl(trimmed)) {
-    if (docId === "prov.th.rc.49_ทวิ" && trimmed === "https://www.rd.go.th/5937.html") {
-      return "https://www.rd.go.th/5937.html#mata49bis";
-    }
-    return trimmed;
+    return normalizeOfficialLocatorUri(docId, trimmed);
   }
   const corpus = getVerifiedStatutoryCorpus();
   const rcEntry = corpus.revenue_code_sections[docId];
   if (rcEntry?.origin_uri && !isSyntheticPlaceholderOfficialUrl(rcEntry.origin_uri)) {
-    if (docId === "prov.th.rc.49_ทวิ" && rcEntry.origin_uri === "https://www.rd.go.th/5937.html") {
-      return "https://www.rd.go.th/5937.html#mata49bis";
-    }
-    return rcEntry.origin_uri;
+    return normalizeOfficialLocatorUri(docId, rcEntry.origin_uri);
   }
   const subEntry = corpus.subordinate_and_amendment_works[docId];
   if (subEntry?.origin_uri && !isSyntheticPlaceholderOfficialUrl(subEntry.origin_uri)) {
-    return subEntry.origin_uri;
+    return normalizeOfficialLocatorUri(docId, subEntry.origin_uri);
   }
   return "";
 }
@@ -285,7 +280,12 @@ export function selectBestOfficialLocation(
     ) ||
     nonSynthetic[0];
 
-  if (pick) return pick;
+  if (pick) {
+    const normalizedUrl = normalizeOfficialLocatorUri(docId, pick.exact_official_url);
+    return normalizedUrl !== pick.exact_official_url
+      ? { ...pick, exact_official_url: normalizedUrl }
+      : pick;
+  }
 
   const resolvedFallback = resolveVerifiedOfficialUrlForDoc(docId, fallbackUrl);
   if (resolvedFallback) {
@@ -612,6 +612,7 @@ function buildCanonicalCitationProjection(
           }
         : {
             anchor_kind: "html_text_quote",
+            html_fragment_id: originUri.includes("#") ? originUri.split("#")[1] : null,
             structural_selector: psg.real_locator.structural_selector || "article > section",
             exact_quote: psg.exact_text.slice(0, 220),
             quote_prefix: prevPsg ? prevPsg.exact_text.slice(-80) : undefined,
@@ -1124,7 +1125,7 @@ export function buildOfficialUrlWithAnchor(
   psg: EvidencePassageRecord,
   pub?: { supports_pdf_page_fragment?: boolean; supports_html_fragment?: boolean }
 ): string {
-  const base = loc.exact_official_url || "";
+  const base = normalizeOfficialLocatorUri(psg.doc_id || loc.doc_id, loc.exact_official_url || "");
   if (!base) return "";
   if (base.includes("#")) return base;
 

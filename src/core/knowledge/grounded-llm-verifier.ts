@@ -4778,6 +4778,7 @@ export function verifyAndRenderGroundedLlmDraft(params: {
         null,
       raw_date_text: ver?.raw_date_text || item.effective_dates.raw_date_text || null,
       exact_excerpt: item.verbatim_text,
+      retrieval_context: item.retrieval_context ?? null,
       locator,
       related_provisions: [],
     };

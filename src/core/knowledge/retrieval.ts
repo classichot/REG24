@@ -9,6 +9,11 @@
 
 import { isPassageCurrentlyAuthorizedAndActive } from "./evidence";
 import {
+  isBareDetachedAmendmentNotePassage,
+  normalizeOfficialLocatorUri,
+  resolveClauseRetrievalContextForPassage,
+} from "./clause-context-resolver";
+import {
   evaluateVatCitationEligibility,
   isGraphAssertionEligibleForTraversal,
 } from "./vat-citation-eligibility";
@@ -330,6 +335,7 @@ export function retrieveAuthorizedKnowledge(
     .getPassagesForRelease(params.release_id)
     .filter((p) => {
       if (!isPassageCurrentlyAuthorizedAndActive(state, p, params.actor)) return false;
+      if (isBareDetachedAmendmentNotePassage(p)) return false;
       if (params.eligible_passage_ids && !params.eligible_passage_ids.has(p.passage_id)) {
         return false;
       }
@@ -1345,6 +1351,13 @@ export function retrieveAuthorizedKnowledge(
         };
       });
 
+    const normalizedUri = normalizeOfficialLocatorUri(p.work_id, p.real_locator.origin_uri);
+    const effectiveLocator =
+      normalizedUri && normalizedUri !== p.real_locator.origin_uri
+        ? { ...p.real_locator, origin_uri: normalizedUri }
+        : p.real_locator;
+    const retrievalContext = resolveClauseRetrievalContextForPassage(state, p);
+
     return {
       passage_id: p.passage_id,
       work_id: p.work_id,
@@ -1360,7 +1373,8 @@ export function retrieveAuthorizedKnowledge(
         ver?.decision_date || ver?.publication_date || ver?.legal_applicability?.[0]?.valid_from || null,
       raw_date_text: ver?.raw_date_text || null,
       exact_excerpt: p.exact_text,
-      locator: p.real_locator,
+      retrieval_context: retrievalContext,
+      locator: effectiveLocator,
       related_provisions: relatedProvisions,
     };
   });

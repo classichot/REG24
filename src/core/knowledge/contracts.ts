@@ -15,6 +15,7 @@ import type {
   RejectedCalculationDiagnosticDto,
   TraceableAnswerEnvelope,
 } from "./citation-contracts";
+import type { ClauseRetrievalContext } from "./clause-context-resolver";
 
 export type BatchId =
   | "B01"
@@ -535,6 +536,8 @@ export interface EvidenceCard {
   issue_or_effective_date: string | null;
   raw_date_text?: string | null;
   exact_excerpt: string;
+  /** Structured parent provision chapeau, dependent conditions/exceptions & linked amendment notes kept strictly separate from verbatim `exact_excerpt`. */
+  retrieval_context?: ClauseRetrievalContext | null;
   locator: RealSourceLocator;
   related_provisions: Array<{
     work_id: string;

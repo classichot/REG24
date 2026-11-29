@@ -4,6 +4,11 @@
 
 import { getVerifiedStatutoryCorpus } from "../data/verified-statutory-loader";
 import { KNOWLEDGE_PREDICATE_DOMAIN_RANGE } from "../graph/graph-schema";
+import {
+  normalizeOfficialLocatorUri,
+  resolveClauseRetrievalContextForPassage,
+  type ClauseRetrievalContext,
+} from "./clause-context-resolver";
 import type { Actor, Assertion, Passage, RealSourceLocator } from "./contracts";
 import type { DurableKnowledgeStore } from "./store";
 
@@ -183,6 +188,7 @@ export function resolveAuthorizedEvidence(
   allowed: boolean;
   http_status: 200 | 403 | 404;
   passage?: Passage;
+  retrieval_context?: ClauseRetrievalContext;
   work_title_th?: string;
   official_identifier?: string;
   authority_type?: string;
@@ -209,7 +215,7 @@ export function resolveAuthorizedEvidence(
   const work = st.works[psg.work_id];
   const art = st.artifacts[psg.real_locator.artifact_id];
 
-  let effectiveOriginUri = psg.real_locator.origin_uri;
+  let effectiveOriginUri = normalizeOfficialLocatorUri(psg.work_id, psg.real_locator.origin_uri);
   if (!effectiveOriginUri || /\/law-dependency\//i.test(effectiveOriginUri)) {
     const corp = getVerifiedStatutoryCorpus();
     const verifiedUri =
@@ -217,10 +223,7 @@ export function resolveAuthorizedEvidence(
       corp.subordinate_and_amendment_works[psg.work_id]?.origin_uri ||
       "";
     if (verifiedUri && !/\/law-dependency\//i.test(verifiedUri)) {
-      effectiveOriginUri =
-        psg.work_id === "prov.th.rc.49_ทวิ" && verifiedUri === "https://www.rd.go.th/5937.html"
-          ? "https://www.rd.go.th/5937.html#mata49bis"
-          : verifiedUri;
+      effectiveOriginUri = normalizeOfficialLocatorUri(psg.work_id, verifiedUri);
     }
   }
 
@@ -228,6 +231,7 @@ export function resolveAuthorizedEvidence(
     allowed: true,
     http_status: 200,
     passage: psg,
+    retrieval_context: resolveClauseRetrievalContextForPassage(st, psg),
     work_title_th: work?.title_th || psg.contextualized_header,
     official_identifier: work?.official_identifiers[0]?.normalized || psg.work_id,
     authority_type: work?.type || "LegalWork",
