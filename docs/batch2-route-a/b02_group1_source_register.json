@@ -1,0 +1,833 @@
+{
+  "schema_version": "reg24.b02_group1_source_register.v1",
+  "generated_at_utc": "2026-11-29T07:39:49.607Z",
+  "source_group_name": "Group 1 — VAT Amendment Lineage & Shared Batch 1 Revenue Code Provisions",
+  "legal_clearance_gate": "PENDING_LEGAL_REVIEW (Do NOT import into staging graph until Steps 2–3 pass on live staging AND Legal clears this register)",
+  "total_registered_instruments": 25,
+  "vat_lineage_count": 15,
+  "shared_rc_count": 10,
+  "entries": [
+    {
+      "work_id": "prov.th.rc.77/1",
+      "group_slice": "VAT_AMENDMENT_LINEAGE",
+      "title_th": "ประมวลรัษฎากร มาตรา 77/1",
+      "issuing_authority": "รัฐสภา (Revenue Code / National Assembly)",
+      "text_nature": "CONSOLIDATED_DERIVED_RD_TEXT",
+      "active_version_id": "ver.th.rc.77/1.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 11,
+      "official_text_bytes": 24651,
+      "official_text_sha256": "da63fd102ef88939d94542d157107a5a5d1714ed288f9ac653e5f57ccdc442dd",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/prov.th.rc.77%2F1",
+        "https://www.rd.go.th/5205.html#mata77_1"
+      ],
+      "artifact_ids": [
+        "art.dep.e212b443a53a",
+        "art.ver.e0fe71ef0fdf47"
+      ],
+      "publication_date": null,
+      "effective_interval": {
+        "valid_from": null,
+        "valid_to": null,
+        "applicability_basis": "CONSOLIDATED_MULTI_AMENDMENT"
+      },
+      "amendment_ledger_entries_count": 5,
+      "batch1_ruling_assertion_refs_count": 2298,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "prov.th.rc.77/2",
+      "group_slice": "VAT_AMENDMENT_LINEAGE",
+      "title_th": "ประมวลรัษฎากร มาตรา 77/2",
+      "issuing_authority": "รัฐสภา (Revenue Code / National Assembly)",
+      "text_nature": "CONSOLIDATED_DERIVED_RD_TEXT",
+      "active_version_id": "ver.th.rc.77/2.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 3,
+      "official_text_bytes": 3099,
+      "official_text_sha256": "a09a6bff81535cf185139c4a27c642e008601033fb71cce1cc739c980ce5233d",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/prov.th.rc.77%2F2",
+        "https://www.rd.go.th/5205.html#mata77_2"
+      ],
+      "artifact_ids": [
+        "art.dep.d5dabf902637",
+        "art.ver.e0fe71ef0fdf47"
+      ],
+      "publication_date": null,
+      "effective_interval": {
+        "valid_from": null,
+        "valid_to": null,
+        "applicability_basis": "CONSOLIDATED_MULTI_AMENDMENT"
+      },
+      "amendment_ledger_entries_count": 0,
+      "batch1_ruling_assertion_refs_count": 1856,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "prov.th.rc.78",
+      "group_slice": "VAT_AMENDMENT_LINEAGE",
+      "title_th": "ประมวลรัษฎากร มาตรา 78",
+      "issuing_authority": "รัฐสภา (Revenue Code / National Assembly)",
+      "text_nature": "CONSOLIDATED_DERIVED_RD_TEXT",
+      "active_version_id": "ver.th.rc.78.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 4,
+      "official_text_bytes": 8693,
+      "official_text_sha256": "0350eade8ad2b3c7ef12896e6cb98af5bcac048f638ad4e5bca28be010c8b783",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/prov.th.rc.78",
+        "https://www.rd.go.th/5205.html#mata78"
+      ],
+      "artifact_ids": [
+        "art.dep.6781edb12517",
+        "art.ver.e0fe71ef0fdf47"
+      ],
+      "publication_date": null,
+      "effective_interval": {
+        "valid_from": null,
+        "valid_to": null,
+        "applicability_basis": "CONSOLIDATED_MULTI_AMENDMENT"
+      },
+      "amendment_ledger_entries_count": 1,
+      "batch1_ruling_assertion_refs_count": 310,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "prov.th.rc.78/1",
+      "group_slice": "VAT_AMENDMENT_LINEAGE",
+      "title_th": "ประมวลรัษฎากร มาตรา 78/1",
+      "issuing_authority": "รัฐสภา (Revenue Code / National Assembly)",
+      "text_nature": "CONSOLIDATED_DERIVED_RD_TEXT",
+      "active_version_id": "ver.th.rc.78/1.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 3,
+      "official_text_bytes": 5483,
+      "official_text_sha256": "b5bb6c1344b009ae8e344c18f41fb9b38625b8d53c079463c93d47a982812482",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/prov.th.rc.78%2F1",
+        "https://www.rd.go.th/5205.html#mata78_1"
+      ],
+      "artifact_ids": [
+        "art.dep.1e318e117b86",
+        "art.ver.e0fe71ef0fdf47"
+      ],
+      "publication_date": null,
+      "effective_interval": {
+        "valid_from": null,
+        "valid_to": null,
+        "applicability_basis": "CONSOLIDATED_MULTI_AMENDMENT"
+      },
+      "amendment_ledger_entries_count": 0,
+      "batch1_ruling_assertion_refs_count": 358,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "prov.th.rc.80",
+      "group_slice": "VAT_AMENDMENT_LINEAGE",
+      "title_th": "ประมวลรัษฎากร มาตรา 80",
+      "issuing_authority": "รัฐสภา (Revenue Code / National Assembly)",
+      "text_nature": "CONSOLIDATED_DERIVED_RD_TEXT",
+      "active_version_id": "ver.th.rc.80.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 2,
+      "official_text_bytes": 1962,
+      "official_text_sha256": "2403e5f7de2349bd76b998fb5fdef5443e65c91c2182a1916ca7f1af4a62e2cc",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/prov.th.rc.80",
+        "https://www.rd.go.th/5206.html#mata80"
+      ],
+      "artifact_ids": [
+        "art.dep.3b6e737654c7",
+        "art.ver.ff9957edf06c6a"
+      ],
+      "publication_date": null,
+      "effective_interval": {
+        "valid_from": null,
+        "valid_to": null,
+        "applicability_basis": "CONSOLIDATED_MULTI_AMENDMENT"
+      },
+      "amendment_ledger_entries_count": 0,
+      "batch1_ruling_assertion_refs_count": 471,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "prov.th.rc.80/1",
+      "group_slice": "VAT_AMENDMENT_LINEAGE",
+      "title_th": "ประมวลรัษฎากร มาตรา 80/1",
+      "issuing_authority": "รัฐสภา (Revenue Code / National Assembly)",
+      "text_nature": "CONSOLIDATED_DERIVED_RD_TEXT",
+      "active_version_id": "ver.th.rc.80/1.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 4,
+      "official_text_bytes": 7390,
+      "official_text_sha256": "b87e4958217d766f422ed1cd9520f88c5ad5cd8b1db77a2af7f333d5ab86ed43",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/prov.th.rc.80%2F1",
+        "https://www.rd.go.th/5206.html#mata80_1"
+      ],
+      "artifact_ids": [
+        "art.dep.8d8c93b134f6",
+        "art.ver.ff9957edf06c6a"
+      ],
+      "publication_date": null,
+      "effective_interval": {
+        "valid_from": null,
+        "valid_to": null,
+        "applicability_basis": "CONSOLIDATED_MULTI_AMENDMENT"
+      },
+      "amendment_ledger_entries_count": 4,
+      "batch1_ruling_assertion_refs_count": 690,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "prov.th.rc.81",
+      "group_slice": "VAT_AMENDMENT_LINEAGE",
+      "title_th": "ประมวลรัษฎากร มาตรา 81",
+      "issuing_authority": "รัฐสภา (Revenue Code / National Assembly)",
+      "text_nature": "CONSOLIDATED_DERIVED_RD_TEXT",
+      "active_version_id": "ver.th.rc.81.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 7,
+      "official_text_bytes": 15703,
+      "official_text_sha256": "9c2be7febd5628f49911b014641c1ca9fefb93fd02c8b4730a069d71134f13c2",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/prov.th.rc.81",
+        "https://www.rd.go.th/5206.html#mata81"
+      ],
+      "artifact_ids": [
+        "art.dep.52ba0169b14c",
+        "art.ver.ff9957edf06c6a"
+      ],
+      "publication_date": null,
+      "effective_interval": {
+        "valid_from": null,
+        "valid_to": null,
+        "applicability_basis": "CONSOLIDATED_MULTI_AMENDMENT"
+      },
+      "amendment_ledger_entries_count": 1,
+      "batch1_ruling_assertion_refs_count": 1608,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "subreg.th.rc.royal_decree.646",
+      "group_slice": "VAT_AMENDMENT_LINEAGE",
+      "title_th": "พระราชกฤษฎีกา ออกตามความในประมวลรัษฎากร ว่าด้วยการลดอัตราภาษีมูลค่าเพิ่ม (ฉบับที่ 646) พ.ศ. 2560",
+      "issuing_authority": "พระมหากษัตริย์โดยคำแนะนำของคณะรัฐมนตรี (Royal Gazette / Cabinet)",
+      "text_nature": "ORIGINAL_ENACTED_TEXT",
+      "active_version_id": "ver.th.rc.royal_decree.646.v2",
+      "total_versions_in_store": 2,
+      "passage_count": 2,
+      "official_text_bytes": 2951,
+      "official_text_sha256": "a4705d08e0537ca5e4d18ddb39279884b50e529ee39a07fde92381c0ba0d77c4",
+      "official_locators": [
+        "https://www.rd.go.th/fileadmin/user_upload/kormor/newlaw/dc646.pdf"
+      ],
+      "artifact_ids": [
+        "art.rd.consolidated.rd646.a7591ae8a8fb"
+      ],
+      "publication_date": "2017-10-01",
+      "effective_interval": {
+        "valid_from": "2017-10-01",
+        "valid_to": "2018-09-30",
+        "applicability_basis": "TRANSACTION_OR_EVENT_DATE"
+      },
+      "amendment_ledger_entries_count": 0,
+      "batch1_ruling_assertion_refs_count": 0,
+      "b02_drive_manifest_matches": [
+        {
+          "path": "RD/VAT/2017_RD_646_พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการลดอัตราภาษี.pdf",
+          "disposition": "PUBLISHED_NEW",
+          "sha256": "a7591ae8a8fbee647b1c9ee3f8ccaff56eb8cd82f9c094e0d62c445866d30776",
+          "page_count": 1
+        }
+      ],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "subreg.th.rc.royal_decree.780",
+      "group_slice": "VAT_AMENDMENT_LINEAGE",
+      "title_th": "พระราชกฤษฎีกา ออกตามความในประมวลรัษฎากร ว่าด้วยการลดอัตราภาษีมูลค่าเพิ่ม (ฉบับที่ 780) พ.ศ. 2566",
+      "issuing_authority": "พระมหากษัตริย์โดยคำแนะนำของคณะรัฐมนตรี (Royal Gazette / Cabinet)",
+      "text_nature": "ORIGINAL_ENACTED_TEXT",
+      "active_version_id": "ver.th.rc.royal_decree.780.v2",
+      "total_versions_in_store": 2,
+      "passage_count": 4,
+      "official_text_bytes": 5270,
+      "official_text_sha256": "f8d4ab9d9b771ccfc370dd2b47a15a82ec56b0de08540aec43e5894144fdd077",
+      "official_locators": [
+        "https://www.rd.go.th/fileadmin/user_upload/kormor/newlaw/dc780.pdf"
+      ],
+      "artifact_ids": [
+        "art.gazette.rd780.26f4a13406be"
+      ],
+      "publication_date": "2023-09-16",
+      "effective_interval": {
+        "valid_from": "2023-10-01",
+        "valid_to": "2024-09-30",
+        "applicability_basis": "TRANSACTION_OR_EVENT_DATE"
+      },
+      "amendment_ledger_entries_count": 0,
+      "batch1_ruling_assertion_refs_count": 0,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "subreg.th.rc.royal_decree.790",
+      "group_slice": "VAT_AMENDMENT_LINEAGE",
+      "title_th": "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการลดอัตราภาษีมูลค่าเพิ่ม (ฉบับที่ 790) พ.ศ. 2567",
+      "issuing_authority": "พระมหากษัตริย์โดยคำแนะนำของคณะรัฐมนตรี (Royal Gazette / Cabinet)",
+      "text_nature": "ORIGINAL_ENACTED_TEXT",
+      "active_version_id": "ver.th.rc.royal_decree.790.v2",
+      "total_versions_in_store": 2,
+      "passage_count": 4,
+      "official_text_bytes": 5577,
+      "official_text_sha256": "c4b300780581ed56a6a2602091be8f9861022fd1e7411c1ba15f288a58db94b7",
+      "official_locators": [
+        "https://www.rd.go.th/fileadmin/user_upload/kormor/newlaw/dc790.pdf"
+      ],
+      "artifact_ids": [
+        "art.gazette.rd790.8cee8f1d3715"
+      ],
+      "publication_date": "2024-09-20",
+      "effective_interval": {
+        "valid_from": "2024-10-01",
+        "valid_to": "2025-09-30",
+        "applicability_basis": "TRANSACTION_OR_EVENT_DATE"
+      },
+      "amendment_ledger_entries_count": 0,
+      "batch1_ruling_assertion_refs_count": 0,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "subreg.th.rc.royal_decree.799",
+      "group_slice": "VAT_AMENDMENT_LINEAGE",
+      "title_th": "พระราชกฤษฎีกา ออกตามความในประมวลรัษฎากร ว่าด้วยการลดอัตราภาษีมูลค่าเพิ่ม (ฉบับที่ 799) พ.ศ. 2568",
+      "issuing_authority": "พระมหากษัตริย์โดยคำแนะนำของคณะรัฐมนตรี (Royal Gazette / Cabinet)",
+      "text_nature": "ORIGINAL_ENACTED_TEXT",
+      "active_version_id": "ver.th.rc.royal_decree.799.v3",
+      "total_versions_in_store": 3,
+      "passage_count": 4,
+      "official_text_bytes": 5589,
+      "official_text_sha256": "71156f3af63daa6ed566532d5dca3709ad2bf6fe07e43425ecd76e4a26dc2e18",
+      "official_locators": [
+        "https://www.rd.go.th/fileadmin/user_upload/kormor/newlaw/dc799.pdf"
+      ],
+      "artifact_ids": [
+        "art.gazette.rd799.796b9aff5270"
+      ],
+      "publication_date": "2025-09-14",
+      "effective_interval": {
+        "valid_from": "2025-10-01",
+        "valid_to": "2026-09-30",
+        "applicability_basis": "TRANSACTION_OR_EVENT_DATE"
+      },
+      "amendment_ledger_entries_count": 0,
+      "batch1_ruling_assertion_refs_count": 0,
+      "b02_drive_manifest_matches": [
+        {
+          "path": "RD/VAT/2025-09-15_RoyalDecree_799_การขยายเวลาการลดอัตราภาษีมูลค่าเพิ่ม ถึงวันที่ 30 กันยายน พ..pdf",
+          "disposition": "PUBLISHED_NEW",
+          "sha256": "796b9aff527081720587dcf5b378833eb09bac731c3cc941fea382ce18302ba3",
+          "page_count": 3
+        }
+      ],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "subreg.th.rc.royal_decree.807",
+      "group_slice": "VAT_AMENDMENT_LINEAGE",
+      "title_th": "พระราชกฤษฎีกา ออกตามความในประมวลรัษฎากร ว่าด้วยการลดอัตราภาษีมูลค่าเพิ่ม (ฉบับที่ 807) พ.ศ. 2569",
+      "issuing_authority": "พระมหากษัตริย์โดยคำแนะนำของคณะรัฐมนตรี (Royal Gazette / Cabinet)",
+      "text_nature": "ORIGINAL_ENACTED_TEXT",
+      "active_version_id": "ver.th.rc.royal_decree.807.v3",
+      "total_versions_in_store": 3,
+      "passage_count": 4,
+      "official_text_bytes": 5580,
+      "official_text_sha256": "b1bfe17a038ae3a371f3abd890c91fa3d9f8a8f613cf2865205cf28fe159c1dd",
+      "official_locators": [
+        "https://www.rd.go.th/fileadmin/user_upload/kormor/newlaw/dc807.pdf"
+      ],
+      "artifact_ids": [
+        "art.gazette.rd807.a4e0c55a2324"
+      ],
+      "publication_date": "2026-08-23",
+      "effective_interval": {
+        "valid_from": "2026-10-01",
+        "valid_to": "2027-09-30",
+        "applicability_basis": "TRANSACTION_OR_EVENT_DATE"
+      },
+      "amendment_ledger_entries_count": 0,
+      "batch1_ruling_assertion_refs_count": 0,
+      "b02_drive_manifest_matches": [
+        {
+          "path": "RD/VAT/2026-08-24_RoyalDecree_807_การขยายเวลาการลดอัตราภาษีมูลค่าเพิ่ม ถึงวันที่ 30 กันยายน พ..pdf",
+          "disposition": "ATTACHED_REPRESENTATION",
+          "sha256": "a4e0c55a2324397af4079317d2a5138fa075fcd87eb9348771742ed7ad6dab70",
+          "page_count": 3
+        }
+      ],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "subreg.th.rd.dg_vat.28",
+      "group_slice": "VAT_AMENDMENT_LINEAGE",
+      "title_th": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28)",
+      "issuing_authority": "กรมสรรพากร (Revenue Department)",
+      "text_nature": "ORIGINAL_ENACTED_TEXT",
+      "active_version_id": "ver.th.rd.dg_vat.28.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 5,
+      "official_text_bytes": 9998,
+      "official_text_sha256": "1eb766bbb7885ee3d98163ea89d8dd960972fa8c5ed9d83a71c5591aace1455c",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/subreg.th.rd.dg_vat.28",
+        "https://www.rd.go.th/3404.html"
+      ],
+      "artifact_ids": [
+        "art.dep.1f2af853b716",
+        "art.ver.277844a5b1b851"
+      ],
+      "publication_date": "1992-03-05",
+      "effective_interval": {
+        "valid_from": "1992-03-05",
+        "valid_to": null,
+        "applicability_basis": "TRANSACTION_OR_EVENT_DATE"
+      },
+      "amendment_ledger_entries_count": 0,
+      "batch1_ruling_assertion_refs_count": 78,
+      "b02_drive_manifest_matches": [
+        {
+          "path": "RD/VAT/1992-07-28_RDOrder_ป.28-2535_dn28.pdf",
+          "disposition": "DEFERRED_WITH_REASON",
+          "sha256": "466552d64c8ad431a683a8c4fc8154ee5ba1532fee91abf0f4cd2cdea35cdb81",
+          "page_count": 3
+        },
+        {
+          "path": "RD/VAT/1992-07-28_RDOrder_ป.29-2535_dn29.pdf",
+          "disposition": "DEFERRED_WITH_REASON",
+          "sha256": "458c71669349daed5401ceffc74c0932002eac1dddea8232c6943ad59d89275e",
+          "page_count": 3
+        },
+        {
+          "path": "RD/VAT/1996-12-28_RDOrder_ป.66-2539_dn66.pdf",
+          "disposition": "DEFERRED_WITH_REASON",
+          "sha256": "992fe353ad93e58409993870efdc6c34be3318796a37c70e9790dc4d8b22d444",
+          "page_count": 4
+        }
+      ],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "subreg.th.rd.dg_vat.105",
+      "group_slice": "VAT_AMENDMENT_LINEAGE",
+      "title_th": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105)",
+      "issuing_authority": "กรมสรรพากร (Revenue Department)",
+      "text_nature": "ORIGINAL_ENACTED_TEXT",
+      "active_version_id": "ver.th.rd.dg_vat.105.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 6,
+      "official_text_bytes": 15242,
+      "official_text_sha256": "48b686cefa24b417cb089113c8136a280d99749d4d655582c6b7d310ca652a47",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/subreg.th.rd.dg_vat.105",
+        "https://www.rd.go.th/3288.html"
+      ],
+      "artifact_ids": [
+        "art.dep.4d93cc8804c7",
+        "art.ver.a9f59feedab5be"
+      ],
+      "publication_date": "2002-01-01",
+      "effective_interval": {
+        "valid_from": "2002-01-01",
+        "valid_to": null,
+        "applicability_basis": "TRANSACTION_OR_EVENT_DATE"
+      },
+      "amendment_ledger_entries_count": 0,
+      "batch1_ruling_assertion_refs_count": 128,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "subreg.th.rd.dg_vat.181",
+      "group_slice": "VAT_AMENDMENT_LINEAGE",
+      "title_th": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 181)",
+      "issuing_authority": "กรมสรรพากร (Revenue Department)",
+      "text_nature": "ORIGINAL_ENACTED_TEXT",
+      "active_version_id": "ver.th.rd.dg_vat.181.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 4,
+      "official_text_bytes": 7048,
+      "official_text_sha256": "414d629183a8466916aa08e0c5b7745c04d844260a85b477a0db1fa9260cdca0",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/subreg.th.rd.dg_vat.181",
+        "https://www.rd.go.th/44671.html"
+      ],
+      "artifact_ids": [
+        "art.dep.5d68315d5fb6",
+        "art.ver.094e8f801623b5"
+      ],
+      "publication_date": "2002-01-15",
+      "effective_interval": {
+        "valid_from": "2002-01-15",
+        "valid_to": null,
+        "applicability_basis": "TRANSACTION_OR_EVENT_DATE"
+      },
+      "amendment_ledger_entries_count": 0,
+      "batch1_ruling_assertion_refs_count": 4,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "prov.th.rc.41_ทวิ",
+      "group_slice": "SHARED_RC_PROVISIONS_REFERENCED_BY_B01",
+      "title_th": "ประมวลรัษฎากร มาตรา 41 ทวิ",
+      "issuing_authority": "รัฐสภา (Revenue Code / National Assembly)",
+      "text_nature": "CONSOLIDATED_DERIVED_RD_TEXT",
+      "active_version_id": "ver.th.rc.41_ทวิ.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 2,
+      "official_text_bytes": 1052,
+      "official_text_sha256": "b3b898b73410a1ff4bcabdc8bc506e05055581d31f1a6f351d564be04e33d4ca",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/prov.th.rc.41_%E0%B8%97%E0%B8%A7%E0%B8%B4",
+        "https://www.rd.go.th/5937.html#mata41_2"
+      ],
+      "artifact_ids": [
+        "art.dep.b6c5c538ef2b",
+        "art.ver.3e128925103ebf"
+      ],
+      "publication_date": null,
+      "effective_interval": {
+        "valid_from": null,
+        "valid_to": null,
+        "applicability_basis": "CONSOLIDATED_MULTI_AMENDMENT"
+      },
+      "amendment_ledger_entries_count": 1,
+      "batch1_ruling_assertion_refs_count": 34,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "prov.th.rc.42",
+      "group_slice": "SHARED_RC_PROVISIONS_REFERENCED_BY_B01",
+      "title_th": "ประมวลรัษฎากร มาตรา 42",
+      "issuing_authority": "รัฐสภา (Revenue Code / National Assembly)",
+      "text_nature": "CONSOLIDATED_DERIVED_RD_TEXT",
+      "active_version_id": "ver.th.rc.42.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 9,
+      "official_text_bytes": 19387,
+      "official_text_sha256": "f0828b58ee04c7b3a681b310577201fae389ad8c77dce5c41566571817a945ab",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/prov.th.rc.42",
+        "https://www.rd.go.th/5937.html#mata42"
+      ],
+      "artifact_ids": [
+        "art.dep.725608cdc49b",
+        "art.ver.3e128925103ebf"
+      ],
+      "publication_date": null,
+      "effective_interval": {
+        "valid_from": null,
+        "valid_to": null,
+        "applicability_basis": "CONSOLIDATED_MULTI_AMENDMENT"
+      },
+      "amendment_ledger_entries_count": 19,
+      "batch1_ruling_assertion_refs_count": 632,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "prov.th.rc.48",
+      "group_slice": "SHARED_RC_PROVISIONS_REFERENCED_BY_B01",
+      "title_th": "ประมวลรัษฎากร มาตรา 48",
+      "issuing_authority": "รัฐสภา (Revenue Code / National Assembly)",
+      "text_nature": "CONSOLIDATED_DERIVED_RD_TEXT",
+      "active_version_id": "ver.th.rc.48.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 9,
+      "official_text_bytes": 19458,
+      "official_text_sha256": "f636a875af4cb93a7abb1a3b789f005e143cbfb996b135aa24a8b57394bede48",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/prov.th.rc.48",
+        "https://www.rd.go.th/5937.html#mata48"
+      ],
+      "artifact_ids": [
+        "art.dep.bb59db1c1df3",
+        "art.ver.3e128925103ebf"
+      ],
+      "publication_date": null,
+      "effective_interval": {
+        "valid_from": null,
+        "valid_to": null,
+        "applicability_basis": "CONSOLIDATED_MULTI_AMENDMENT"
+      },
+      "amendment_ledger_entries_count": 12,
+      "batch1_ruling_assertion_refs_count": 573,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "prov.th.rc.49_ทวิ",
+      "group_slice": "SHARED_RC_PROVISIONS_REFERENCED_BY_B01",
+      "title_th": "ประมวลรัษฎากร มาตรา 49 ทวิ",
+      "issuing_authority": "รัฐสภา (Revenue Code / National Assembly)",
+      "text_nature": "CONSOLIDATED_DERIVED_RD_TEXT",
+      "active_version_id": "ver.th.rc.49_ทวิ.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 2,
+      "official_text_bytes": 1690,
+      "official_text_sha256": "2e27065421d0016555e3767f094ce20064a9688bcd77648410fb0c0e019a061d",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/prov.th.rc.49_%E0%B8%97%E0%B8%A7%E0%B8%B4",
+        "https://www.rd.go.th/5937.html"
+      ],
+      "artifact_ids": [
+        "art.dep.5531040397aa",
+        "art.ver.3e128925103ebf"
+      ],
+      "publication_date": null,
+      "effective_interval": {
+        "valid_from": null,
+        "valid_to": null,
+        "applicability_basis": "CONSOLIDATED_MULTI_AMENDMENT"
+      },
+      "amendment_ledger_entries_count": 1,
+      "batch1_ruling_assertion_refs_count": 72,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "prov.th.rc.50",
+      "group_slice": "SHARED_RC_PROVISIONS_REFERENCED_BY_B01",
+      "title_th": "ประมวลรัษฎากร มาตรา 50",
+      "issuing_authority": "รัฐสภา (Revenue Code / National Assembly)",
+      "text_nature": "CONSOLIDATED_DERIVED_RD_TEXT",
+      "active_version_id": "ver.th.rc.50.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 7,
+      "official_text_bytes": 14342,
+      "official_text_sha256": "0082df912e9cdd025c61d3cb9b8832e87eec5d0c9a344d49315ff0411531780d",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/prov.th.rc.50",
+        "https://www.rd.go.th/5937.html#mata50"
+      ],
+      "artifact_ids": [
+        "art.dep.00752342220f",
+        "art.ver.3e128925103ebf"
+      ],
+      "publication_date": null,
+      "effective_interval": {
+        "valid_from": null,
+        "valid_to": null,
+        "applicability_basis": "CONSOLIDATED_MULTI_AMENDMENT"
+      },
+      "amendment_ledger_entries_count": 8,
+      "batch1_ruling_assertion_refs_count": 1180,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "prov.th.rc.54",
+      "group_slice": "SHARED_RC_PROVISIONS_REFERENCED_BY_B01",
+      "title_th": "ประมวลรัษฎากร มาตรา 54",
+      "issuing_authority": "รัฐสภา (Revenue Code / National Assembly)",
+      "text_nature": "CONSOLIDATED_DERIVED_RD_TEXT",
+      "active_version_id": "ver.th.rc.54.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 2,
+      "official_text_bytes": 1862,
+      "official_text_sha256": "7b7695a82dcb8e76818fc8d875811584b934c73a1e7b10debc6277df204e3f0f",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/prov.th.rc.54",
+        "https://www.rd.go.th/5937.html#mata54"
+      ],
+      "artifact_ids": [
+        "art.dep.13815d8165cc",
+        "art.ver.3e128925103ebf"
+      ],
+      "publication_date": null,
+      "effective_interval": {
+        "valid_from": null,
+        "valid_to": null,
+        "applicability_basis": "CONSOLIDATED_MULTI_AMENDMENT"
+      },
+      "amendment_ledger_entries_count": 1,
+      "batch1_ruling_assertion_refs_count": 46,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "prov.th.rc.65_ทวิ",
+      "group_slice": "SHARED_RC_PROVISIONS_REFERENCED_BY_B01",
+      "title_th": "ประมวลรัษฎากร มาตรา 65 ทวิ",
+      "issuing_authority": "รัฐสภา (Revenue Code / National Assembly)",
+      "text_nature": "CONSOLIDATED_DERIVED_RD_TEXT",
+      "active_version_id": "ver.th.rc.65_ทวิ.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 13,
+      "official_text_bytes": 29462,
+      "official_text_sha256": "7107b4c8a184fbe86a9149135f7b2d0386bd03aa03691ba61b6f6a868ab8fc24",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/prov.th.rc.65_%E0%B8%97%E0%B8%A7%E0%B8%B4",
+        "https://www.rd.go.th/5939.html#mata65_2"
+      ],
+      "artifact_ids": [
+        "art.dep.b5426d1dcd50",
+        "art.ver.da9bcf8a71b883"
+      ],
+      "publication_date": null,
+      "effective_interval": {
+        "valid_from": null,
+        "valid_to": null,
+        "applicability_basis": "CONSOLIDATED_MULTI_AMENDMENT"
+      },
+      "amendment_ledger_entries_count": 13,
+      "batch1_ruling_assertion_refs_count": 1134,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "prov.th.rc.65_ตรี",
+      "group_slice": "SHARED_RC_PROVISIONS_REFERENCED_BY_B01",
+      "title_th": "ประมวลรัษฎากร มาตรา 65 ตรี (รายการที่ไม่ให้ถือเป็นรายจ่ายในการคำนวณกำไรสุทธิ)",
+      "issuing_authority": "รัฐสภา (Revenue Code / National Assembly)",
+      "text_nature": "CONSOLIDATED_DERIVED_RD_TEXT",
+      "active_version_id": "ver.th.rc.65_ตรี.v2_current",
+      "total_versions_in_store": 2,
+      "passage_count": 9,
+      "official_text_bytes": 19658,
+      "official_text_sha256": "13cb6ed3f62bed2875c3c1b0195a779b0794b85b5d105f94e178b66c6112c6ab",
+      "official_locators": [
+        "https://www.rd.go.th/5939.html#sec65ter-v2",
+        "https://www.rd.go.th/5939.html#mata65_3"
+      ],
+      "artifact_ids": [
+        "art.dep.rc.65_ter",
+        "art.ver.da9bcf8a71b883"
+      ],
+      "publication_date": null,
+      "effective_interval": {
+        "valid_from": null,
+        "valid_to": null,
+        "applicability_basis": "CONSOLIDATED_MULTI_AMENDMENT"
+      },
+      "amendment_ledger_entries_count": 11,
+      "batch1_ruling_assertion_refs_count": 1513,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "prov.th.rc.91/2",
+      "group_slice": "SHARED_RC_PROVISIONS_REFERENCED_BY_B01",
+      "title_th": "ประมวลรัษฎากร มาตรา 91/2",
+      "issuing_authority": "รัฐสภา (Revenue Code / National Assembly)",
+      "text_nature": "CONSOLIDATED_DERIVED_RD_TEXT",
+      "active_version_id": "ver.th.rc.91/2.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 3,
+      "official_text_bytes": 5325,
+      "official_text_sha256": "703aed93452a043f5db0a76129b6ba73a15add24d4f5400f1fb8e7a1d9c5173b",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/prov.th.rc.91%2F2",
+        "https://www.rd.go.th/5204.html#mata91_2"
+      ],
+      "artifact_ids": [
+        "art.dep.5bb2fbfcd26a",
+        "art.ver.0d017b311e98ef"
+      ],
+      "publication_date": null,
+      "effective_interval": {
+        "valid_from": null,
+        "valid_to": null,
+        "applicability_basis": "CONSOLIDATED_MULTI_AMENDMENT"
+      },
+      "amendment_ledger_entries_count": 1,
+      "batch1_ruling_assertion_refs_count": 900,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    },
+    {
+      "work_id": "subreg.th.rc.royal_decree.342",
+      "group_slice": "SHARED_RC_PROVISIONS_REFERENCED_BY_B01",
+      "title_th": "พระราชกฤษฎีกา ออกตามความในประมวลรัษฎากร (ฉบับที่ 342)",
+      "issuing_authority": "พระมหากษัตริย์โดยคำแนะนำของคณะรัฐมนตรี (Royal Gazette / Cabinet)",
+      "text_nature": "ORIGINAL_ENACTED_TEXT",
+      "active_version_id": "ver.th.rc.royal_decree.342.v1",
+      "total_versions_in_store": 1,
+      "passage_count": 6,
+      "official_text_bytes": 13030,
+      "official_text_sha256": "d69c19f5d044b418ef5501679c21da5b6408daa740f55c0d125e6db99ebd0bd9",
+      "official_locators": [
+        "https://www.rd.go.th/law-dependency/subreg.th.rc.royal_decree.342",
+        "https://www.rd.go.th/2818.html"
+      ],
+      "artifact_ids": [
+        "art.dep.9759643187c2",
+        "art.ver.4981dfe3e1fcb9"
+      ],
+      "publication_date": "1998-12-24",
+      "effective_interval": {
+        "valid_from": "1998-12-24",
+        "valid_to": null,
+        "applicability_basis": "TRANSACTION_OR_EVENT_DATE"
+      },
+      "amendment_ledger_entries_count": 0,
+      "batch1_ruling_assertion_refs_count": 308,
+      "b02_drive_manifest_matches": [],
+      "thai_page_image_verification_status": "VERIFIED_OFFICIAL_RC8_TRANSCRIPT_PENDING_LEGAL_IMAGE_SIGN_OFF",
+      "legal_clearance_status": "PENDING_LEGAL_REVIEW"
+    }
+  ],
+  "quarantined_unresolved_dates_or_conflicts": [
+    {
+      "instrument": "Royal Decrees No. 669, 684, 709, 724, 744, 766 (VAT 7% reduction extensions 2018-10-01 to 2023-09-30)",
+      "quarantine_reason": "UNINGESTED_HISTORICAL_GAZETTE_WINDOW — not individually ingested; queries in 2018-10-01..2023-09-30 abstain cleanly rather than substituting RD 646/780/790/799/807.",
+      "action_required": "Obtain official Royal Gazette PDFs + verify page images before admitting into Staging Graph."
+    },
+    {
+      "instrument": "Royal Decrees No. 736 & 773 (external links suppressed in B01/B02)",
+      "quarantine_reason": "SUPPRESSED_UNVERIFIED_EXTERNAL_LINK — retained in quarantine (`usable_as_legal_evidence: false`).",
+      "action_required": "Keep suppressed until official Gazette PDF bytes & SHA-256 are verified by Legal."
+    },
+    {
+      "instrument": "Pre-2019 Revenue Code §65 ตรี (before Act No. 48/51 B.E. 2562) & Pre-2001 §80/1(2) / §81(2) (before Act No. 35 B.E. 2544)",
+      "quarantine_reason": "UNVERIFIED_PRE_AMENDMENT_HISTORICAL_SNAPSHOT — consolidated RD text carries post-amendment wording only; pre-amendment historical texts require original Gazette scans.",
+      "action_required": "Keep pre-amendment historical dates abstaining cleanly until original Gazette versions are verified by Legal."
+    }
+  ]
+}
