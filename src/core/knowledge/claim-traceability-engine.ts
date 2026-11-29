@@ -30,6 +30,11 @@ import {
   verifySection47AllowanceComponentsFromFacts,
 } from "./tax-calculation-verifier";
 import { isPassageCurrentlyAuthorizedAndActive } from "./evidence";
+import {
+  CLEARED_STANDARD_RATE_VAT_DECREES,
+  evaluateVatCitationEligibility,
+  orderStandardRateVatCitations,
+} from "./vat-citation-eligibility";
 import { arabicDigitsToThai, sha256Bytes, thaiDigitsToArabic } from "./identity";
 import { formatOfficialLinkStatusNoticeTh } from "./link-health";
 import {
@@ -1509,6 +1514,27 @@ export function validateAndBuildTraceableAnswer(
           withholdExplanationTh =
             "ระงับข้อกล่าวอ้าง เนื่องจากตำแหน่งอ้างอิงในเอกสารต้นฉบับไม่ผ่านการตรวจสอบซ้ำ (Locator Replay Quarantine)";
           break;
+        }
+
+        // Batch 2 Item 1: Enforce the shared Standard-Rate VAT Citation Eligibility rule at final binding!
+        if (grp.role !== "context") {
+          const singleResolvedTaxPointIso =
+            asOfInterval.startIso && asOfInterval.startIso === asOfInterval.endIso
+              ? asOfInterval.startIso
+              : null;
+          const vatBindingElig = evaluateVatCitationEligibility({
+            work_id: doc.canonical_work_id || doc.doc_id,
+            version_id: ver.version_id,
+            passage_id: psg.passage_id,
+            resolved_tax_point_iso: singleResolvedTaxPointIso,
+            allow_all_cleared_when_tax_point_missing: true,
+          });
+          if (!vatBindingElig.eligible) {
+            claimDecision = "insufficient";
+            withholdReasonCode = "UNVERIFIED_HISTORICAL_VERSION";
+            withholdExplanationTh = `ระงับข้อกล่าวอ้าง เนื่องจากหลักฐานกฎหมายภาษีมูลค่าเพิ่มไม่ผ่านเกณฑ์การรับรองสำหรับวันเกิดความรับผิดที่พิจารณา (${vatBindingElig.reason_code})`;
+            break;
+          }
         }
 
         // ANS-01 & T04: Reject citation referring to a different version or inapplicable as-of interval!
@@ -3586,13 +3612,9 @@ export async function saveOrReviseAnswerServerVerified(
   const remappedTrustedCalcsByClaimId: Record<string, ClaimBoundCalculationRecord> = {};
   const shouldRemapClaimIds = requestedAnswerId !== sub.answer_id || nextRevHint > 1;
   const subClaimIdRemap = new Map<string, string>();
-  const VAT_REDUCTION_WORK_IDS = new Set([
-    "subreg.th.rc.royal_decree.646",
-    "subreg.th.rc.royal_decree.780",
-    "subreg.th.rc.royal_decree.790",
-    "subreg.th.rc.royal_decree.799",
-    "subreg.th.rc.royal_decree.807",
-  ]);
+  const VAT_REDUCTION_WORK_IDS = new Set(
+    CLEARED_STANDARD_RATE_VAT_DECREES.map((d) => d.work_id)
+  );
 
   let claimSeq = 0;
   for (const rawClm of sub.claims || []) {
@@ -4710,8 +4732,16 @@ export function attachTraceableEnvelopeToGroundedAnswer(
     );
 
     // Group passages by source family / role (and per doc_id for statutory authorities so multi-statute claims bind each document's own version_id cleanly!)
-    const statutoryIds = supportIds.filter(
-      (id) => view.documents[view.passages[id]?.doc_id || ""]?.source_family === "gazette_enactment"
+    // Enforce §80-first standard-rate VAT citation ordering before binding!
+    const statutoryIds = orderStandardRateVatCitations(
+      supportIds.filter(
+        (id) => view.documents[view.passages[id]?.doc_id || ""]?.source_family === "gazette_enactment"
+      ),
+      (id) => {
+        const dId = view.passages[id]?.doc_id || "";
+        return view.documents[dId]?.canonical_work_id || dId;
+      },
+      grounded.applicable_date
     );
     const rulingIds = supportIds.filter(
       (id) =>

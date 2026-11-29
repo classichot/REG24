@@ -13,6 +13,12 @@
  *   only accepts calculated figures when the underlying statutory rate/threshold source is cited.
  */
 
+import {
+  CLEARED_VAT_COVERAGE_END_ISO,
+  CLEARED_VAT_COVERAGE_START_ISO,
+  resolveClearedVatDecreeForTaxPoint,
+} from "./vat-citation-eligibility";
+
 export type TaxCalculationRegime =
   | "CIT_RATE_AND_TAX"
   | "PIT_PROGRESSIVE_BRACKETS"
@@ -1068,74 +1074,17 @@ export function verifyVatRateAndAmountCalculation(params: {
       ? ["prov.th.rc.77/2"]
       : [];
 
-  // Statutory enacted VAT reduction timeline in verified corpus (Gazette-verified):
-  // - < 2023-10-01: OUTSIDE verified Batch 1 official Gazette coverage (pre-cutoff limitation — NO rate, NO calculation, NO consolidated RD 646!)
-  // - RD 780 (พ.ศ. 2566): 2023-10-01 .. 2024-09-30 -> 6.3% + 0.7% local = 7.0%
-  // - RD 790 (พ.ศ. 2567): 2024-10-01 .. 2025-09-30 -> 6.3% + 0.7% local = 7.0%
-  // - RD 799 (พ.ศ. 2568): 2025-10-01 .. 2026-09-30 -> 6.3% + 0.7% local = 7.0%
-  // - RD 807 (พ.ศ. 2569): 2026-10-01 .. 2027-09-30 -> 6.3% + 0.7% local = 7.0%
-  // - > 2027-09-30 (after 30 September B.E. 2570): RD 807 has expired; statutory ceiling under s.80 is 10.0% unless extended!
-  const isAfterRd807Expiry = Boolean(dt && dt > "2027-09-30");
-  const isInRd807Window = Boolean(dt && dt >= "2026-10-01" && dt <= "2027-09-30");
-  const isInRd799Window = Boolean(dt && dt >= "2025-10-01" && dt <= "2026-09-30");
-  const isInRd790Window = Boolean(dt && dt >= "2024-10-01" && dt <= "2025-09-30");
-  const isInRd780Window = Boolean(dt && dt >= "2023-10-01" && dt <= "2024-09-30");
-  const isInRd646Window = Boolean(dt && dt >= "2017-10-01" && dt <= "2018-09-30");
-  const isBeforeVerifiedCutoff = Boolean(
-    dt && (dt < "2017-10-01" || (dt >= "2018-10-01" && dt < "2023-10-01"))
-  );
+  // Legal-cleared Slice 1 VAT reduction timeline (shared `vat-citation-eligibility.ts`):
+  // - RD 780 (ver.v2): 2023-10-01 .. 2024-09-30 -> 6.3% + 0.7% local = 7.0%
+  // - RD 790 (ver.v2): 2024-10-01 .. 2025-09-30 -> 6.3% + 0.7% local = 7.0%
+  // - RD 799 (ver.v3): 2025-10-01 .. 2026-09-30 -> 6.3% + 0.7% local = 7.0%
+  // - RD 807 (ver.v3): 2026-10-01 .. 2027-09-30 -> 6.3% + 0.7% local = 7.0%
+  // - Any uncovered tax point (including 2017-10-01..2018-09-30 quarantined RD 646,
+  //   2018-10-01..2023-09-30 quarantined gap, < 2017-10-01, OR > 2027-09-30 after last verified extension):
+  //   Cite RC §80 for statutory framework ONLY; state reduced rate cannot be verified from approved sources;
+  //   NEVER substitute RD 646, NEVER borrow nearest decree, NEVER infer 7% OR 10% (no hardcoded expiry inference!).
+  const clearedDecree = resolveClearedVatDecreeForTaxPoint(dt);
   const isDateMissing = !dt;
-
-  if (isAfterRd807Expiry) {
-    const vatBaht = params.taxBaseBaht !== null ? Math.round(params.taxBaseBaht * 10) / 100 : null;
-    return {
-      calculation_id: "calc.vat.post_rd807_expiry",
-      verifier_version: "reg24-tax-calc-verifier-v1.0",
-      regime: "VAT_RATE_AND_AMOUNT",
-      formula_th:
-        "พระราชกฤษฎีกา (ฉบับที่ 807) พ.ศ. 2569 ลดอัตราเหลือร้อยละ 6.3 (รวมภาษีท้องถิ่นเป็นร้อยละ 7.0) เฉพาะความรับผิดที่เกิดขึ้นถึงวันที่ 30 กันยายน พ.ศ. 2570 เท่านั้น หลังจากวันดังกล่าวหากยังไม่มีการตราพระราชกฤษฎีกาฉบับใหม่ขยายเวลา อัตราตามบทบัญญัติมาตรา 80 คือร้อยละ 10.0",
-      inputs: {
-        tax_point_date_iso: dt,
-        tax_base_baht: params.taxBaseBaht,
-      },
-      steps_th: [
-        ...(taxPointNote ? [taxPointNote.trim()] : []),
-        `ตรวจสอบวันเกิดความรับผิดในการเสียภาษีมูลค่าเพิ่ม (${dt}): อยู่หลังวันที่ 30 กันยายน พ.ศ. 2570 (2027-09-30)`,
-        `ตามพระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการลดอัตราภาษีมูลค่าเพิ่ม (ฉบับที่ 807) พ.ศ. 2569 มาตรา 3 (ซึ่งแก้ไขมาตรา 4 แห่ง พ.ร.ฎ. (ฉบับที่ 646) พ.ศ. 2560) กำหนดให้ลดอัตราเหลือร้อยละ 6.3 (รวมภาษีท้องถิ่น 1 ใน 9 อีกร้อยละ 0.7 เป็นร้อยละ 7.0) เฉพาะความรับผิดที่เกิดขึ้นถึงวันที่ 30 กันยายน พ.ศ. 2570 เท่านั้น (**ไม่ได้ขยายครอบคลุมถึงวันที่ ${dt}** )`,
-        `ดังนั้น ณ ข้อมูลกฎหมายที่ประกาศใช้แล้วในปัจจุบัน หากยังไม่มีการตราพระราชกฤษฎีกาฉบับใหม่ขยายเวลาเพิ่มเติมก่อนถึงวันดังกล่าว จะกลับไปใช้อัตราตามประมวลรัษฎากร มาตรา 80 คือ **ร้อยละ 10.0**`,
-      ],
-      outputs: {
-        rd807_covers_date: false,
-        statutory_fallback_rate_pct: 10,
-        ...(vatBaht !== null ? { vat_amount_at_statutory_rate_baht: vatBaht } : {}),
-      },
-      verified_numeric_tokens: collectNumericTokens([
-        1,
-        9,
-        30,
-        6.3,
-        0.7,
-        7,
-        10,
-        807,
-        646,
-        2568,
-        2569,
-        2570,
-        params.taxBaseBaht,
-        vatBaht,
-      ]),
-      required_authority_work_ids: [
-        "prov.th.rc.80",
-        "subreg.th.rc.royal_decree.807",
-        "subreg.th.rd.vat_local_tax_guide",
-        ...serviceAuthWorkIds,
-        ...(hasTaxPointS78_1 ? ["prov.th.rc.78/1"] : []),
-      ],
-      summary_statement_th: `${serviceContextPrefix}${taxPointNote}ความรับผิดในการเสียภาษีมูลค่าเพิ่มที่เกิดขึ้นในวันที่ \`${dt}\` อยู่พ้นกำหนดเวลาตาม **พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร (ฉบับที่ 807) พ.ศ. 2569** ซึ่งลดอัตราภาษีมูลค่าเพิ่มเหลือร้อยละ 6.3 (รวมภาษีท้องถิ่นเป็นร้อยละ 7.0) เฉพาะความรับผิดที่เกิดขึ้นถึงวันที่ **30 กันยายน พ.ศ. 2570** เท่านั้น (**พ.ร.ฎ. ฉบับที่ 807 จึงไม่ได้ขยายอัตราลดครอบคลุมวันที่ \`${dt}\`**) ดังนั้น ตามกฎหมายที่ตราขึ้นใช้บังคับอยู่ในปัจจุบัน หากไม่มีการตราพระราชกฤษฎีกาฉบับใหม่ขยายเวลาเพิ่มเติมก่อนถึงวันดังกล่าว ต้องใช้อัตราตามบทบัญญัติ **ประมวลรัษฎากร มาตรา 80 คืออัตราร้อยละ 10.0**`,
-      arithmetic_verified: true,
-    };
-  }
 
   if (isDateMissing) {
     return {
@@ -1152,7 +1101,7 @@ export function verifyVatRateAndAmountCalculation(params: {
       steps_th: [
         ...(serviceContextPrefix ? [serviceContextPrefix.trim()] : []),
         "ประมวลรัษฎากร มาตรา 80 กำหนดเพดานอัตราภาษีมูลค่าเพิ่มไว้ที่ร้อยละ 10.0 และมีการตราพระราชกฤษฎีกาลดอัตราเป็นรายช่วงเวลาเหลือร้อยละ 6.3 (รวมภาษีท้องถิ่นอีกร้อยละ 0.7 เป็นร้อยละ 7.0)",
-        "**ข้อเท็จจริงชี้ขาดที่ยังขาดหาย (Unknowns)**: ยังไม่ปรากฏวันเกิดความรับผิดในการเสียภาษีมูลค่าเพิ่ม (tax point — สำหรับการให้บริการตามมาตรา 78/1 (1) คือวันที่ได้รับชำระราคา เว้นแต่มีการออกใบกำกับภาษีหรือใช้บริการก่อนได้รับชำระราคา) ระบบจึง **ไม่เลือกใช้พระราชกฤษฎีกาลดอัตราฉบับล่าสุด (พ.ร.ฎ. ฉบับที่ 807) โดยอัตโนมัติ** จนกว่าจะยืนยันวันเกิดความรับผิด (เช่น พ.ร.ฎ. ฉบับที่ 799 สำหรับ 1 ตุลาคม 2568 – 30 กันยายน 2569 หรือ พ.ร.ฎ. ฉบับที่ 807 สำหรับ 1 ตุลาคม 2569 – 30 กันยายน 2570 หรือพ้นกำหนดหลัง 30 กันยายน 2570)",
+        "**ข้อเท็จจริงชี้ขาดที่ยังขาดหาย (Unknowns)**: ยังไม่ปรากฏวันเกิดความรับผิดในการเสียภาษีมูลค่าเพิ่ม (tax point — สำหรับการให้บริการตามมาตรา 78/1 (1) คือวันที่ได้รับชำระราคา เว้นแต่มีการออกใบกำกับภาษีหรือใช้บริการก่อนได้รับชำระราคา) ระบบจึง **ไม่เลือกใช้พระราชกฤษฎีกาลดอัตราฉบับล่าสุด (พ.ร.ฎ. ฉบับที่ 807) โดยอัตโนมัติ** จนกว่าจะยืนยันวันเกิดความรับผิด (เช่น พ.ร.ฎ. ฉบับที่ 799 สำหรับ 1 ตุลาคม 2568 – 30 กันยายน 2569 หรือ พ.ร.ฎ. ฉบับที่ 807 สำหรับ 1 ตุลาคม 2569 – 30 กันยายน 2570)",
       ],
       outputs: {
         tax_point_date_missing: true,
@@ -1186,52 +1135,42 @@ export function verifyVatRateAndAmountCalculation(params: {
     };
   }
 
-  if (isBeforeVerifiedCutoff) {
+  if (!clearedDecree) {
+    const isPostLastVerified = dt > CLEARED_VAT_COVERAGE_END_ISO;
     return {
-      calculation_id: "calc.vat.pre_cutoff_unverified_coverage",
+      calculation_id: "calc.vat.uncovered_tax_point_unverified",
       verifier_version: "reg24-tax-calc-verifier-v1.0",
       regime: "VAT_RATE_AND_AMOUNT",
       formula_th:
-        "ข้อจำกัดขอบเขตข้อมูล: ขอบเขตต้นฉบับราชกิจจานุเบกษาที่ตรวจสอบครบถ้วนสำหรับอัตราภาษีมูลค่าเพิ่มเริ่มตั้งแต่วันที่ 1 ตุลาคม 2566 (2023-10-01) เป็นต้นไป จึงไม่คำนวณอัตราภาษีสำหรับวันเกิดความรับผิดก่อนวันดังกล่าว",
+        "กรอบกฎหมายแม่บทตามประมวลรัษฎากร มาตรา 80; ไม่พบพระราชกฤษฎีกาที่ผ่านการรับรองซึ่งครอบคลุมวันเกิดความรับผิดที่พิจารณา จึงไม่สามารถยืนยันอัตราลดภาษีมูลค่าเพิ่มและไม่อนุมานอัตราร้อยละ 7 หรือร้อยละ 10 จากช่องว่างของหลักฐาน",
       inputs: {
         tax_point_date_iso: dt,
-        verified_coverage_starts_iso: "2023-10-01",
+        verified_coverage_starts_iso: CLEARED_VAT_COVERAGE_START_ISO,
+        verified_coverage_ends_iso: CLEARED_VAT_COVERAGE_END_ISO,
       },
       steps_th: [
-        `วันเกิดความรับผิด (${dt}) อยู่ก่อนวันที่ 1 ตุลาคม 2566 (2023-10-01) ซึ่งอยู่นอกขอบเขตต้นฉบับราชกิจจานุเบกษาที่ตรวจสอบแล้ว ระบบระงับการคำนวณอัตราภาษีและไม่อ้างฉบับรวมกฎหมาย พ.ร.ฎ. 646 ปัจจุบันเป็นหลักฐานย้อนหลัง`,
+        ...(taxPointNote ? [taxPointNote.trim()] : []),
+        `กรอบกฎหมายแม่บท: ประมวลรัษฎากร มาตรา 80 กำหนดกรอบอัตราภาษีมูลค่าเพิ่มและอำนาจตราพระราชกฤษฎีกาลดอัตราเป็นการชั่วคราว`,
+        isPostLastVerified
+          ? `วันเกิดความรับผิด (${dt}) อยู่พ้นช่วงเวลาที่พระราชกฤษฎีกาฉบับสุดท้ายที่ผ่านการรับรองต้นฉบับครอบคลุม (ถึงวันที่ ${CLEARED_VAT_COVERAGE_END_ISO}) ไม่สามารถยืนยันอัตราลดภาษีมูลค่าเพิ่มจากแหล่งข้อมูลที่ผ่านการรับรองได้ และระบบไม่สันนิษฐานหรืออนุมานอัตราภาษีใด ๆ (ไม่ว่าจะร้อยละ 7 หรือร้อยละ 10)`
+          : `วันเกิดความรับผิด (${dt}) ไม่อยู่ในช่วงเวลาที่พระราชกฤษฎีกาที่ผ่านการรับรองต้นฉบับในคลังข้อมูลครอบคลุม (${CLEARED_VAT_COVERAGE_START_ISO} ถึง ${CLEARED_VAT_COVERAGE_END_ISO}) ไม่สามารถยืนยันอัตราลดภาษีมูลค่าเพิ่มจากแหล่งข้อมูลที่ผ่านการรับรองได้ ระบบไม่นำ พ.ร.ฎ. ฉบับที่ 646 ฉบับรวมกฎหมายที่ถูกกักกันมาใช้แทน ไม่หยิบยืมฉบับใกล้เคียง และไม่อนุมานร้อยละ 7 หรือร้อยละ 10`,
       ],
       outputs: {
         within_verified_coverage: false,
         calculation_withheld: true,
-        verified_coverage_starts_iso: "2023-10-01",
+        reduced_rate_verified: false,
+        verified_coverage_starts_iso: CLEARED_VAT_COVERAGE_START_ISO,
+        verified_coverage_ends_iso: CLEARED_VAT_COVERAGE_END_ISO,
       },
       verified_numeric_tokens: [],
-      required_authority_work_ids: [],
-      summary_statement_th: `วันเกิดความรับผิด (${dt}) อยู่ก่อนขอบเขตต้นฉบับราชกิจจานุเบกษาที่ตรวจสอบแล้ว (ตั้งแต่วันที่ 1 ตุลาคม 2566 / 2023-10-01 เป็นต้นไป) ระบบจึงระงับการคำนวณและการสรุปอัตราภาษีมูลค่าเพิ่ม`,
+      required_authority_work_ids: ["prov.th.rc.80"],
+      summary_statement_th: `${serviceContextPrefix}${taxPointNote}ตามกรอบกฎหมายแม่บท **ประมวลรัษฎากร มาตรา 80** แต่สำหรับวันเกิดความรับผิด (${dt}) ไม่พบพระราชกฤษฎีกาที่ผ่านการรับรองซึ่งครอบคลุมวันดังกล่าว จึง **ไม่สามารถยืนยันอัตราลดภาษีมูลค่าเพิ่มจากแหล่งข้อมูลที่ผ่านการรับรองได้** ระบบระงับการคำนวณภาษี โดยไม่นำเอกสารที่ถูกกักกัน (พ.ร.ฎ. 646) มาใช้แทน ไม่หยิบยืมฉบับใกล้เคียง และไม่สันนิษฐานอัตราร้อยละ 7 หรือร้อยละ 10 จากช่องว่างของหลักฐาน`,
       arithmetic_verified: true,
     };
   }
 
-  const activeDecreeWorkId = isInRd807Window
-    ? "subreg.th.rc.royal_decree.807"
-    : isInRd799Window
-      ? "subreg.th.rc.royal_decree.799"
-      : isInRd790Window
-        ? "subreg.th.rc.royal_decree.790"
-        : isInRd780Window
-          ? "subreg.th.rc.royal_decree.780"
-          : isInRd646Window
-            ? "subreg.th.rc.royal_decree.646"
-            : "subreg.th.rc.royal_decree.799";
-  const activeDecreeTitle = isInRd807Window
-    ? "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการลดอัตราภาษีมูลค่าเพิ่ม (ฉบับที่ 807) พ.ศ. 2569 (ใช้บังคับสำหรับความรับผิดตั้งแต่ 1 ตุลาคม 2569 ถึง 30 กันยายน 2570)"
-    : isInRd799Window
-      ? "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการลดอัตราภาษีมูลค่าเพิ่ม (ฉบับที่ 799) พ.ศ. 2568 (ใช้บังคับสำหรับความรับผิดตั้งแต่ 1 ตุลาคม 2568 ถึง 30 กันยายน 2569)"
-      : isInRd790Window
-        ? "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการลดอัตราภาษีมูลค่าเพิ่ม (ฉบับที่ 790) พ.ศ. 2567 (ใช้บังคับสำหรับความรับผิดตั้งแต่ 1 ตุลาคม 2567 ถึง 30 กันยายน 2568)"
-        : isInRd780Window
-          ? "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการลดอัตราภาษีมูลค่าเพิ่ม (ฉบับที่ 780) พ.ศ. 2566 (ใช้บังคับสำหรับความรับผิดตั้งแต่ 1 ตุลาคม 2566 ถึง 30 กันยายน 2567)"
-          : "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการลดอัตราภาษีมูลค่าเพิ่ม (ฉบับที่ 646) พ.ศ. 2560 (ใช้บังคับตั้งแต่วันที่ 1 ตุลาคม 2560 ถึง 30 กันยายน 2561; หมายเหตุข้อจำกัด: คลังหลักฐานมีเฉพาะฉบับประมวลของกรมสรรพากรโดยไม่ได้แยกตัวบทมาตรา 4 ฉบับแรกเริ่มไว้ต่างหาก)";
+  const activeDecreeWorkId = clearedDecree.work_id;
+  const activeDecreeTitle = clearedDecree.title_th;
 
   const vatBaht = params.taxBaseBaht !== null ? Math.round(params.taxBaseBaht * 7) / 100 : null;
 

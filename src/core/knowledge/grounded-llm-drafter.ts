@@ -28,6 +28,11 @@ import {
   isNavigationOrBoilerplatePassageText,
   resolveVerifiedOfficialUrlForDoc,
 } from "./claim-traceability-engine";
+import {
+  CLEARED_STANDARD_RATE_VAT_DECREES,
+  isQuarantinedStandardRateVatWork,
+  orderStandardRateVatCitations,
+} from "./vat-citation-eligibility";
 import type { Passage } from "./contracts";
 import type { CanonicalPersistedState } from "./store";
 import type { ModelOuterAttemptTrace, QueryStageTracer } from "./query-stage-tracer";
@@ -180,18 +185,18 @@ export interface ProviderInvocationAudit {
   error_summary: string | null;
 }
 
-const KNOWN_DECREE_WINDOWS: Record<string, { valid_from: string; valid_to: string }> = {
-  "subreg.th.rc.royal_decree.646": { valid_from: "2017-10-01", valid_to: "2018-09-30" },
-  "subreg.th.rc.royal_decree.780": { valid_from: "2023-10-01", valid_to: "2024-09-30" },
-  "subreg.th.rc.royal_decree.790": { valid_from: "2024-10-01", valid_to: "2025-09-30" },
-  "subreg.th.rc.royal_decree.799": { valid_from: "2025-10-01", valid_to: "2026-09-30" },
-  "subreg.th.rc.royal_decree.807": { valid_from: "2026-10-01", valid_to: "2027-09-30" },
-};
+const KNOWN_DECREE_WINDOWS: Record<string, { valid_from: string; valid_to: string }> =
+  Object.fromEntries(
+    CLEARED_STANDARD_RATE_VAT_DECREES.map((d) => [
+      d.work_id,
+      { valid_from: d.effective_from, valid_to: d.effective_to },
+    ])
+  );
 
 /**
- * Consolidated-derived historical VAT decrees (e.g. current consolidated RD 646 PDF) must NEVER
- * enter the model evidence packet as `governing` historical proof until their original Gazette
- * text and complete intervening amendment chain are independently verified.
+ * Consolidated-derived historical VAT decrees (e.g. current consolidated RD 646 PDF) are QUARANTINED
+ * under Slice 1 (`allowlist.b02.g1.slice1.v4`) and must NEVER enter the model evidence packet as
+ * `governing` authority for ANY tax point.
  */
 const EXCLUDED_CONSOLIDATED_HISTORICAL_VAT_WORK_IDS = new Set<string>([
   "subreg.th.rc.royal_decree.646",
@@ -425,9 +430,9 @@ export function buildGroundedPassagePack(params: {
     const isInWindowForAnyTaxPoint =
       evaluatedTaxPoints.length > 0 && applicableTaxPointDates.length > 0;
     const isConsolidatedHistoricalVatExcluded =
-      EXCLUDED_CONSOLIDATED_HISTORICAL_VAT_WORK_IDS.has(p.work_id) &&
-      ver?.draft_or_enacted_status !== "ENACTED_ORIGINAL" &&
-      !isInWindowForAnyTaxPoint;
+      isQuarantinedStandardRateVatWork(p.work_id) ||
+      (EXCLUDED_CONSOLIDATED_HISTORICAL_VAT_WORK_IDS.has(p.work_id) &&
+        ver?.draft_or_enacted_status !== "ENACTED_ORIGINAL");
     const temporalHint =
       splitDates.length >= 2
         ? applicableTaxPointDates.length > 0
@@ -499,7 +504,7 @@ export function buildGroundedPassagePack(params: {
     if (out.length >= maxPassages) break;
   }
 
-  return out;
+  return orderStandardRateVatCitations(out, (item) => item.work_id, params.controllingDateIso);
 }
 
 /**
@@ -869,9 +874,9 @@ export interface GroundedLlmSpecialConstraints {
     controlling_date_iso: string;
     raw_date_text: string;
     verified_vat_window_start_iso: "2023-10-01";
+    verified_vat_window_end_iso?: "2027-09-30";
   } | null;
   needs_vat_date_clarification?: boolean;
-  rd646_original_sec4_limitation?: boolean;
 }
 
 export function buildGroundedLlmUserPrompt(params: {
@@ -889,20 +894,16 @@ export function buildGroundedLlmUserPrompt(params: {
   const hasGoverningSbt33 = params.passagePack.some(
     (p) => p.evidence_role === "governing" && /(?<![0-9.])3\.3(?![0-9])/.test(p.verbatim_text || "")
   );
-  const hasGoverningRd646 =
-    Boolean(params.specialConstraints?.rd646_original_sec4_limitation) ||
-    params.passagePack.some(
-      (p) => p.work_id === "subreg.th.rc.royal_decree.646" && p.evidence_role === "governing"
-    );
   const packGroundingReminders: string[] = [];
   if (hasSbtInPack && !hasGoverningSbt33) {
     packGroundingReminders.push(
       "สำหรับประเด็นภาษีธุรกิจเฉพาะ: ตัวบทกฎหมายบังคับใน PASSAGE_PACK (มาตรา 91/6 (3)) บัญญัติเฉพาะอัตราร้อยละ 3.0 โดยไม่มีตัวบทกฎหมายจัดสรรภาษีท้องถิ่นร้อยละ 0.3 / 3.3 เป็น governing statute ดังนั้นห้ามเขียนตัวเลข 3.3, 3.3% หรือ 0.3% ใน conclusion_th หรือ application_explanation_th เด็ดขาด ให้ระบุเฉพาะอัตราร้อยละ 3.0 ตามมาตรา 91/6 (3) เท่านั้น"
     );
   }
-  if (hasGoverningRd646) {
+  if (params.specialConstraints?.pre_cutoff_vat_coverage_constraint) {
+    const c = params.specialConstraints.pre_cutoff_vat_coverage_constraint;
     packGroundingReminders.push(
-      "สำหรับวันเกิดความรับผิดในช่วง 1 ตุลาคม 2560 ถึง 30 กันยายน 2561 (2017-10-01 ถึง 2018-09-30): ให้ตั้ง answer_status = 'CONDITIONAL' สรุปคำตอบแบบจำกัดขอบเขตว่าใช้อัตราภาษีมูลค่าเพิ่มร้อยละ 7.0 (ร้อยละ 6.3 ตามพระราชกฤษฎีกา (ฉบับที่ 646) พ.ศ. 2560 รวมภาษีท้องถิ่นร้อยละ 0.7 ตามคู่มือกรมสรรพากร) พร้อมคำนวณภาษีขายและยอดรวมทั้งสิ้นตามฐานค่าบริการที่ระบุในโจทย์ และต้องระบุหมายเหตุข้อจำกัดไว้ทั้งในคำอธิบายและใน evidence_gaps_th อย่างชัดเจนว่า 'ตัวบทมาตรา 4 ฉบับแรกเริ่มตามราชกิจจานุเบกษาของพระราชกฤษฎีกา (ฉบับที่ 646) พ.ศ. 2560 ไม่ได้แยกอยู่ในคลังหลักฐาน (คลังมีเฉพาะไฟล์ประมวลของกรมสรรพากรซึ่งแสดงข้อความมาตรา 4 ที่แก้ไขเพิ่มเติมในภายหลัง)'"
+      `สำหรับวันเกิดความรับผิดทางภาษีมูลค่าเพิ่ม (${c.controlling_date_iso}) ซึ่งไม่อยู่ในช่วงพระราชกฤษฎีกาที่ผ่านการรับรองจากฝ่ายกฎหมาย (2023-10-01 ถึง 2027-09-30): ให้ตั้ง answer_status = 'INSUFFICIENT_EVIDENCE' อ้างเฉพาะประมวลรัษฎากร มาตรา 80 (psg.1b1abb8e7e22df) เป็นกรอบกฎหมายแม่บท ระบุชัดเจนว่าไม่สามารถยืนยันอัตราลดภาษีมูลค่าเพิ่มจากแหล่งข้อมูลที่ผ่านการรับรองได้ ตั้ง proposed_calculation = null ห้ามนำ พ.ร.ฎ. (ฉบับที่ 646) ที่ถูกกักกันมาใช้แทน ห้ามหยิบยืม พ.ร.ฎ. ฉบับใกล้เคียง และห้ามอนุมานอัตราร้อยละ 7 หรือร้อยละ 10 จากช่องว่างของหลักฐาน`
     );
   }
   if (params.specialConstraints?.needs_vat_date_clarification) {

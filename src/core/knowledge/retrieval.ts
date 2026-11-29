@@ -9,6 +9,10 @@
 
 import { isPassageCurrentlyAuthorizedAndActive } from "./evidence";
 import {
+  evaluateVatCitationEligibility,
+  isGraphAssertionEligibleForTraversal,
+} from "./vat-citation-eligibility";
+import {
   normalizeOfficialRulingIdentifier,
   normalizeThaiLegalSectionRef,
   parseThaiBuddhistDateToIso,
@@ -233,6 +237,10 @@ export function retrieveAuthorizedKnowledge(
     strict_verified_graph_only?: boolean;
     /** When true (default on Vercel Preview), missing/incompatible lexical or graph projection artifacts FAIL HARD (503) instead of silently falling back. */
     require_pinned_projections?: boolean;
+    /** Pre-ranking publication-eligible passage IDs from citation traceability view (filters ineligible passages BEFORE ranking). */
+    eligible_passage_ids?: ReadonlySet<string> | null;
+    /** Quarantined graph assertion IDs from citation traceability view (filtered out before graph traversal). */
+    quarantined_assertion_ids?: ReadonlySet<string> | null;
   }
 ): RetrievalBundle {
   const strategy = params.strategy || "hybrid_with_graph";
@@ -311,10 +319,31 @@ export function retrieveAuthorizedKnowledge(
     });
   };
 
-  // Map explicit ruling IDs to canonical works in scope
+  const normalizedApplicableDate =
+    parseFlexibleThaiOrEnglishDateToIso(params.applicable_date) ||
+    params.applicable_date ||
+    null;
+
+  // Map explicit ruling IDs to canonical works in scope.
+  // Enforce shared publication & standard-rate VAT citation eligibility BEFORE ranking (Stages 1–4)!
   const allAuthorizedPassages = store
     .getPassagesForRelease(params.release_id)
-    .filter((p) => isPassageCurrentlyAuthorizedAndActive(state, p, params.actor));
+    .filter((p) => {
+      if (!isPassageCurrentlyAuthorizedAndActive(state, p, params.actor)) return false;
+      if (params.eligible_passage_ids && !params.eligible_passage_ids.has(p.passage_id)) {
+        return false;
+      }
+      const vatElig = evaluateVatCitationEligibility({
+        work_id: p.work_id,
+        version_id: p.version_id,
+        passage_id: p.passage_id,
+        resolved_tax_point_iso:
+          queryIsVersionComparison && !normalizedApplicableDate ? null : normalizedApplicableDate,
+        allow_all_cleared_when_tax_point_missing: true,
+        release_id: params.release_id,
+      });
+      return vatElig.eligible;
+    });
 
   const authorizedWorkIds = new Set(allAuthorizedPassages.map((p) => p.work_id));
 
@@ -529,11 +558,6 @@ export function retrieveAuthorizedKnowledge(
       explicitWorkIds.add(w.work_id);
     }
   }
-
-  const normalizedApplicableDate =
-    parseFlexibleThaiOrEnglishDateToIso(params.applicable_date) ||
-    params.applicable_date ||
-    null;
 
   // Filter passages by temporal applicability (AT05, AT13), preserving multi-version comparison when requested (B02-U03)
   let candidatePool = allAuthorizedPassages.filter((p) =>
@@ -963,6 +987,18 @@ export function retrieveAuthorizedKnowledge(
     );
   }
 
+  const isAssertionGraphEligible = (a: Assertion): boolean =>
+    isGraphAssertionEligibleForTraversal({
+      assertion_id: a.assertion_id,
+      subject_work_id: a.subject,
+      object_work_id: a.object,
+      predicate: a.predicate,
+      state: a.state,
+      verification_state: params.quarantined_assertion_ids?.has(a.assertion_id)
+        ? "QUARANTINED"
+        : "VERIFIED",
+    }).eligible;
+
   const acceptedAssertions: Assertion[] =
     graphSource === "live_neo4j_aura"
       ? (params.override_graph_assertions || []).filter(
@@ -971,7 +1007,8 @@ export function retrieveAuthorizedKnowledge(
               params.actor.authorized_scopes.includes(a.scope)) &&
             a.state === "ACCEPTED" &&
             !state.withdrawals[a.subject]?.active &&
-            !state.withdrawals[a.object]?.active
+            !state.withdrawals[a.object]?.active &&
+            isAssertionGraphEligible(a)
         )
       : diskGraphSnap
         ? diskGraphSnap.edges
@@ -981,15 +1018,17 @@ export function retrieveAuthorizedKnowledge(
                   params.actor.authorized_scopes.includes(e.scope)) &&
                 state.assertions[e.assertion_id]?.state === "ACCEPTED" &&
                 !state.withdrawals[e.subject]?.active &&
-                !state.withdrawals[e.object]?.active
+                !state.withdrawals[e.object]?.active &&
+                isAssertionGraphEligible(state.assertions[e.assertion_id])
             )
             .map((e) => state.assertions[e.assertion_id])
         : store
             .getAcceptedAssertionsForRelease(params.release_id)
             .filter(
               (a) =>
-                a.scope === "scope.platform.public" ||
-                params.actor.authorized_scopes.includes(a.scope)
+                (a.scope === "scope.platform.public" ||
+                  params.actor.authorized_scopes.includes(a.scope)) &&
+                isAssertionGraphEligible(a)
             );
 
   if (strategy === "hybrid_with_graph" && scoreMap.size > 0) {
@@ -1149,11 +1188,22 @@ export function retrieveAuthorizedKnowledge(
       }
     }
 
-    // Add passages of Hop 1 statutory provisions — ALWAYS enforcing temporal eligibility so graph expansion
-    // beyond Top-5 can NEVER promote superseded base text (e.g. RD 646) or predecessors into governing hits!
+    // Add passages of Hop 1 statutory provisions — ALWAYS enforcing shared VAT citation & temporal
+    // eligibility BEFORE ranking so graph expansion can NEVER promote quarantined RD 646 or out-of-window decrees!
     for (const provId of hop1ProvisionIds) {
       for (const p of passagesByWorkId.get(provId) || []) {
-        if (!isVersionApplicableOnDate(state, p, params.applicable_date, explicitWorkIds)) {
+        if (!isVersionApplicableOnDate(state, p, normalizedApplicableDate, explicitWorkIds)) {
+          continue;
+        }
+        const hopElig = evaluateVatCitationEligibility({
+          work_id: p.work_id,
+          version_id: p.version_id,
+          passage_id: p.passage_id,
+          resolved_tax_point_iso: normalizedApplicableDate,
+          allow_all_cleared_when_tax_point_missing: true,
+          release_id: params.release_id,
+        });
+        if (!hopElig.eligible) {
           continue;
         }
         addScore(p.passage_id, 2.6, "graph_hop");

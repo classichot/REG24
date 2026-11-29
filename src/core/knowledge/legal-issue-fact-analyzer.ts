@@ -19,6 +19,10 @@ import {
   parseQueryTemporalAndIntentContext,
 } from "./temporal-versioning";
 import {
+  CLEARED_STANDARD_RATE_VAT_DECREES,
+  resolveClearedVatDecreeForTaxPoint,
+} from "./vat-citation-eligibility";
+import {
   verifyComprehensiveGiftTaxCalculation,
   verifyCorporateDonationCapCalculation,
   verifyCorporateIncomeTaxCalculation,
@@ -1147,8 +1151,33 @@ export function analyzeLegalIssuesAndFacts(params: {
     ) {
       const isCrossBorderThai = vatTxKind === "CROSS_BORDER_SERVICE_USED_IN_THAILAND";
       const isDomesticSvc = vatTxKind === "DOMESTIC_SERVICE";
+      // Standard-Rate VAT Citation Rule: ALWAYS add Revenue Code §80 FIRST as statutory framework,
+      // THEN the Legal-cleared Royal Decree version covering the resolved tax point!
       controlling.add("prov.th.rc.80");
-      controlling.add("subreg.th.rd.vat_local_tax_guide");
+
+      const clearedDecreeForTaxPoint = resolveClearedVatDecreeForTaxPoint(taxPointIso);
+      const isUncoveredStandardRateVatDate = Boolean(taxPointIso && !clearedDecreeForTaxPoint);
+
+      if (!taxPointIso) {
+        controlling.add("prov.th.rc.78/1");
+        controlling.add("prov.th.rc.78");
+        for (const dec of CLEARED_STANDARD_RATE_VAT_DECREES) {
+          controlling.add(dec.work_id);
+        }
+        controlling.add("subreg.th.rd.vat_local_tax_guide");
+        missingQuestions.push(
+          "กรุณาระบุวันเกิดความรับผิดในการเสียภาษีมูลค่าเพิ่ม (tax point ตามมาตรา 78 หรือมาตรา 78/1 (1) ได้แก่ วันที่ส่งมอบสินค้า/วันที่ได้รับชำระราคา วันที่ออกใบกำกับภาษี หรือวันที่ใช้บริการ แล้วแต่วันใดเกิดก่อน) เพื่อระบุพระราชกฤษฎีกาลดอัตราภาษีมูลค่าเพิ่มที่ใช้บังคับตรงตามช่วงเวลาโดยไม่คาดเดา"
+        );
+      } else if (clearedDecreeForTaxPoint) {
+        controlling.add(clearedDecreeForTaxPoint.work_id);
+        controlling.add("subreg.th.rd.vat_local_tax_guide");
+      } else {
+        // Uncovered tax point (e.g. 2017-11-15 quarantined RD 646, 2022-06-15 quarantined gap,
+        // or 2027-10-01 post-RD 807): cite RC §80 ONLY for statutory framework; NEVER add RD 646,
+        // NEVER borrow the nearest decree, and NEVER infer 7% or 10%!
+        controlling.delete("subreg.th.rc.royal_decree.646");
+      }
+
       if (isCrossBorderThai) {
         controlling.add("prov.th.rc.77/2");
         controlling.add("prov.th.rc.80/1");
@@ -1157,40 +1186,8 @@ export function analyzeLegalIssuesAndFacts(params: {
         controlling.add("prov.th.rc.77/2");
       }
 
-      const isPreCutoffVatDate = Boolean(
-        taxPointIso &&
-          (taxPointIso < "2017-10-01" || (taxPointIso >= "2018-10-01" && taxPointIso < "2023-10-01"))
-      );
-      if (isPreCutoffVatDate) {
-        // Unsupported historical VAT windows (< 2017-10-01 or 2018-10-01..2023-09-30): NEVER route consolidated RD 646 as governing!
-        controlling.delete("subreg.th.rc.royal_decree.646");
-      } else if (!taxPointIso) {
-        controlling.add("prov.th.rc.78/1");
-        controlling.add("prov.th.rc.78");
-        controlling.add("subreg.th.rc.royal_decree.790");
-        controlling.add("subreg.th.rc.royal_decree.799");
-        controlling.add("subreg.th.rc.royal_decree.807");
-        missingQuestions.push(
-          "กรุณาระบุวันเกิดความรับผิดในการเสียภาษีมูลค่าเพิ่ม (tax point ตามมาตรา 78 หรือมาตรา 78/1 (1) ได้แก่ วันที่ส่งมอบสินค้า/วันที่ได้รับชำระราคา วันที่ออกใบกำกับภาษี หรือวันที่ใช้บริการ แล้วแต่วันใดเกิดก่อน) เพื่อระบุพระราชกฤษฎีกาลดอัตราภาษีมูลค่าเพิ่มที่ใช้บังคับตรงตามช่วงเวลาโดยไม่คาดเดา"
-        );
-      } else if (taxPointIso >= "2017-10-01" && taxPointIso <= "2018-09-30") {
-        controlling.add("subreg.th.rc.royal_decree.646");
-      } else if (taxPointIso >= "2024-10-01" && taxPointIso <= "2025-09-30") {
-        controlling.add("subreg.th.rc.royal_decree.790");
-      } else if (taxPointIso >= "2025-10-01" && taxPointIso <= "2026-09-30") {
-        controlling.add("subreg.th.rc.royal_decree.799");
-      } else if (taxPointIso >= "2026-10-01" && taxPointIso <= "2027-09-30") {
-        controlling.add("subreg.th.rc.royal_decree.807");
-      } else if (taxPointIso > "2027-09-30") {
-        // Post-2027-09-30: temporary RD 807 EXPIRED! NEVER add RD 807 to controllingWorkIds; only §80 governs (query.ts attaches RD 807 strictly as historical_or_excluded_context).
-      } else if (taxPointIso >= "2023-10-01" && taxPointIso <= "2024-09-30") {
-        controlling.add("subreg.th.rc.royal_decree.780");
-      }
-      // Note: Strict endpoint matching! Never route RD 780/790/799/807 outside their enacted transaction windows,
-      // and never route consolidated RD 646 as governing historical proof.
-
       demoteRulingsBeforeIso = "2020-01-01";
-      if (!isPreCutoffVatDate) {
+      if (!isUncoveredStandardRateVatDate) {
         calcs.push(
           verifyVatRateAndAmountCalculation({
             isExportOfGoodsOrServiceUsedEntirelyAbroad: false,

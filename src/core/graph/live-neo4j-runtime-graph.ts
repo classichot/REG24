@@ -17,6 +17,12 @@
 import { DurableKnowledgeStore } from "../knowledge/store";
 import { loadGraphProjectionSnapshot } from "../knowledge/projections";
 import { retrieveAuthorizedKnowledge } from "../knowledge/retrieval";
+import { getUnifiedCitationLedgerView } from "../knowledge/claim-traceability-engine";
+import {
+  CLEARED_STANDARD_RATE_VAT_DECREES,
+  evaluateVatCitationEligibility,
+  isGraphAssertionEligibleForTraversal,
+} from "../knowledge/vat-citation-eligibility";
 import type { Actor, LegalVersion, Passage } from "../knowledge/contracts";
 import {
   LiveNeo4jBoltStagingAdapter,
@@ -91,19 +97,18 @@ function isDateWithinEffectiveInterval(
 }
 
 /**
- * Known statutory/decree effective-date intervals when a version's structured `legal_applicability`
- * omits explicit bounds (strictly mirrors Batch 1 verified Gazette windows).
+ * Legal-cleared Slice 1 temporary VAT decree effective-date windows (strictly derived from
+ * shared `vat-citation-eligibility.ts` — quarantined RD 646 is NEVER included).
  */
 const VERIFIED_TEMPORARY_DECREE_WINDOWS: Record<
   string,
   { valid_from: string; valid_to: string }
-> = {
-  "subreg.th.rc.royal_decree.646": { valid_from: "2017-10-01", valid_to: "2018-09-30" },
-  "subreg.th.rc.royal_decree.780": { valid_from: "2023-10-01", valid_to: "2024-09-30" },
-  "subreg.th.rc.royal_decree.790": { valid_from: "2024-10-01", valid_to: "2025-09-30" },
-  "subreg.th.rc.royal_decree.799": { valid_from: "2025-10-01", valid_to: "2026-09-30" },
-  "subreg.th.rc.royal_decree.807": { valid_from: "2026-10-01", valid_to: "2027-09-30" },
-};
+> = Object.fromEntries(
+  CLEARED_STANDARD_RATE_VAT_DECREES.map((d) => [
+    d.work_id,
+    { valid_from: d.effective_from, valid_to: d.effective_to },
+  ])
+);
 
 function resolveEffectiveBoundsForWorkVersion(
   workId: string,
@@ -158,6 +163,7 @@ export async function executeControlledGraphRetrievalMode(params: {
   live_neo4j_adapter?: Neo4jStagingTargetAdapter;
 }): Promise<ControlledThreeModeRunReceipt> {
   const st = params.store.getState();
+  const citationView = getUnifiedCitationLedgerView(params.store, params.release_id);
   const rel = st.releases[params.release_id];
   if (!rel) {
     throw new Error(`PINNED_RELEASE_NOT_FOUND_500: Release '${params.release_id}' not found.`);
@@ -166,11 +172,22 @@ export async function executeControlledGraphRetrievalMode(params: {
   const maxSeeds = params.max_lexical_seeds ?? 6;
 
   // 1. Compute (or reuse) the exact lexical-only seed shortlist (identical across all 3 modes!)
+  // Filter seeds through shared VAT citation & publication eligibility BEFORE graph traversal!
   let lexicalSeedPassages: Passage[];
   if (params.fixed_lexical_seed_passage_ids && params.fixed_lexical_seed_passage_ids.length > 0) {
     lexicalSeedPassages = params.fixed_lexical_seed_passage_ids
       .map((pid) => st.passages[pid])
-      .filter((p): p is Passage => Boolean(p));
+      .filter((p): p is Passage => Boolean(p))
+      .filter((p) => {
+        if (citationView.passages[p.passage_id]?.eligible_for_publication === false) return false;
+        return evaluateVatCitationEligibility({
+          work_id: p.work_id,
+          version_id: p.version_id,
+          passage_id: p.passage_id,
+          resolved_tax_point_iso: params.applicable_date,
+          allow_all_cleared_when_tax_point_missing: true,
+        }).eligible;
+      });
   } else {
     const lexBundle = retrieveAuthorizedKnowledge(params.store, {
       question: params.question,
@@ -221,13 +238,22 @@ export async function executeControlledGraphRetrievalMode(params: {
     }
     const relPassages = params.store.getPassagesForRelease(params.release_id);
     for (const p of relPassages) {
+      const citPsg = citationView.passages[p.passage_id];
+      const vatElig = evaluateVatCitationEligibility({
+        work_id: p.work_id,
+        version_id: p.version_id,
+        passage_id: p.passage_id,
+        resolved_tax_point_iso: params.applicable_date,
+        allow_all_cleared_when_tax_point_missing: true,
+      });
+      const psgEligible = citPsg?.eligible_for_publication !== false && vatElig.eligible;
       if (!eligiblePassagesByWorkId[p.work_id]) eligiblePassagesByWorkId[p.work_id] = [];
       eligiblePassagesByWorkId[p.work_id].push({
         passage_id: p.passage_id,
         version_id: p.version_id,
         work_id: p.work_id,
         origin_uri: p.real_locator?.origin_uri || null,
-        eligible: true,
+        eligible: psgEligible,
       });
     }
     for (const v of Object.values(st.versions) as LegalVersion[]) {
@@ -243,6 +269,15 @@ export async function executeControlledGraphRetrievalMode(params: {
       const asrt = st.assertions[e.assertion_id];
       if (!asrt || asrt.state !== "ACCEPTED" || e.scope !== "scope.platform.public") continue;
       if (!RETRIEVAL_CONTROLLING_PREDICATES.has(e.predicate)) continue;
+      const graphElig = isGraphAssertionEligibleForTraversal({
+        assertion_id: e.assertion_id,
+        subject_work_id: e.subject,
+        object_work_id: e.object,
+        predicate: e.predicate,
+        state: asrt.state,
+        verification_state: citationView.graph_assertions[e.assertion_id]?.verification_state ?? null,
+      });
+      if (!graphElig.eligible) continue;
       if (lexicalSeedWorkSet.has(e.subject) || lexicalSeedWorkSet.has(e.object)) {
         candidateAssertions.push({
           assertion_id: e.assertion_id,
@@ -267,8 +302,18 @@ export async function executeControlledGraphRetrievalMode(params: {
       seed_work_ids: lexicalSeedWorkIds,
     });
     serverDbName = liveRes.server_database_name;
-    candidateAssertions = liveRes.assertions.filter((a) =>
-      RETRIEVAL_CONTROLLING_PREDICATES.has(a.predicate)
+    candidateAssertions = liveRes.assertions.filter(
+      (a) =>
+        RETRIEVAL_CONTROLLING_PREDICATES.has(a.predicate) &&
+        isGraphAssertionEligibleForTraversal({
+          assertion_id: a.assertion_id,
+          subject_work_id: a.subject_id,
+          object_work_id: a.object_id,
+          predicate: a.predicate,
+          state: a.review_state,
+          verification_state:
+            citationView.graph_assertions[a.assertion_id]?.verification_state ?? null,
+        }).eligible
     );
     for (const [wid, vers] of Object.entries(liveRes.versions_by_work_id) as Array<
       [string, PlannedVersionNode[]]
@@ -280,13 +325,25 @@ export async function executeControlledGraphRetrievalMode(params: {
       }));
     }
     for (const psg of Object.values(liveRes.passages_by_id) as PlannedPassageNode[]) {
+      const citPsg = citationView.passages[psg.passage_id];
+      const vatElig = evaluateVatCitationEligibility({
+        work_id: psg.work_id,
+        version_id: psg.version_id,
+        passage_id: psg.passage_id,
+        resolved_tax_point_iso: params.applicable_date,
+        allow_all_cleared_when_tax_point_missing: true,
+      });
+      const psgEligible =
+        psg.eligible_for_publication &&
+        citPsg?.eligible_for_publication !== false &&
+        vatElig.eligible;
       if (!eligiblePassagesByWorkId[psg.work_id]) eligiblePassagesByWorkId[psg.work_id] = [];
       eligiblePassagesByWorkId[psg.work_id].push({
         passage_id: psg.passage_id,
         version_id: psg.version_id,
         work_id: psg.work_id,
         origin_uri: psg.origin_uri,
-        eligible: psg.eligible_for_publication,
+        eligible: psgEligible,
       });
     }
   }

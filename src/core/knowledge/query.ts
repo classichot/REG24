@@ -36,6 +36,17 @@ import {
   tryAnswerFromOnboardedCitationSources,
   verifyPinnedReleaseCorpusIntegrity,
 } from "./claim-traceability-engine";
+import {
+  buildUncoveredStandardRateVatMessageTh,
+  CLEARED_STANDARD_RATE_VAT_DECREES,
+  CLEARED_VAT_COVERAGE_END_ISO,
+  CLEARED_VAT_COVERAGE_START_ISO,
+  CLEARED_VAT_STATUTORY_FRAMEWORK,
+  evaluateVatCitationEligibility,
+  isTaxPointCoveredByClearedVatDecree,
+  orderStandardRateVatCitations,
+  resolveClearedVatDecreeForTaxPoint,
+} from "./vat-citation-eligibility";
 import { isStrictSingleReleasePreviewMode } from "./projections";
 import {
   buildGroundedPassagePack,
@@ -1057,8 +1068,11 @@ async function executeCoreKnowledgeQuery(
     !preAsksCrossBorderInbound &&
     (preExplicitlyAsksDomesticRate || issueAnalysis.implicatedRegimes.includes("VAT_RATE"));
 
+  // Shared Slice 1 standard-rate VAT coverage check (ONLY Legal-cleared RD 780/790/799/807
+  // covering 2023-10-01..2027-09-30 — quarantined RD 646 [2017-10-01..2018-09-30], historical gap
+  // [2018-10-01..2023-09-30], and post-RD 807 future dates [> 2027-09-30] are ALL uncovered!).
   const isSupportedVatCoverageIso = (iso: string): boolean =>
-    (iso >= "2017-10-01" && iso <= "2018-09-30") || iso >= VAT_RATE_VERIFIED_COVERAGE_START_ISO;
+    isTaxPointCoveredByClearedVatDecree(iso);
   const splitPointsPre = preRetrievalFactLedger.temporal_facts.split_payment_tax_points || [];
   const splitHasPreCutoff =
     preRetrievalIsSplitPayment &&
@@ -1071,46 +1085,64 @@ async function executeCoreKnowledgeQuery(
       ? retrievalEffectiveDateIso
       : null;
 
-  const isRd646WindowForVat =
-    preIsDomesticVatRateQuery &&
-    !preRetrievalHasDateConflict &&
-    (Boolean(
-      !preRetrievalIsSplitPayment &&
-        retrievalEffectiveDateIso &&
-        retrievalEffectiveDateIso >= "2017-10-01" &&
-        retrievalEffectiveDateIso <= "2018-09-30"
-    ) ||
-      (preRetrievalIsSplitPayment &&
-        splitPointsPre.some((p) => p.iso_date >= "2017-10-01" && p.iso_date <= "2018-09-30")));
-
   const preCutoffVatConstraintForLlm =
     preIsDomesticVatRateQuery && (singlePreCutoffDate || splitHasPreCutoff)
       ? {
-          controlling_date_iso: singlePreCutoffDate || splitPointsPre[0]?.iso_date || "pre-2023-10-01",
+          controlling_date_iso: singlePreCutoffDate || splitPointsPre[0]?.iso_date || "uncovered-vat-date",
           raw_date_text:
             preRetrievalFactLedger.temporal_facts.transaction_or_event_dates[0]?.raw_text ||
             singlePreCutoffDate ||
-            "ก่อนวันที่ 1 ตุลาคม 2566",
-          verified_vat_window_start_iso: "2023-10-01" as const,
+            "อยู่นอกช่วงพระราชกฤษฎีกาที่ผ่านการรับรอง",
+          verified_vat_window_start_iso: CLEARED_VAT_COVERAGE_START_ISO,
+          verified_vat_window_end_iso: CLEARED_VAT_COVERAGE_END_ISO,
         }
       : null;
 
   if (preCutoffVatConstraintForLlm && !shouldRouteAbstentionOrClarifyThroughLiveLlm) {
     const gapMsg = splitHasPreCutoff
-      ? `ข้อจำกัดขอบเขตข้อมูล (กรณีแบ่งชำระหลายงวดที่มีวันเกิดความรับผิดก่อน 1 ตุลาคม 2566): ห้ามใช้วันที่ของงวดแรกบังคับกับทั้งธุรกรรม โดยแต่ละงวดต้องพิจารณาแยกตามวันเกิดความรับผิด ได้แก่ ${splitPointsPre
+      ? `**กรอบกฎหมายแม่บท (ประมวลรัษฎากร มาตรา 80)**: ข้อจำกัดขอบเขตข้อมูล (กรณีแบ่งชำระหลายงวดที่มีวันเกิดความรับผิดอยู่นอกช่วงพระราชกฤษฎีกาที่ผ่านการรับรอง ${CLEARED_VAT_COVERAGE_START_ISO} ถึง ${CLEARED_VAT_COVERAGE_END_ISO}): ห้ามใช้วันที่ของงวดแรกบังคับกับทั้งธุรกรรม โดยแต่ละงวดต้องพิจารณาแยกตามวันเกิดความรับผิด ได้แก่ ${splitPointsPre
           .map(
             (p, idx) =>
               `งวดที่ ${idx + 1} วันที่ ${p.iso_date} (${
-                p.within_verified_coverage
-                  ? `อยู่ในขอบเขตต้นฉบับราชกิจจานุเบกษาที่ตรวจสอบแล้ว: ${p.decree_window}`
-                  : "อยู่ก่อนวันที่ 1 ตุลาคม 2566 / 2023-10-01 — อยู่นอกขอบเขตต้นฉบับราชกิจจานุเบกษาที่ตรวจสอบแล้ว"
+                isSupportedVatCoverageIso(p.iso_date)
+                  ? `อยู่ในขอบเขตต้นฉบับราชกิจจานุเบกษาที่ผ่านการรับรอง: ${p.decree_window}`
+                  : "อยู่นอกขอบเขตพระราชกฤษฎีกาที่ผ่านการรับรอง — ไม่สามารถยืนยันอัตราลดภาษีมูลค่าเพิ่มจากแหล่งข้อมูลที่ผ่านการรับรองได้"
               })`
           )
-          .join(" ; ")} สำหรับงวดที่เกิดขึ้นก่อนวันที่ 1 ตุลาคม 2566 คลังข้อมูล ${releaseId} ยังไม่มีต้นฉบับราชกิจจานุเบกษา พ.ร.ฎ. ฉบับที่ 646 ฉบับแรกและกฎหมายแก้ไขเพิ่มเติมระหว่างช่วง (รวมถึง พ.ร.ฎ. ฉบับที่ 724) ครบถ้วน ระบบจึงระงับการระบุอัตราภาษี การคำนวณภาษี และการอ้างฉบับรวมกฎหมาย พ.ร.ฎ. 646 ปัจจุบันเป็นหลักฐานย้อนหลัง`
-      : `ข้อจำกัดขอบเขตข้อมูลสำหรับวันเกิดความรับผิด ${singlePreCutoffDate} — ขอบเขตการตอบอัตราภาษีมูลค่าเพิ่มที่มีหลักฐานต้นฉบับราชกิจจานุเบกษาตรวจสอบครบถ้วนในคลังข้อมูล ${releaseId} เริ่มตั้งแต่วันที่ 1 ตุลาคม 2566 (2023-10-01) เป็นต้นไป (พ.ร.ฎ. ฉบับที่ 780, 790, 799 และ 807) สำหรับวันเกิดความรับผิดก่อนวันที่ 1 ตุลาคม 2566 สายการแก้ไขเพิ่มเติมยังไม่ครบถ้วน (รวมถึง พ.ร.ฎ. ฉบับที่ 724 และต้นฉบับราชกิจจานุเบกษา พ.ร.ฎ. ฉบับที่ 646) ระบบจึงระงับการระบุอัตราภาษี ไม่คำนวณจำนวนภาษี และไม่อ้างเอกสารฉบับรวมกฎหมาย พ.ร.ฎ. 646 ปัจจุบันเป็นหลักฐานย้อนหลัง`;
+          .join(" ; ")} สำหรับงวดที่ไม่อยู่ในช่วงที่ผ่านการรับรอง ระบบระงับการระบุอัตราภาษีและการคำนวณภาษี โดยไม่นำ พ.ร.ฎ. ฉบับที่ 646 ที่ถูกกักกันมาใช้แทน ไม่หยิบยืมฉบับใกล้เคียง และไม่สันนิษฐานร้อยละ 7 หรือร้อยละ 10`
+      : buildUncoveredStandardRateVatMessageTh({
+          taxPointIso: singlePreCutoffDate!,
+          releaseId,
+        });
     const preCutoffClarification = [
-      "กรุณาตรวจสอบต้นฉบับราชกิจจานุเบกษาของพระราชกฤษฎีกาลดอัตราภาษีมูลค่าเพิ่มที่ใช้บังคับสำหรับวันเกิดความรับผิดก่อนวันที่ 1 ตุลาคม 2566 โดยตรง หรือยืนยันวันเกิดความรับผิดที่อยู่ในช่วงที่ตรวจสอบต้นฉบับแล้ว (ตั้งแต่วันที่ 1 ตุลาคม 2566 เป็นต้นไป)",
+      `กรุณาตรวจสอบต้นฉบับราชกิจจานุเบกษาของพระราชกฤษฎีกาลดอัตราภาษีมูลค่าเพิ่มที่ใช้บังคับสำหรับวันเกิดความรับผิด ${preCutoffVatConstraintForLlm.controlling_date_iso} โดยตรง (ช่วงที่ผ่านการรับรองในคลังข้อมูล: ${CLEARED_VAT_COVERAGE_START_ISO} ถึง ${CLEARED_VAT_COVERAGE_END_ISO})`,
     ];
+
+    // Standard-Rate VAT Uncovered Tax-Point Rule: Cite Revenue Code §80 (`ver.th.rc.80.v1` /
+    // `psg.1b1abb8e7e22df`) as statutory framework, with ZERO VAT reduction decree citations!
+    const rc80Passage = store
+      .getPassagesForRelease(releaseId)
+      .find(
+        (p) =>
+          p.work_id === CLEARED_VAT_STATUTORY_FRAMEWORK.work_id &&
+          isPassageCurrentlyAuthorizedAndActive(state, p, actor) &&
+          evaluateVatCitationEligibility({
+            work_id: p.work_id,
+            version_id: p.version_id,
+            passage_id: p.passage_id,
+            resolved_tax_point_iso: singlePreCutoffDate,
+          }).eligible
+      );
+    const uncoveredEvidenceCards: EvidenceCard[] = [];
+    if (rc80Passage) {
+      ensureEvidenceCardsForPassages(
+        [rc80Passage],
+        uncoveredEvidenceCards,
+        state,
+        store.getAcceptedAssertionsForRelease(releaseId)
+      );
+    }
+
     options?.onRealAppEvidenceAssembly?.({
       release_id: releaseId,
       controlling_date_iso: singlePreCutoffDate,
@@ -1129,19 +1161,19 @@ async function executeCoreKnowledgeQuery(
       answer: gapMsg,
       claims: [
         {
-          claim_id: `clm.${traceId}.abstain_vat_pre_cutoff`,
+          claim_id: `clm.${traceId}.abstain_vat_uncovered_tax_point`,
           statement: gapMsg,
           claim_type: "abstention_notice",
-          statement_role: "reg24_inference",
-          supporting_passage_ids: [],
-          applicable_version_id: null,
+          statement_role: rc80Passage ? "statutory_text" : "reg24_inference",
+          supporting_passage_ids: rc80Passage ? [rc80Passage.passage_id] : [],
+          applicable_version_id: rc80Passage ? rc80Passage.version_id : null,
           factual_conditions: [],
           exceptions: [],
           counterevidence_passage_ids: [],
-          verification_result: "UNSUPPORTED",
+          verification_result: rc80Passage ? "VERIFIED" : "UNSUPPORTED",
         },
       ],
-      evidence: [],
+      evidence: uncoveredEvidenceCards,
       assumptions: [],
       clarification_questions: preCutoffClarification,
       coverage_warnings: [...(releaseRec?.coverage_gaps || []), gapMsg],
@@ -1154,6 +1186,18 @@ async function executeCoreKnowledgeQuery(
       execution_provenance: buildProvenance(),
     };
   }
+
+  // Pre-compute publication-eligible passage IDs & quarantined graph assertions for pre-ranking retrieval filtering
+  const preRankingEligiblePassageIds = new Set<string>(
+    Object.values(citationView.passages)
+      .filter((p) => p.eligible_for_publication)
+      .map((p) => p.passage_id)
+  );
+  const quarantinedGraphAssertionIds = new Set<string>(
+    Object.values(citationView.graph_assertions)
+      .filter((ga) => ga.verification_state === "QUARANTINED")
+      .map((ga) => ga.assertion_id)
+  );
 
   const tRetrieve0 = performance.now();
   const envGraphBackend = (process.env.REG24_GRAPH_RUNTIME_BACKEND || "").trim();
@@ -1183,6 +1227,8 @@ async function executeCoreKnowledgeQuery(
       demote_rulings_before_iso: issueAnalysis.demoteRulingsIssuedBeforeIso,
       strategy: "exact_lexical",
       strict_verified_graph_only: true,
+      eligible_passage_ids: preRankingEligiblePassageIds,
+      quarantined_assertion_ids: quarantinedGraphAssertionIds,
     });
     graphRetrievalProvenance = {
       actual_graph_backend: "graph_off",
@@ -1213,6 +1259,8 @@ async function executeCoreKnowledgeQuery(
       demote_rulings_before_iso: issueAnalysis.demoteRulingsIssuedBeforeIso,
       strategy: "exact_lexical",
       strict_verified_graph_only: true,
+      eligible_passage_ids: preRankingEligiblePassageIds,
+      quarantined_assertion_ids: quarantinedGraphAssertionIds,
     });
     const lexicalSeedPassageIds = lexicalSeedBundle.top_hits.slice(0, 10).map((h) => h.passage.passage_id);
     const liveReceipt = await executeControlledGraphRetrievalMode({
@@ -1258,6 +1306,8 @@ async function executeCoreKnowledgeQuery(
       graph_source: "live_neo4j_aura",
       override_graph_assertions: liveAssertions,
       strict_verified_graph_only: true,
+      eligible_passage_ids: preRankingEligiblePassageIds,
+      quarantined_assertion_ids: quarantinedGraphAssertionIds,
     });
     const finalTopPassageSet = new Set(bundle.top_hits.map((h) => h.passage.passage_id));
     const uriMatch = /:\/\/([^:/]+)/.exec((process.env.REG24_NEO4J_READONLY_URI || "").trim());
@@ -1305,6 +1355,8 @@ async function executeCoreKnowledgeQuery(
       demote_rulings_before_iso: issueAnalysis.demoteRulingsIssuedBeforeIso,
       strategy: options?.retrievalStrategy || "hybrid_with_graph",
       strict_verified_graph_only: true,
+      eligible_passage_ids: preRankingEligiblePassageIds,
+      quarantined_assertion_ids: quarantinedGraphAssertionIds,
     });
     graphRetrievalProvenance = {
       actual_graph_backend: "rc8_packaged_graph",
@@ -1541,11 +1593,18 @@ async function executeCoreKnowledgeQuery(
     }
   }
 
-  // 2. Final pre-delivery live authorization/withdrawal recheck (SH-16, AT08)
+  // 2. Final pre-delivery live authorization/withdrawal & shared VAT citation eligibility recheck (SH-16, AT08)
   const freshState = store.getState();
   let liveVerifiedHits = bundle.top_hits.filter((h) =>
     isPassageCurrentlyAuthorizedAndActive(freshState, h.passage, actor) &&
-    citationView.passages[h.passage.passage_id]?.eligible_for_publication !== false
+    citationView.passages[h.passage.passage_id]?.eligible_for_publication !== false &&
+    evaluateVatCitationEligibility({
+      work_id: h.passage.work_id,
+      version_id: h.passage.version_id,
+      passage_id: h.passage.passage_id,
+      resolved_tax_point_iso: retrievalEffectiveDateIso,
+      allow_all_cleared_when_tax_point_missing: true,
+    }).eligible
   );
   // In exact_lookup mode with an explicit ruling identifier OR explicit Act+Section lookup, scope citations strictly (B01-U01, B02-U01)
   if (
@@ -2092,6 +2151,37 @@ async function executeCoreKnowledgeQuery(
           ? 5
           : 4);
       for (const u of narrowed.slice(0, perWorkUnitCap)) {
+        const llmCtrlIso = factLedger.temporal_facts.controlling_tax_point.iso_date;
+        const llmSplitDates = factLedger.temporal_facts.controlling_tax_point
+          .is_split_payment_multi_tax_point
+          ? (factLedger.temporal_facts.split_payment_tax_points || []).map((sp) => sp.iso_date)
+          : null;
+        const llmConflictDates =
+          factLedger.temporal_facts.controlling_tax_point.is_ambiguous &&
+          factLedger.temporal_facts.controlling_tax_point.ambiguity_reason_th?.includes("ขัดแย้ง")
+            ? [llmCtrlIso, factLedger.temporal_facts.legal_as_of_date].filter((d): d is string =>
+                Boolean(d)
+              )
+            : null;
+        const vatElig = evaluateVatCitationEligibility({
+          work_id: u.work_id,
+          version_id: u.version_id,
+          passage_id: u.passage_id,
+          resolved_tax_point_iso:
+            llmSplitDates && llmSplitDates.length >= 2
+              ? null
+              : llmConflictDates && llmConflictDates.length >= 2
+                ? null
+                : llmCtrlIso,
+          allowed_tax_point_isos:
+            llmSplitDates && llmSplitDates.length >= 2
+              ? llmSplitDates
+              : llmConflictDates && llmConflictDates.length >= 2
+                ? llmConflictDates
+                : null,
+          allow_all_cleared_when_tax_point_missing: true,
+        });
+        if (!vatElig.eligible) continue;
         if (!rawPassagesById.has(u.passage_id)) {
           rawPassagesById.set(u.passage_id, u);
           candidatePassages.push(u);
@@ -2194,7 +2284,9 @@ async function executeCoreKnowledgeQuery(
             ((!asksExportOrZeroRate && !asksExempt && !asksMixedUse && !asksCrossBorderInbound) ||
               explicitlyAsksDomesticRate)));
 
-      // Genuinely missing historical VAT reduction decrees (< 2017-10-01 or 2018-10-01..2023-09-30 between RD 646 and RD 780) -> Clean abstention!
+      // Uncovered standard-rate VAT tax point (not covered by any Legal-cleared Slice 1 decree:
+      // 2017-10-01..2018-09-30 quarantined RD 646, 2018-10-01..2023-09-30 quarantined gap, < 2017-10-01,
+      // or > 2027-09-30 post-RD 807) -> Cite RC §80 for statutory framework ONLY and abstain cleanly!
       if (
         !shouldRouteAbstentionOrClarifyThroughLiveLlm &&
         isDomesticVatRateQuery &&
@@ -2203,9 +2295,32 @@ async function executeCoreKnowledgeQuery(
         !asksMixedUse &&
         !asksCrossBorderInbound &&
         ctrlDate &&
-        (ctrlDate < "2017-10-01" || (ctrlDate >= "2018-10-01" && ctrlDate < "2023-10-01"))
+        !isTaxPointCoveredByClearedVatDecree(ctrlDate)
       ) {
-        const gapMsg = `ไม่พบหลักฐานเพียงพอสำหรับวันที่ ${ctrlDate} — คลังข้อมูล ${releaseId} มีพระราชกฤษฎีกาลดอัตราภาษีมูลค่าเพิ่มที่ตรวจสอบต้นฉบับราชกิจจานุเบกษาแล้วเฉพาะช่วง พ.ร.ฎ. ฉบับที่ 780/790/799/807 (ตั้งแต่ 1 ตุลาคม 2566 – 30 กันยายน 2570) แต่ยังไม่มีต้นฉบับพระราชกฤษฎีกาขยายเวลาลดอัตรารายปีในช่วงระหว่าง 1 ตุลาคม 2560 – 30 กันยายน 2566 ระบบจึงระงับการสรุปอัตราภาษีและไม่นำ พ.ร.ฎ. ฉบับที่ 790/799/807 มาสวมรอยแทน`;
+        const gapMsg = buildUncoveredStandardRateVatMessageTh({
+          taxPointIso: ctrlDate,
+          releaseId,
+        });
+        const rc80Psg = allReleasePassages.find(
+          (p) =>
+            p.work_id === CLEARED_VAT_STATUTORY_FRAMEWORK.work_id &&
+            isPassageCurrentlyAuthorizedAndActive(freshState, p, actor) &&
+            evaluateVatCitationEligibility({
+              work_id: p.work_id,
+              version_id: p.version_id,
+              passage_id: p.passage_id,
+              resolved_tax_point_iso: ctrlDate,
+            }).eligible
+        );
+        const uncoveredEv: EvidenceCard[] = [];
+        if (rc80Psg) {
+          ensureEvidenceCardsForPassages(
+            [rc80Psg],
+            uncoveredEv,
+            freshState,
+            allAcceptedAssertions
+          );
+        }
         options?.onRealAppEvidenceAssembly?.({
           release_id: releaseId,
           controlling_date_iso: ctrlDate,
@@ -2214,7 +2329,7 @@ async function executeCoreKnowledgeQuery(
           unresolved_explicit_ruling_ids: bundle.unresolved_explicit_ruling_ids,
           pre_llm_response_status: "INSUFFICIENT_EVIDENCE",
           clarification_questions_th: [
-            "กรุณาตรวจสอบพระราชกฤษฎีกาลดอัตราภาษีมูลค่าเพิ่มฉบับที่ใช้บังคับในช่วงปี พ.ศ. 2561–2566 จากราชกิจจานุเบกษาโดยตรง",
+            `กรุณาตรวจสอบต้นฉบับราชกิจจานุเบกษาของพระราชกฤษฎีกาลดอัตราภาษีมูลค่าเพิ่มที่ใช้บังคับสำหรับวันที่ ${ctrlDate} โดยตรง`,
           ],
           coverage_warnings_th: [...coverageWarnings, gapMsg],
           actual_model_packet: [],
@@ -2229,19 +2344,19 @@ async function executeCoreKnowledgeQuery(
               claim_id: `clm.${traceId}.abstain_historical_vat_gap`,
               statement: gapMsg,
               claim_type: "abstention_notice",
-              statement_role: "reg24_inference",
-              supporting_passage_ids: [],
-              applicable_version_id: null,
+              statement_role: rc80Psg ? "statutory_text" : "reg24_inference",
+              supporting_passage_ids: rc80Psg ? [rc80Psg.passage_id] : [],
+              applicable_version_id: rc80Psg ? rc80Psg.version_id : null,
               factual_conditions: [],
               exceptions: [],
               counterevidence_passage_ids: [],
-              verification_result: "UNSUPPORTED",
+              verification_result: rc80Psg ? "VERIFIED" : "UNSUPPORTED",
             },
           ],
-          evidence: [],
+          evidence: uncoveredEv,
           assumptions: [],
           clarification_questions: [
-            "กรุณาตรวจสอบพระราชกฤษฎีกาลดอัตราภาษีมูลค่าเพิ่มฉบับที่ใช้บังคับในช่วงปี พ.ศ. 2561–2566 จากราชกิจจานุเบกษาโดยตรง",
+            `กรุณาตรวจสอบต้นฉบับราชกิจจานุเบกษาของพระราชกฤษฎีกาลดอัตราภาษีมูลค่าเพิ่มที่ใช้บังคับสำหรับวันที่ ${ctrlDate} โดยตรง`,
           ],
           coverage_warnings: [...coverageWarnings, gapMsg],
           applicable_date: req.applicable_date ?? null,
@@ -2307,29 +2422,19 @@ async function executeCoreKnowledgeQuery(
       );
       const activeGoverningDecreeWorkIds = new Set<string>();
       const addDecreeForIso = (iso: string) => {
-        if (iso >= "2024-10-01" && iso <= "2025-09-30") {
-          activeGoverningDecreeWorkIds.add("subreg.th.rc.royal_decree.790");
-          vatCoreWorkIds.push("subreg.th.rc.royal_decree.790");
-        } else if (iso >= "2025-10-01" && iso <= "2026-09-30") {
-          activeGoverningDecreeWorkIds.add("subreg.th.rc.royal_decree.799");
-          vatCoreWorkIds.push("subreg.th.rc.royal_decree.799");
-        } else if (iso >= "2026-10-01" && iso <= "2027-09-30") {
-          activeGoverningDecreeWorkIds.add("subreg.th.rc.royal_decree.807");
-          vatCoreWorkIds.push("subreg.th.rc.royal_decree.807");
-        } else if (iso > "2027-09-30") {
-          historicalContextWorkIds.add("subreg.th.rc.royal_decree.807");
-          vatCoreWorkIds.push("subreg.th.rc.royal_decree.807");
-        } else if (iso >= "2023-10-01" && iso <= "2024-09-30") {
-          activeGoverningDecreeWorkIds.add("subreg.th.rc.royal_decree.780");
-          vatCoreWorkIds.push("subreg.th.rc.royal_decree.780");
-        } else if (iso >= "2017-10-01" && iso <= "2018-09-30") {
-          activeGoverningDecreeWorkIds.add("subreg.th.rc.royal_decree.646");
-          vatCoreWorkIds.push("subreg.th.rc.royal_decree.646");
+        // Shared Slice 1 standard-rate VAT decree resolver: ONLY adds a Legal-cleared decree
+        // covering the ACTUAL RESOLVED TAX POINT (RD 780/790/799/807). NEVER adds quarantined
+        // RD 646 (2017-10-01..2018-09-30), NEVER borrows RD 807 for > 2027-09-30!
+        const cleared = resolveClearedVatDecreeForTaxPoint(iso);
+        if (cleared) {
+          activeGoverningDecreeWorkIds.add(cleared.work_id);
+          vatCoreWorkIds.push(cleared.work_id);
         }
-        // 2018-10-01..2023-09-30 and < 2017-10-01 NEVER add consolidated RD 646 as governing!
       };
       if (isDomesticVatRateQuery) {
-        vatCoreWorkIds.push("prov.th.rc.77/2", "prov.th.rc.80", "prov.th.rc.78", "prov.th.rc.78/1", "subreg.th.rd.vat_local_tax_guide");
+        // Cite Revenue Code §80 FIRST as statutory framework, THEN the Legal-cleared Royal Decree
+        // covering the resolved tax point, THEN supporting tax-point / local-tax provisions!
+        vatCoreWorkIds.push("prov.th.rc.80");
         if (isSplitPaymentForVat) {
           for (const sp of splitPointsForVat) {
             addDecreeForIso(sp.iso_date);
@@ -2340,12 +2445,9 @@ async function executeCoreKnowledgeQuery(
             historicalContextWorkIds.delete(activeWid);
           }
         } else if (!ctrlDate) {
-          vatCoreWorkIds.push(
-            "subreg.th.rc.royal_decree.780",
-            "subreg.th.rc.royal_decree.790",
-            "subreg.th.rc.royal_decree.799",
-            "subreg.th.rc.royal_decree.807"
-          );
+          for (const dec of CLEARED_STANDARD_RATE_VAT_DECREES) {
+            vatCoreWorkIds.push(dec.work_id);
+          }
         } else if (hasDateConflictForVat) {
           addDecreeForIso(ctrlDate);
           if (factLedger.temporal_facts.legal_as_of_date) {
@@ -2354,6 +2456,14 @@ async function executeCoreKnowledgeQuery(
         } else {
           addDecreeForIso(ctrlDate);
         }
+        vatCoreWorkIds.push(
+          "prov.th.rc.77/2",
+          "prov.th.rc.78",
+          "prov.th.rc.78/1",
+          ...(activeGoverningDecreeWorkIds.size > 0 || !ctrlDate
+            ? ["subreg.th.rd.vat_local_tax_guide"]
+            : [])
+        );
       }
       const isDomesticVatMissingTaxPoint =
         isDomesticVatRateQuery && !isSplitPaymentForVat && !ctrlDate;
@@ -2578,8 +2688,7 @@ async function executeCoreKnowledgeQuery(
     const specialConstraints: GroundedLlmSpecialConstraints | undefined =
       unresolvedRulingsForLlm.length > 0 ||
       preCutoffVatConstraintForLlm ||
-      needsDateClarification ||
-      isRd646WindowForVat
+      needsDateClarification
         ? {
             ...(unresolvedRulingsForLlm.length > 0
               ? { unresolved_explicit_ruling_ids: unresolvedRulingsForLlm }
@@ -2588,7 +2697,6 @@ async function executeCoreKnowledgeQuery(
               ? { pre_cutoff_vat_coverage_constraint: preCutoffVatConstraintForLlm }
               : {}),
             ...(needsDateClarification ? { needs_vat_date_clarification: true } : {}),
-            ...(isRd646WindowForVat ? { rd646_original_sec4_limitation: true } : {}),
           }
         : undefined;
 
@@ -3031,6 +3139,40 @@ async function executeCoreKnowledgeQuery(
         if (compatibleFallback) {
           primaryOfficial = compatibleFallback;
         }
+      }
+    }
+    // Standard-Rate VAT Citation Rule: When standard-rate VAT (`prov.th.rc.80`) is a controlling
+    // authority and no explicit TaxRuling was requested, ALWAYS anchor `primaryOfficial` on
+    // Revenue Code §80 (`ver.th.rc.80.v1` / `psg.1b1abb8e7e22df`) FIRST as statutory framework!
+    if (
+      !singleExplicitRulingPassage &&
+      issueAnalysis.controllingWorkIds.includes("prov.th.rc.80") &&
+      primaryOfficial?.work_id !== "prov.th.rc.80"
+    ) {
+      const rc80Primary =
+        availablePassages.find(
+          (p) =>
+            p.work_id === "prov.th.rc.80" &&
+            evaluateVatCitationEligibility({
+              work_id: p.work_id,
+              version_id: p.version_id,
+              passage_id: p.passage_id,
+              resolved_tax_point_iso: retrievalEffectiveDateIso,
+            }).eligible
+        ) ||
+        allReleasePassages.find(
+          (p) =>
+            p.work_id === "prov.th.rc.80" &&
+            isPassageCurrentlyAuthorizedAndActive(freshState, p, actor) &&
+            evaluateVatCitationEligibility({
+              work_id: p.work_id,
+              version_id: p.version_id,
+              passage_id: p.passage_id,
+              resolved_tax_point_iso: retrievalEffectiveDateIso,
+            }).eligible
+        );
+      if (rc80Primary) {
+        primaryOfficial = rc80Primary;
       }
     }
     // Hierarchy of Authority: When a verified statutory calculation/application exists and the user did NOT
@@ -3823,14 +3965,28 @@ async function executeCoreKnowledgeQuery(
             (p) =>
               p.work_id === ctrlWorkId &&
               (p.statement_role === "statutory_text" || p.statement_role === "official_conclusion") &&
-              !p.extraction_id.startsWith("ext.dep.")
+              !p.extraction_id.startsWith("ext.dep.") &&
+              evaluateVatCitationEligibility({
+                work_id: p.work_id,
+                version_id: p.version_id,
+                passage_id: p.passage_id,
+                resolved_tax_point_iso: retrievalEffectiveDateIso,
+                allow_all_cleared_when_tax_point_missing: true,
+              }).eligible
           ) ||
           allReleasePassages.find(
             (p) =>
               p.work_id === ctrlWorkId &&
               (p.statement_role === "statutory_text" || p.statement_role === "official_conclusion") &&
               !p.extraction_id.startsWith("ext.dep.") &&
-              isPassageCurrentlyAuthorizedAndActive(freshState, p, actor)
+              isPassageCurrentlyAuthorizedAndActive(freshState, p, actor) &&
+              evaluateVatCitationEligibility({
+                work_id: p.work_id,
+                version_id: p.version_id,
+                passage_id: p.passage_id,
+                resolved_tax_point_iso: retrievalEffectiveDateIso,
+                allow_all_cleared_when_tax_point_missing: true,
+              }).eligible
           );
         if (!ctrlSeed) continue;
         const allCtrlUnits = reassembleOrderedSectionUnits(
@@ -3838,7 +3994,17 @@ async function executeCoreKnowledgeQuery(
           allReleasePassages,
           freshState,
           actor
+        ).filter(
+          (u) =>
+            evaluateVatCitationEligibility({
+              work_id: u.work_id,
+              version_id: u.version_id,
+              passage_id: u.passage_id,
+              resolved_tax_point_iso: retrievalEffectiveDateIso,
+              allow_all_cleared_when_tax_point_missing: true,
+            }).eligible
         );
+        if (allCtrlUnits.length === 0) continue;
         const combinedCalcSummaryForNarrowing = issueAnalysis.verifiedCalculations
           .map((c) => c.summary_statement_th)
           .join(" ");
@@ -3944,8 +4110,22 @@ async function executeCoreKnowledgeQuery(
             calcSupportPassageIds.push(np.passage_id);
           }
         }
-        const dedupCalcPids = Array.from(
-          new Set(calcSupportPassageIds.length > 0 ? calcSupportPassageIds : officialUnitIds)
+        const dedupCalcPids = orderStandardRateVatCitations(
+          Array.from(
+            new Set(calcSupportPassageIds.length > 0 ? calcSupportPassageIds : officialUnitIds)
+          ).filter((pid) => {
+            const pObj = verificationPassageMap.get(pid);
+            if (!pObj) return false;
+            return evaluateVatCitationEligibility({
+              work_id: pObj.work_id,
+              version_id: pObj.version_id,
+              passage_id: pObj.passage_id,
+              resolved_tax_point_iso: retrievalEffectiveDateIso,
+              allow_all_cleared_when_tax_point_missing: true,
+            }).eligible;
+          }),
+          (pid) => verificationPassageMap.get(pid)?.work_id || "",
+          retrievalEffectiveDateIso
         );
         const appVerCheck = verifyClaimAgainstPassages(
           {
@@ -4100,19 +4280,34 @@ async function executeCoreKnowledgeQuery(
   const usedPassageIdSet = new Set(claims.flatMap((c) => c.supporting_passage_ids));
   const verificationTextHaystack = `${finalAnswerBody}\n${claims.map((c) => c.statement).join("\n")}`;
   const normHaystack = thaiDigitsToArabic(verificationTextHaystack).replace(/\s+/g, " ");
-  const gatedEvidenceCards = liveEvidenceCards.filter((ec) => {
-    if (!usedPassageIdSet.has(ec.passage_id)) return false;
-    const bareId = ec.official_identifier.replace(/^กค\s+/, "").trim();
-    const normId = thaiDigitsToArabic(ec.official_identifier).replace(/\s+/g, " ").trim();
-    const normTitle = thaiDigitsToArabic(ec.title_th).replace(/\s+/g, " ").trim();
-    return (
-      verificationTextHaystack.includes(ec.official_identifier) ||
-      (bareId.length >= 4 && verificationTextHaystack.includes(bareId)) ||
-      verificationTextHaystack.includes(ec.title_th) ||
-      (normId.length >= 4 && normHaystack.includes(normId)) ||
-      (normTitle.length >= 6 && normHaystack.includes(normTitle))
-    );
-  });
+  const gatedEvidenceCards = orderStandardRateVatCitations(
+    liveEvidenceCards.filter((ec) => {
+      if (!usedPassageIdSet.has(ec.passage_id)) return false;
+      if (
+        !evaluateVatCitationEligibility({
+          work_id: ec.work_id,
+          version_id: ec.version_id,
+          passage_id: ec.passage_id,
+          resolved_tax_point_iso: retrievalEffectiveDateIso,
+          allow_all_cleared_when_tax_point_missing: true,
+        }).eligible
+      ) {
+        return false;
+      }
+      const bareId = ec.official_identifier.replace(/^กค\s+/, "").trim();
+      const normId = thaiDigitsToArabic(ec.official_identifier).replace(/\s+/g, " ").trim();
+      const normTitle = thaiDigitsToArabic(ec.title_th).replace(/\s+/g, " ").trim();
+      return (
+        verificationTextHaystack.includes(ec.official_identifier) ||
+        (bareId.length >= 4 && verificationTextHaystack.includes(bareId)) ||
+        verificationTextHaystack.includes(ec.title_th) ||
+        (normId.length >= 4 && normHaystack.includes(normId)) ||
+        (normTitle.length >= 6 && normHaystack.includes(normTitle))
+      );
+    }),
+    (ec) => ec.work_id,
+    retrievalEffectiveDateIso
+  );
 
   return {
     release_id: releaseId,

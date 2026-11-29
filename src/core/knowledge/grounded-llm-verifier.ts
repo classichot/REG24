@@ -55,6 +55,11 @@ import type {
   ProviderInvocationAudit,
 } from "./grounded-llm-drafter";
 import { thaiDigitsToArabic } from "./identity";
+import {
+  evaluateVatCitationEligibility,
+  isClearedStandardRateVatDecreeWork,
+  orderStandardRateVatCitations,
+} from "./vat-citation-eligibility";
 import type { CanonicalPersistedState } from "./store";
 
 /**
@@ -1160,6 +1165,33 @@ function checkTemporalApplicabilityOfCitedPassages(
   const governingCitedItems = contextOnlyPassageIds
     ? citedItems.filter((p) => !contextOnlyPassageIds.has(p.passage_id))
     : citedItems;
+
+  // Enforce shared Slice 1 standard-rate VAT citation eligibility on EVERY governing cited passage
+  // (blocks quarantined RD 646, unapproved versions/passages, and out-of-window decrees at final binding!).
+  const splitTargetIsoForElig = isSplitMultiTaxPoint
+    ? (resolveIssueTargetAllocation(issue, factLedger)?.targetIso ??
+      resolveIssueTargetSplitPortionIso(issue, splitPoints))
+    : null;
+  const resolvedIsoForElig = isSplitMultiTaxPoint ? splitTargetIsoForElig : controllingIso;
+  const multiDatesForElig =
+    isSplitMultiTaxPoint && !splitTargetIsoForElig ? splitPoints.map((sp) => sp.iso_date) : null;
+  for (const p of governingCitedItems) {
+    const vatElig = evaluateVatCitationEligibility({
+      work_id: p.work_id,
+      version_id: p.version_id,
+      passage_id: p.passage_id,
+      resolved_tax_point_iso: resolvedIsoForElig,
+      allowed_tax_point_isos: multiDatesForElig,
+      allow_all_cleared_when_tax_point_missing: true,
+    });
+    if (!vatElig.eligible) {
+      return {
+        ok: false,
+        code: "OUT_OF_EFFECTIVE_DATE_WINDOW",
+        reason_th: `หลักฐานกฎหมายภาษีมูลค่าเพิ่มไม่ผ่านเกณฑ์การรับรองสำหรับวันเกิดความรับผิดที่พิจารณา: ${vatElig.detail}`,
+      };
+    }
+  }
   const combinedText = thaiDigitsToArabic(`${issue.conclusion_th} ${issue.application_explanation_th}`);
   const explicitlyExcludes = EXPLICIT_EXCLUSION_RE.test(combinedText);
 
@@ -3180,16 +3212,12 @@ export function verifyAndRenderGroundedLlmDraft(params: {
         }
       }
     }
-    // If cited passages include a statutory 6.3% VAT reduction decree (RD 799/807) AND the supplied
+    // If cited passages include a Legal-cleared 6.3% VAT reduction decree (RD 780/790/799/807) AND the supplied
     // pack includes the official RD VAT local-tax guide (`6.3% + 1/9 local tax = 7%`), permit the
     // derived combined rate `7` / `0.7` / `6.3` when explaining the combined rate alongside local tax!
     const citesVatReductionDecree = citedPackItems.some(
       (p) =>
-        p.work_id === "subreg.th.rc.royal_decree.646" ||
-        p.work_id === "subreg.th.rc.royal_decree.780" ||
-        p.work_id === "subreg.th.rc.royal_decree.790" ||
-        p.work_id === "subreg.th.rc.royal_decree.799" ||
-        p.work_id === "subreg.th.rc.royal_decree.807" ||
+        isClearedStandardRateVatDecreeWork(p.work_id) ||
         p.work_id === "subreg.th.rd.vat_local_tax_guide"
     );
     if (citesVatReductionDecree) {
@@ -4214,7 +4242,15 @@ export function verifyAndRenderGroundedLlmDraft(params: {
       });
     }
 
-    const firstRaw = params.rawPassagesById.get(finalPassageIds[0]);
+    // Standard-Rate VAT Citation Rule: order `finalPassageIds` with Revenue Code §80 FIRST,
+    // THEN the Legal-cleared Royal Decree covering the resolved tax point — BEFORE building
+    // `boundCalcRecord.source_versions` so Generate -> Save -> Reopen match 100% identically!
+    finalPassageIds = orderStandardRateVatCitations(
+      finalPassageIds,
+      (pid) => packById.get(pid)?.work_id || params.rawPassagesById.get(pid)?.work_id || "",
+      params.factLedger.temporal_facts.controlling_tax_point.iso_date
+    );
+    const firstOrderedRaw = params.rawPassagesById.get(finalPassageIds[0]);
     const claimId = `clm.${params.traceId}.llm_issue.${idx + 1}`;
     const boundCalcRecord: ClaimBoundCalculationRecord | null =
       calcCheck.accepted && calcCheck.verifiedCalc
@@ -4282,10 +4318,10 @@ export function verifyAndRenderGroundedLlmDraft(params: {
       claim_id: claimId,
       statement: workingClaimStatement,
       claim_type: "qualified_legal_synthesis",
-      statement_role: firstRaw?.statement_role || "statutory_text",
+      statement_role: firstOrderedRaw?.statement_role || "statutory_text",
       supporting_passage_ids: finalPassageIds,
       ...(contextPassageIds.length > 0 ? { context_passage_ids: contextPassageIds } : {}),
-      applicable_version_id: firstRaw?.version_id || citedPackItems[0].version_id,
+      applicable_version_id: firstOrderedRaw?.version_id || citedPackItems[0].version_id,
       factual_conditions: sanitizedMaterialFacts.slice(0, 5),
       exceptions: sanitizedMissingFacts.slice(0, 5),
       counterevidence_passage_ids: [],
@@ -4622,7 +4658,11 @@ export function verifyAndRenderGroundedLlmDraft(params: {
     ...governingUsedPassageIdSet,
     ...verifiedIssues.flatMap((v) => v.claim_ledger_item.context_passage_ids || []),
   ]);
-  const usedPackItems = params.passagePack.filter((p) => usedPassageIdSet.has(p.passage_id));
+  const usedPackItems = orderStandardRateVatCitations(
+    params.passagePack.filter((p) => usedPassageIdSet.has(p.passage_id)),
+    (p) => p.work_id,
+    params.factLedger.temporal_facts.controlling_tax_point.iso_date
+  );
   const evidenceCards: EvidenceCard[] = usedPackItems.map((item) => {
     const rawP = params.rawPassagesById.get(item.passage_id);
     const work = params.state.works[item.work_id];
@@ -4729,17 +4769,6 @@ export function verifyAndRenderGroundedLlmDraft(params: {
     }
   }
   const rawEvidenceGaps = [...(params.draft.evidence_gaps_th || [])];
-  const usesRd646Governing =
-    Boolean(params.specialConstraints?.rd646_original_sec4_limitation) ||
-    usedPackItems.some((p) => p.work_id === "subreg.th.rc.royal_decree.646");
-  if (
-    usesRd646Governing &&
-    !rawEvidenceGaps.some((g) => thaiDigitsToArabic(g).includes("646") && thaiDigitsToArabic(g).includes("มาตรา 4"))
-  ) {
-    rawEvidenceGaps.push(
-      "หมายเหตุข้อจำกัดต้นฉบับ พ.ร.ฎ. (ฉบับที่ 646) พ.ศ. 2560: ตัวบทมาตรา 4 ฉบับแรกเริ่มตามราชกิจจานุเบกษาไม่ได้แยกอยู่ในคลังหลักฐาน (คลังมีเฉพาะเอกสารฉบับประมวลของกรมสรรพากรซึ่งแสดงข้อความมาตรา 4 ที่แก้ไขเพิ่มเติมในภายหลัง)"
-    );
-  }
   if (
     strippedIncidentalMissingAuthorityCount > 0 &&
     !rawEvidenceGaps.some((g) => /ไม่ได้รวมอยู่ในชุดหลักฐาน/.test(g))
