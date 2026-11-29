@@ -45,6 +45,7 @@ import {
   type GroundedLlmSpecialConstraints,
   type GroundedThinkingLevel,
 } from "./grounded-llm-drafter";
+import { QueryStageTracer } from "./query-stage-tracer";
 import { verifyAndRenderGroundedLlmDraft } from "./grounded-llm-verifier";
 import type {
   RejectedCalculationDiagnosticDto,
@@ -665,11 +666,15 @@ export async function queryKnowledge(
       specialConstraints?: GroundedLlmSpecialConstraints;
     }) => Promise<GroundedLlmDraftResponse> | GroundedLlmDraftResponse;
     mockFactDeltaExtractorForTesting?: MockFactDeltaExtractorFn;
+    /** Optional instrumentation-only metadata tracer keyed by trace_id (passed from HTTP route). */
+    stageTracer?: QueryStageTracer;
   }
 ): Promise<GroundedAnswer> {
   const store = options?.store || getDefaultKnowledgeStore();
   // Hydrate any PostgreSQL-stored onboarded attachments/amendments so cold-start containers answer consistently!
+  options?.stageTracer?.startStage("postgres_hydration");
   await hydratePostgresSourcesIntoStore(store, actor);
+  options?.stageTracer?.endStage("postgres_hydration");
 
   const { effectiveReq, followUpAssumptions } = resolveMultiTurnFollowUpRequest(req);
 
@@ -812,6 +817,7 @@ async function executeCoreKnowledgeQuery(
       specialConstraints?: GroundedLlmSpecialConstraints;
     }) => Promise<GroundedLlmDraftResponse> | GroundedLlmDraftResponse;
     mockFactDeltaExtractorForTesting?: MockFactDeltaExtractorFn;
+    stageTracer?: QueryStageTracer;
   }
 ): Promise<GroundedAnswer> {
   const startedAt = Date.now();
@@ -840,9 +846,26 @@ async function executeCoreKnowledgeQuery(
   const releaseRec = state.releases[releaseId];
   const snapshotAt = releaseRec?.updated_at || new Date().toISOString();
   const traceId = `trc.${sha256Bytes(`${releaseId}:${actor.actor_id}:${req.question}:${startedAt}`).slice(0, 14)}`;
+  const stageTracer =
+    options?.stageTracer ||
+    new QueryStageTracer({
+      traceId,
+      surface: "direct_query_knowledge",
+      requestReceivedAtIso: new Date(startedAt).toISOString(),
+    });
+  if (options?.stageTracer) {
+    stageTracer.setTraceId(traceId);
+  }
+  stageTracer.recordRequestReceived({
+    release_id: releaseId,
+    mode: req.mode || "standard",
+    graph_backend_requested: req.graph_backend_mode ?? null,
+    answer_generation_mode: req.answer_generation_mode ?? null,
+  });
   const topologyInfo = store.getStorageTopology();
   const gitCommitSha = process.env.VERCEL_GIT_COMMIT_SHA || getDeployedGitCommit() || releaseRec?.code_commit || "local";
 
+  stageTracer.startStage("issue_and_fact_analysis");
   const preIds = extractExplicitIdentifiersFromQuery(req.question);
   const issueAnalysis = analyzeLegalIssuesAndFacts({
     question: req.question,
@@ -851,6 +874,10 @@ async function executeCoreKnowledgeQuery(
     explicitRulingIds: preIds.rulingIds,
     conversationHistory: req.conversation_history,
     state,
+  });
+  stageTracer.endStage("issue_and_fact_analysis", {
+    controlling_works_count: issueAnalysis.controllingWorkIds.length,
+    query_kind: issueAnalysis.queryKind,
   });
 
   const foundationPilotEnabled = Boolean(req.enable_tax_foundation_pilot);
@@ -1138,6 +1165,10 @@ async function executeCoreKnowledgeQuery(
           envGraphBackend === "live_neo4j_aura"
         ? (envGraphBackend as ControlledGraphBackendMode)
         : "rc8_packaged_graph";
+  stageTracer.startStage("retrieval_and_evidence_assembly", {
+    graph_backend: requestedGraphBackend,
+    release_id: releaseId,
+  });
 
   let bundle: ReturnType<typeof retrieveAuthorizedKnowledge>;
   if (requestedGraphBackend === "graph_off") {
@@ -1779,6 +1810,7 @@ async function executeCoreKnowledgeQuery(
               overrideModel:
                 process.env.VERCEL_ENV !== "production" ? req.override_model ?? null : null,
               thinkingLevel: "low",
+              stageTracer,
               mockExtractorForTesting: options?.mockFactDeltaExtractorForTesting,
             });
             if (prevStepExtraction.validation.valid && prevStepExtraction.validation.normalized_delta) {
@@ -1805,6 +1837,7 @@ async function executeCoreKnowledgeQuery(
           overrideModel:
             process.env.VERCEL_ENV !== "production" ? req.override_model ?? null : null,
           thinkingLevel: "low",
+          stageTracer,
           mockExtractorForTesting: options?.mockFactDeltaExtractorForTesting,
         });
 
@@ -2423,6 +2456,26 @@ async function executeCoreKnowledgeQuery(
       nonGoverningContrastWorkIds,
       splitPaymentTaxPointDates: splitPaymentDatesForPack,
     });
+    const passagePackVerbatimChars = passagePack.reduce(
+      (sum, item) => sum + (item.verbatim_text?.length || 0),
+      0
+    );
+    const traversalsTotal =
+      typeof (graphRetrievalProvenance as { traversals_total?: number } | null)?.traversals_total ===
+      "number"
+        ? Number((graphRetrievalProvenance as { traversals_total?: number }).traversals_total)
+        : Array.isArray((graphRetrievalProvenance as { traversals?: unknown[] } | null)?.traversals)
+          ? ((graphRetrievalProvenance as { traversals: unknown[] }).traversals.length)
+          : 0;
+    stageTracer.endStage("retrieval_and_evidence_assembly", {
+      graph_backend: requestedGraphBackend,
+      retrieval_only_ms: retrievalElapsedMs,
+      top_hits_count: bundle.top_hits.length,
+      traversals_total: traversalsTotal,
+      candidate_passages_count: candidatePassages.length,
+      passage_pack_count: passagePack.length,
+      passage_pack_verbatim_chars: passagePackVerbatimChars,
+    });
 
     // Candidate 10: Enrich the single verified VAT allocation record (`split_payment_tax_points` /
     // `vat_portion_allocation_record.tax_date_buckets`) with the exact resolved official passage IDs
@@ -2550,9 +2603,15 @@ async function executeCoreKnowledgeQuery(
         process.env.VERCEL_ENV !== "production" ? req.override_model ?? null : null,
       thinkingLevel:
         process.env.VERCEL_ENV !== "production" ? req.thinking_level ?? null : null,
+      stageTracer,
       mockInvokerForTesting: options?.llmMockInvokerForTesting,
     });
 
+    stageTracer.startStage("verification", {
+      llm_ok: llmRes.ok,
+      draft_issues_count: llmRes.draft?.issues?.length ?? 0,
+      failure_classification: llmRes.invocation_audit.failure_classification,
+    });
     const verifiedOutcome = verifyAndRenderGroundedLlmDraft({
       traceId,
       factLedger,
@@ -2567,6 +2626,17 @@ async function executeCoreKnowledgeQuery(
       specialConstraints,
       stagingFlagActive: true,
     });
+    stageTracer.endStage("verification", {
+      verified_status: verifiedOutcome.status,
+      claims_count: verifiedOutcome.claims.length,
+      evidence_count: verifiedOutcome.evidence_cards.length,
+      rejected_claims_count: verifiedOutcome.audit_trace?.rejected_claims?.length ?? 0,
+    });
+    if (!options?.stageTracer) {
+      stageTracer.recordFinalResponse(verifiedOutcome.status, {
+        failure_classification: llmRes.invocation_audit.failure_classification,
+      });
+    }
 
     const resolvedOrReq =
       llmRes.invocation_audit.resolved_model || llmRes.invocation_audit.actual_model_invoked;
@@ -2601,6 +2671,7 @@ async function executeCoreKnowledgeQuery(
           ? "llm_invoked"
           : "rule_only_model_not_invoked",
         provider_invocation: llmRes.invocation_audit as unknown as Record<string, unknown>,
+        stage_trace: stageTracer.toSnapshot() as unknown as Record<string, unknown>,
         ...(activeFactDeltaAudit
           ? {
               fact_delta: activeFactDeltaAudit.fact_delta as unknown as Record<string, unknown> | null,

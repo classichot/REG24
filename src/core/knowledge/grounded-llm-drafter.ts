@@ -30,6 +30,7 @@ import {
 } from "./claim-traceability-engine";
 import type { Passage } from "./contracts";
 import type { CanonicalPersistedState } from "./store";
+import type { ModelOuterAttemptTrace, QueryStageTracer } from "./query-stage-tracer";
 
 export const GROUNDED_LLM_PROMPT_VERSION = "reg24-grounded-llm-legal-application-v1.1";
 
@@ -1020,6 +1021,7 @@ async function invokeOpenAiResponsesChallenger(params: {
   timeoutMs: number;
   userPrompt: string;
   thinkingNote: string | null;
+  stageTracer?: QueryStageTracer;
 }): Promise<{
   ok: boolean;
   draft: GroundedLlmDraftResponse | null;
@@ -1068,11 +1070,40 @@ async function invokeOpenAiResponsesChallenger(params: {
   }
 
   const attempts: ProviderAttemptRecord[] = [];
+  const openAiSchema = buildOpenAiStrictSchema(GROUNDED_LLM_RESPONSE_SCHEMA);
+  const modelCallTrace = params.stageTracer?.beginModelCall({
+    stageName: "grounded_draft",
+    provider: "openai",
+    requestedModel: params.model,
+    thinkingLevel: params.thinkingLevel,
+    temperature: 0.0,
+    maxOutputTokens: params.maxOutputTokens,
+    timeoutBudgetMs: params.timeoutMs,
+    streamEnabled: false,
+    systemInstructionChars: GROUNDED_SYSTEM_INSTRUCTION.length,
+    systemInstructionBytes: Buffer.byteLength(GROUNDED_SYSTEM_INSTRUCTION, "utf8"),
+    userPromptChars: params.userPrompt.length,
+    userPromptBytes: Buffer.byteLength(params.userPrompt, "utf8"),
+    responseSchemaBytes: Buffer.byteLength(JSON.stringify(openAiSchema), "utf8"),
+  });
+  let activeOuterAttempt: ModelOuterAttemptTrace | null = null;
+  if (params.stageTracer && modelCallTrace) {
+    activeOuterAttempt = params.stageTracer.beginModelOuterAttempt(modelCallTrace, {
+      outerAttemptIndex: 1,
+      perAttemptTimeoutMs: params.timeoutMs,
+      remainingBudgetMsAtStart: params.timeoutMs,
+      retryBackoffMs: 0,
+    });
+  }
+  const fetchFn =
+    params.stageTracer && modelCallTrace
+      ? params.stageTracer.createObservedMetadataFetch(modelCallTrace, () => activeOuterAttempt)
+      : globalThis.fetch;
   const attemptStart = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), params.timeoutMs);
   try {
-    const res = await fetch("https://api.openai.com/v1/responses", {
+    const res = await fetchFn("https://api.openai.com/v1/responses", {
       method: "POST",
       signal: controller.signal,
       headers: {
@@ -1093,7 +1124,7 @@ async function invokeOpenAiResponsesChallenger(params: {
             type: "json_schema",
             name: "reg24_grounded_legal_draft",
             strict: true,
-            schema: buildOpenAiStrictSchema(GROUNDED_LLM_RESPONSE_SCHEMA),
+            schema: openAiSchema,
           },
         },
       }),
@@ -1115,6 +1146,29 @@ async function invokeOpenAiResponsesChallenger(params: {
         latency_ms: attemptLatency,
         error_message: errMsg.slice(0, 300),
       });
+      const fc = classifyProviderFailure(res.status, errMsg);
+      if (params.stageTracer && modelCallTrace && activeOuterAttempt) {
+        params.stageTracer.endModelOuterAttempt(modelCallTrace, activeOuterAttempt, {
+          elapsedMs: attemptLatency,
+          status: "error",
+          httpStatus: res.status,
+          failureClassification: fc,
+          providerInteractionId: typeof body.id === "string" ? body.id : null,
+          providerResponseStatus: typeof body.status === "string" ? body.status : null,
+        });
+        params.stageTracer.finishModelCall(modelCallTrace, {
+          elapsedMs: Date.now() - overallStart,
+          completionStatus: "failed",
+          resolvedModel: typeof body.model === "string" ? body.model : null,
+          failureClassification: fc,
+          providerInteractionId: typeof body.id === "string" ? body.id : null,
+          providerResponseStatus: typeof body.status === "string" ? body.status : null,
+          inputTokens: 0,
+          outputTokens: 0,
+          thoughtTokens: 0,
+          totalTokens: 0,
+        });
+      }
       return {
         ok: false,
         draft: null,
@@ -1131,7 +1185,7 @@ async function invokeOpenAiResponsesChallenger(params: {
           silent_fallback_disabled: true,
           provider_interaction_id: typeof body.id === "string" ? body.id : null,
           provider_response_status: typeof body.status === "string" ? body.status : null,
-          failure_classification: classifyProviderFailure(res.status, errMsg),
+          failure_classification: fc,
           latency_ms: Date.now() - overallStart,
           input_tokens: 0,
           output_tokens: 0,
@@ -1222,6 +1276,28 @@ async function invokeOpenAiResponsesChallenger(params: {
       http_status: res.status,
       latency_ms: attemptLatency,
     });
+    if (params.stageTracer && modelCallTrace && activeOuterAttempt) {
+      params.stageTracer.endModelOuterAttempt(modelCallTrace, activeOuterAttempt, {
+        elapsedMs: attemptLatency,
+        status: "succeeded",
+        httpStatus: res.status,
+        failureClassification: "NONE",
+        providerInteractionId: typeof body.id === "string" ? body.id : null,
+        providerResponseStatus: respStatus,
+      });
+      params.stageTracer.finishModelCall(modelCallTrace, {
+        elapsedMs: Date.now() - overallStart,
+        completionStatus: "succeeded",
+        resolvedModel,
+        failureClassification: "NONE",
+        providerInteractionId: typeof body.id === "string" ? body.id : null,
+        providerResponseStatus: respStatus,
+        inputTokens,
+        outputTokens,
+        thoughtTokens,
+        totalTokens,
+      });
+    }
 
     return {
       ok: true,
@@ -1263,6 +1339,29 @@ async function invokeOpenAiResponsesChallenger(params: {
       latency_ms: attemptLatency,
       error_message: msg.slice(0, 300),
     });
+    const fc = classifyProviderFailure(null, msg);
+    if (params.stageTracer && modelCallTrace && activeOuterAttempt) {
+      params.stageTracer.endModelOuterAttempt(modelCallTrace, activeOuterAttempt, {
+        elapsedMs: attemptLatency,
+        status: "error",
+        httpStatus: null,
+        failureClassification: fc,
+        providerInteractionId: null,
+        providerResponseStatus: null,
+      });
+      params.stageTracer.finishModelCall(modelCallTrace, {
+        elapsedMs: Date.now() - overallStart,
+        completionStatus: "failed",
+        resolvedModel: null,
+        failureClassification: fc,
+        providerInteractionId: null,
+        providerResponseStatus: null,
+        inputTokens: 0,
+        outputTokens: 0,
+        thoughtTokens: 0,
+        totalTokens: 0,
+      });
+    }
     return {
       ok: false,
       draft: null,
@@ -1279,7 +1378,7 @@ async function invokeOpenAiResponsesChallenger(params: {
         silent_fallback_disabled: true,
         provider_interaction_id: null,
         provider_response_status: null,
-        failure_classification: classifyProviderFailure(null, msg),
+        failure_classification: fc,
         latency_ms: Date.now() - overallStart,
         input_tokens: 0,
         output_tokens: 0,
@@ -1302,6 +1401,7 @@ export async function draftGroundedLegalAnswerWithLlm(params: {
   overrideModel?: string | null;
   thinkingLevel?: GroundedThinkingLevel | null;
   timeoutMs?: number;
+  stageTracer?: QueryStageTracer;
   mockInvokerForTesting?: (args: {
     question: string;
     userPrompt: string;
@@ -1414,6 +1514,7 @@ export async function draftGroundedLegalAnswerWithLlm(params: {
       timeoutMs,
       userPrompt,
       thinkingNote,
+      stageTracer: params.stageTracer,
     });
   }
 
@@ -1464,7 +1565,30 @@ export async function draftGroundedLegalAnswerWithLlm(params: {
     };
   }
 
-  const client = new GoogleGenAI({ apiKey });
+  const modelCallTrace = params.stageTracer?.beginModelCall({
+    stageName: "grounded_draft",
+    provider: "google-gemini",
+    requestedModel,
+    thinkingLevel: thinking_level,
+    temperature: 0.0,
+    maxOutputTokens: max_output_tokens,
+    timeoutBudgetMs: timeoutMs,
+    streamEnabled: false,
+    systemInstructionChars: GROUNDED_SYSTEM_INSTRUCTION.length,
+    systemInstructionBytes: Buffer.byteLength(GROUNDED_SYSTEM_INSTRUCTION, "utf8"),
+    userPromptChars: userPrompt.length,
+    userPromptBytes: Buffer.byteLength(userPrompt, "utf8"),
+    responseSchemaBytes: Buffer.byteLength(JSON.stringify(GROUNDED_LLM_RESPONSE_SCHEMA), "utf8"),
+  });
+  let activeOuterAttempt: ModelOuterAttemptTrace | null = null;
+  let lastOuterEndedAtMs: number | null = null;
+  const observedFetch =
+    params.stageTracer && modelCallTrace
+      ? params.stageTracer.createObservedMetadataFetch(modelCallTrace, () => activeOuterAttempt)
+      : undefined;
+  const client = observedFetch
+    ? new GoogleGenAI({ apiKey, httpOptions: { fetch: observedFetch } })
+    : new GoogleGenAI({ apiKey });
   const attempts: ProviderAttemptRecord[] = [];
   const maxSameModelAttempts = 2;
   let lastFailureClass: ProviderFailureClassification = "PROVIDER_UNAVAILABLE";
@@ -1485,6 +1609,17 @@ export async function draftGroundedLegalAnswerWithLlm(params: {
         ? Math.min(remainingBudgetMs, 115_000)
         : Math.max(20_000, remainingBudgetMs);
     const attemptStart = Date.now();
+    const outerRetryBackoffMs =
+      lastOuterEndedAtMs !== null ? Math.max(0, attemptStart - lastOuterEndedAtMs) : 0;
+    activeOuterAttempt =
+      params.stageTracer && modelCallTrace
+        ? params.stageTracer.beginModelOuterAttempt(modelCallTrace, {
+            outerAttemptIndex: attemptIdx + 1,
+            perAttemptTimeoutMs,
+            remainingBudgetMsAtStart: remainingBudgetMs,
+            retryBackoffMs: outerRetryBackoffMs,
+          })
+        : null;
 
     try {
       const controller = new AbortController();
@@ -1543,6 +1678,17 @@ export async function draftGroundedLegalAnswerWithLlm(params: {
           latency_ms: attemptLatency,
           error_message: msg,
         });
+        if (params.stageTracer && modelCallTrace && activeOuterAttempt) {
+          params.stageTracer.endModelOuterAttempt(modelCallTrace, activeOuterAttempt, {
+            elapsedMs: attemptLatency,
+            status: "error",
+            httpStatus: 200,
+            failureClassification: "BLOCKED_OR_INCOMPLETE",
+            providerInteractionId: interactionId,
+            providerResponseStatus: providerStatus,
+          });
+        }
+        lastOuterEndedAtMs = Date.now();
         lastFailureClass = "BLOCKED_OR_INCOMPLETE";
         lastErrorMsg = msg;
         lastResolvedModel = resolvedModel;
@@ -1578,6 +1724,28 @@ export async function draftGroundedLegalAnswerWithLlm(params: {
         http_status: 200,
         latency_ms: attemptLatency,
       });
+      if (params.stageTracer && modelCallTrace && activeOuterAttempt) {
+        params.stageTracer.endModelOuterAttempt(modelCallTrace, activeOuterAttempt, {
+          elapsedMs: attemptLatency,
+          status: "succeeded",
+          httpStatus: 200,
+          failureClassification: "NONE",
+          providerInteractionId: interactionId,
+          providerResponseStatus: providerStatus || "completed",
+        });
+        params.stageTracer.finishModelCall(modelCallTrace, {
+          elapsedMs: Date.now() - overallStart,
+          completionStatus: "succeeded",
+          resolvedModel: effectiveModel,
+          failureClassification: "NONE",
+          providerInteractionId: interactionId,
+          providerResponseStatus: providerStatus || "completed",
+          inputTokens,
+          outputTokens,
+          thoughtTokens,
+          totalTokens,
+        });
+      }
 
       return {
         ok: true,
@@ -1622,6 +1790,17 @@ export async function draftGroundedLegalAnswerWithLlm(params: {
         latency_ms: attemptLatency,
         error_message: msg.slice(0, 320),
       });
+      if (params.stageTracer && modelCallTrace && activeOuterAttempt) {
+        params.stageTracer.endModelOuterAttempt(modelCallTrace, activeOuterAttempt, {
+          elapsedMs: attemptLatency,
+          status: "error",
+          httpStatus,
+          failureClassification: failureClass,
+          providerInteractionId: lastInteractionId,
+          providerResponseStatus: lastProviderStatus,
+        });
+      }
+      lastOuterEndedAtMs = Date.now();
 
       lastFailureClass = failureClass;
       lastErrorMsg = msg.slice(0, 320);
@@ -1637,6 +1816,21 @@ export async function draftGroundedLegalAnswerWithLlm(params: {
         break;
       }
     }
+  }
+
+  if (params.stageTracer && modelCallTrace) {
+    params.stageTracer.finishModelCall(modelCallTrace, {
+      elapsedMs: Date.now() - overallStart,
+      completionStatus: "failed",
+      resolvedModel: lastResolvedModel,
+      failureClassification: lastFailureClass,
+      providerInteractionId: lastInteractionId,
+      providerResponseStatus: lastProviderStatus,
+      inputTokens: 0,
+      outputTokens: 0,
+      thoughtTokens: 0,
+      totalTokens: 0,
+    });
   }
 
   // NO SILENT FALLBACK TO FLASH / FLASH-LITE / OPENAI / TEMPLATES!

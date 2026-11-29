@@ -17,6 +17,7 @@ import type {
 } from "../../../../../core/knowledge/contracts";
 import { flushPendingSection47RestrictedDiagnostics } from "../../../../../core/knowledge/s47-restricted-diagnostics";
 import { sanitizePublicLlmAuditTraceForHttp } from "../../../../../core/knowledge/grounded-llm-verifier";
+import { QueryStageTracer } from "../../../../../core/knowledge/query-stage-tracer";
 import {
   assertFollowUpConversationIntegrity,
   findIdempotentQueryRevisionByOperationKey,
@@ -33,6 +34,7 @@ export const maxDuration = 300;
 
 export async function POST(req: Request) {
   const reqStartedAt = performance.now();
+  const reqReceivedAtIso = new Date().toISOString();
   try {
     // Server-supplied tenant & scope ONLY — client JSON fields (`tenant_id`, `authorized_scopes`) are ignored (SH-16 / AT08)
     const actor = resolveServerActor(req);
@@ -219,6 +221,12 @@ export async function POST(req: Request) {
       // IMPORTANT: Keep `persistAnswerAtomically: false` during `queryKnowledge` so unpersisted in-memory
       // envelope generation NEVER pre-populates `r1` ahead of `saveOrReviseAnswerServerVerified`, and
       // keep `enable_tax_foundation_pilot: false` so the VAT book pilot remains strictly OFF on staging!
+      const stageTracer = new QueryStageTracer({
+        traceId: "trc.pending",
+        surface: "http_route",
+        requestReceivedAtIso: reqReceivedAtIso,
+        requestReceivedPerfMs: reqStartedAt,
+      });
       const queryStartedAt = performance.now();
       const answer = await queryKnowledge(
         {
@@ -251,6 +259,7 @@ export async function POST(req: Request) {
           store,
           channel: body.channel || "api",
           persistAnswerAtomically: false,
+          stageTracer,
         }
       );
       const queryMs = Math.round((performance.now() - queryStartedAt) * 100) / 100;
@@ -264,6 +273,7 @@ export async function POST(req: Request) {
           answer.traceable_answer.status === "insufficient")
       ) {
         const persistStartedAt = performance.now();
+        stageTracer.startStage("persistence", { persist_answer: true });
         // STRICT PER-CLAIM CALCULATION BINDING (ZERO CROSS-CLAIM POOLING!):
         // Bind each server-verified calculation strictly to its OWN claim_id (and exact source_versions).
         // A separate unsupported claim that reuses a verified number from another claim MUST stay blocked!
@@ -345,6 +355,7 @@ export async function POST(req: Request) {
           };
         }
         persistMs = Math.round((performance.now() - persistStartedAt) * 100) / 100;
+        stageTracer.endStage("persistence", { persisted: true });
       }
 
       const auditStartedAt = performance.now();
@@ -372,6 +383,20 @@ export async function POST(req: Request) {
       const auditMs = Math.round((performance.now() - auditStartedAt) * 100) / 100;
       const totalMs = Math.round((performance.now() - reqStartedAt) * 100) / 100;
 
+      stageTracer.setTraceId(answer.trace_id);
+      stageTracer.recordFinalResponse(answer.status, {
+        stream_requested: wantsStream,
+        query_ms: queryMs,
+        persist_ms: persistMs,
+        audit_ms: auditMs,
+      });
+      if (answer.execution_provenance) {
+        answer.execution_provenance = {
+          ...answer.execution_provenance,
+          stage_trace: stageTracer.toSnapshot() as unknown as Record<string, unknown>,
+        };
+      }
+
       const actualGraphBackendHeader =
         typeof (answer.execution_provenance?.graph_retrieval as { actual_graph_backend?: string } | undefined)
           ?.actual_graph_backend === "string"
@@ -381,6 +406,7 @@ export async function POST(req: Request) {
             )
           : "rc8_packaged_graph";
       const headers: Record<string, string> = {
+        "x-reg24-trace-id": answer.trace_id,
         "x-reg24-ratelimit-backend": gate.rateLimitBackend,
         "x-reg24-ratelimit-remaining": String(gate.remainingInWindow),
         "x-reg24-audit-status": auditStatus.backend,

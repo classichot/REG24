@@ -577,6 +577,8 @@ export interface ExecutionProvenanceMetadata {
   delta_disagreement_summary?: string | null;
   /** Route A Step 3: Live vs packaged vs off graph retrieval provenance (survives Save & exact Reopen). */
   graph_retrieval?: Record<string, unknown> | null;
+  /** Instrumentation-only metadata & timestamps per pipeline stage keyed by trace_id (zero prompts/facts/secrets). */
+  stage_trace?: Record<string, unknown> | null;
 }
 
 export interface GroundedAnswer {

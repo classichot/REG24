@@ -11,6 +11,7 @@
  */
 
 import { GoogleGenAI } from "@google/genai";
+import type { ModelOuterAttemptTrace, QueryStageTracer } from "./query-stage-tracer";
 import type { StructuredCaseFactLedger, TemporalEventKind } from "./case-fact-ledger";
 import { thaiDigitsToArabic } from "./identity";
 import {
@@ -645,6 +646,7 @@ export async function extractStructuredFactDeltaWithModel(params: {
   overrideModel?: string | null;
   thinkingLevel?: GroundedThinkingLevel | null;
   timeoutMs?: number;
+  stageTracer?: QueryStageTracer;
   mockExtractorForTesting?: MockFactDeltaExtractorFn;
 }): Promise<FactDeltaExtractionOutcome> {
   const { provider, requestedModel } = resolveConfiguredProviderAndModel({
@@ -759,9 +761,32 @@ export async function extractStructuredFactDeltaWithModel(params: {
     };
   }
 
-  const client = new GoogleGenAI({ apiKey });
   const timeoutMs = params.timeoutMs ?? 90_000;
   const maxSameModelAttempts = 2;
+  const modelCallTrace = params.stageTracer?.beginModelCall({
+    stageName: "fact_delta_extraction",
+    provider: "google-gemini",
+    requestedModel,
+    thinkingLevel: thinking_level,
+    temperature: 0.0,
+    maxOutputTokens: 16384,
+    timeoutBudgetMs: timeoutMs * maxSameModelAttempts,
+    streamEnabled: false,
+    systemInstructionChars: FACT_DELTA_SYSTEM_INSTRUCTION.length,
+    systemInstructionBytes: Buffer.byteLength(FACT_DELTA_SYSTEM_INSTRUCTION, "utf8"),
+    userPromptChars: userPrompt.length,
+    userPromptBytes: Buffer.byteLength(userPrompt, "utf8"),
+    responseSchemaBytes: Buffer.byteLength(JSON.stringify(FACT_DELTA_JSON_SCHEMA), "utf8"),
+  });
+  let activeOuterAttempt: ModelOuterAttemptTrace | null = null;
+  let lastOuterEndedAtMs: number | null = null;
+  const observedFetch =
+    params.stageTracer && modelCallTrace
+      ? params.stageTracer.createObservedMetadataFetch(modelCallTrace, () => activeOuterAttempt)
+      : undefined;
+  const client = observedFetch
+    ? new GoogleGenAI({ apiKey, httpOptions: { fetch: observedFetch } })
+    : new GoogleGenAI({ apiKey });
   let lastErrorMsg = "FactDelta interaction returned empty text output.";
   let lastFailureClass: ProviderFailureClassification = "BLOCKED_OR_INCOMPLETE";
   let lastResolvedModel: string | null = requestedModel;
@@ -771,6 +796,18 @@ export async function extractStructuredFactDeltaWithModel(params: {
   let lastTotalTokens = 0;
 
   for (let attemptIdx = 0; attemptIdx < maxSameModelAttempts; attemptIdx++) {
+    const attemptStart = Date.now();
+    const outerRetryBackoffMs =
+      lastOuterEndedAtMs !== null ? Math.max(0, attemptStart - lastOuterEndedAtMs) : 0;
+    activeOuterAttempt =
+      params.stageTracer && modelCallTrace
+        ? params.stageTracer.beginModelOuterAttempt(modelCallTrace, {
+            outerAttemptIndex: attemptIdx + 1,
+            perAttemptTimeoutMs: timeoutMs,
+            remainingBudgetMsAtStart: timeoutMs,
+            retryBackoffMs: outerRetryBackoffMs,
+          })
+        : null;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -799,6 +836,10 @@ export async function extractStructuredFactDeltaWithModel(params: {
       const outputText = extracted.text.trim();
       const providerStatus = extracted.status;
       const resolvedModel = extracted.resolvedModel || requestedModel;
+      const interactionId =
+        typeof (interaction as unknown as Record<string, unknown>)?.id === "string"
+          ? String((interaction as unknown as Record<string, unknown>).id)
+          : null;
 
       const usage = ((interaction as unknown as Record<string, unknown>).usage || {}) as Record<
         string,
@@ -820,6 +861,17 @@ export async function extractStructuredFactDeltaWithModel(params: {
         !outputText ||
         (providerStatus && providerStatus !== "completed" && providerStatus !== "COMPLETED")
       ) {
+        if (params.stageTracer && modelCallTrace && activeOuterAttempt) {
+          params.stageTracer.endModelOuterAttempt(modelCallTrace, activeOuterAttempt, {
+            elapsedMs: Date.now() - attemptStart,
+            status: "error",
+            httpStatus: 200,
+            failureClassification: "BLOCKED_OR_INCOMPLETE",
+            providerInteractionId: interactionId,
+            providerResponseStatus: providerStatus,
+          });
+        }
+        lastOuterEndedAtMs = Date.now();
         lastFailureClass = "BLOCKED_OR_INCOMPLETE";
         lastErrorMsg = `FactDelta interaction returned status='${providerStatus || "empty"}' without complete text output.`;
         continue;
@@ -832,6 +884,28 @@ export async function extractStructuredFactDeltaWithModel(params: {
         .trim();
       const parsedRaw = JSON.parse(cleanedJson) as unknown;
       const validation = validateFactDelta(parsedRaw, params.priorLedger, params.userTurnText);
+      if (params.stageTracer && modelCallTrace && activeOuterAttempt) {
+        params.stageTracer.endModelOuterAttempt(modelCallTrace, activeOuterAttempt, {
+          elapsedMs: Date.now() - attemptStart,
+          status: "succeeded",
+          httpStatus: 200,
+          failureClassification: "NONE",
+          providerInteractionId: interactionId,
+          providerResponseStatus: providerStatus || "completed",
+        });
+        params.stageTracer.finishModelCall(modelCallTrace, {
+          elapsedMs: Math.max(1, Date.now() - startMs),
+          completionStatus: "succeeded",
+          resolvedModel,
+          failureClassification: "NONE",
+          providerInteractionId: interactionId,
+          providerResponseStatus: providerStatus || "completed",
+          inputTokens,
+          outputTokens,
+          thoughtTokens,
+          totalTokens,
+        });
+      }
 
       return {
         ok: validation.valid,
@@ -863,6 +937,17 @@ export async function extractStructuredFactDeltaWithModel(params: {
       const httpStatus = httpMatch ? Number(httpMatch[1]) : null;
       lastFailureClass = classifyFactDeltaError(httpStatus, msg);
       lastErrorMsg = msg.slice(0, 300);
+      if (params.stageTracer && modelCallTrace && activeOuterAttempt) {
+        params.stageTracer.endModelOuterAttempt(modelCallTrace, activeOuterAttempt, {
+          elapsedMs: Date.now() - attemptStart,
+          status: "error",
+          httpStatus,
+          failureClassification: lastFailureClass,
+          providerInteractionId: null,
+          providerResponseStatus: null,
+        });
+      }
+      lastOuterEndedAtMs = Date.now();
       const isRetryableSameModel =
         lastFailureClass === "BLOCKED_OR_INCOMPLETE" ||
         lastFailureClass === "INVALID_OUTPUT" ||
@@ -872,6 +957,21 @@ export async function extractStructuredFactDeltaWithModel(params: {
         break;
       }
     }
+  }
+
+  if (params.stageTracer && modelCallTrace) {
+    params.stageTracer.finishModelCall(modelCallTrace, {
+      elapsedMs: Math.max(1, Date.now() - startMs),
+      completionStatus: "failed",
+      resolvedModel: lastResolvedModel,
+      failureClassification: lastFailureClass,
+      providerInteractionId: null,
+      providerResponseStatus: null,
+      inputTokens: lastInputTokens,
+      outputTokens: lastOutputTokens,
+      thoughtTokens: lastThoughtTokens,
+      totalTokens: lastTotalTokens,
+    });
   }
 
   return {
