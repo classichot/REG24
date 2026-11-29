@@ -141,6 +141,30 @@ export async function GET(req: Request) {
           shared_neon_postgres_connected: dbActive,
           neon_project_id_configured: Boolean(process.env.NEON_PROJECT_ID),
           database_isolation: dbIsolationMeta,
+          graph_runtime: (() => {
+            const rawBackend = (process.env.REG24_GRAPH_RUNTIME_BACKEND || "").trim();
+            const rawUri = (process.env.REG24_NEO4J_READONLY_URI || "").trim();
+            const hostMatch = /:\/\/([^:/]+)/.exec(rawUri);
+            const targetInstanceId = hostMatch ? hostMatch[1].split(".")[0] : null;
+            return {
+              configured_backend:
+                rawBackend === "graph_off" ||
+                rawBackend === "rc8_packaged_graph" ||
+                rawBackend === "live_neo4j_aura"
+                  ? rawBackend
+                  : "rc8_packaged_graph",
+              silent_fallback_disabled: true,
+              neo4j_readonly_configured: Boolean(
+                rawUri &&
+                  (process.env.REG24_NEO4J_READONLY_USERNAME || "").trim() &&
+                  (process.env.REG24_NEO4J_READONLY_PASSWORD || "").trim()
+              ),
+              neo4j_target_instance_id: targetInstanceId,
+              neo4j_database_name: (process.env.REG24_NEO4J_READONLY_DATABASE || "neo4j").trim(),
+              neo4j_readonly_username:
+                (process.env.REG24_NEO4J_READONLY_USERNAME || "").trim() || null,
+            };
+          })(),
           pinned_release_enforced: Boolean(pinnedEnvRelease || state.active_release_id),
         },
         data_version: {

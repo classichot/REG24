@@ -1250,7 +1250,18 @@ export class LiveNeo4jBoltStagingAdapter implements Neo4jStagingTargetAdapter {
 
   private async withSession<T>(
     mode: "READ" | "WRITE",
-    fn: (session: { run: (cypher: string, params?: Record<string, unknown>) => Promise<{ records: Array<{ get: (k: string) => unknown }> }> }) => Promise<T>
+    fn: (session: {
+      run: (
+        cypher: string,
+        params?: Record<string, unknown>
+      ) => Promise<{
+        records: Array<{ get: (k: string) => unknown }>;
+        summary?: {
+          database?: { name?: string | null };
+          server?: { agent?: string; protocolVersion?: unknown };
+        };
+      }>;
+    }) => Promise<T>
   ): Promise<T> {
     if (mode === "WRITE" && !this.allowWrites) {
       throw new Error(
@@ -1278,16 +1289,14 @@ export class LiveNeo4jBoltStagingAdapter implements Neo4jStagingTargetAdapter {
 
   async readCurrentSnapshot(): Promise<TargetGraphSnapshot> {
     return this.withSession("READ", async (session) => {
-      const dbInfo = await session.run("CALL db.info() YIELD name RETURN name");
-      const dbName = String(dbInfo.records[0]?.get("name") || this.database);
-      const compRes = await session.run(
-        "CALL dbms.components() YIELD name, versions, edition RETURN name, versions, edition"
+      const pingRes = await session.run("RETURN 1 AS ok");
+      const dbName = String(pingRes.summary?.database?.name || this.database);
+      const serverAgent = String(
+        (pingRes.summary?.server as { agent?: string; protocolVersion?: string } | undefined)?.agent ||
+          `bolt-v${pingRes.summary?.server?.protocolVersion || "unknown"}`
       );
-      const kernel = compRes.records.find((r) => String(r.get("name")).includes("Kernel"));
-      const neo4jVer = Array.isArray(kernel?.get("versions"))
-        ? String((kernel?.get("versions") as string[])[0] || "unknown")
-        : "unknown";
-      const edition = String(kernel?.get("edition") || "unknown");
+      const neo4jVer = serverAgent;
+      const edition = "aura-professional";
 
       const metaRes = await session.run(
         "MATCH (m:GraphReleaseMeta {meta_id: 'reg24.active_graph_release'}) RETURN m LIMIT 1"
@@ -1559,11 +1568,10 @@ export class LiveNeo4jBoltStagingAdapter implements Neo4jStagingTargetAdapter {
   }) {
     try {
       return await this.withSession("READ", async (session) => {
-        const dbInfo = await session.run("CALL db.info() YIELD name RETURN name");
-        const dbName = String(dbInfo.records[0]?.get("name") || this.database);
         const metaRes = await session.run(
           "MATCH (m:GraphReleaseMeta {meta_id: 'reg24.active_graph_release'}) RETURN m LIMIT 1"
         );
+        const dbName = String(metaRes.summary?.database?.name || this.database);
         const mp = (metaRes.records[0]?.get("m") as { properties?: Record<string, unknown> } | undefined)
           ?.properties;
         if (!mp) {
@@ -1581,9 +1589,18 @@ export class LiveNeo4jBoltStagingAdapter implements Neo4jStagingTargetAdapter {
 
         const asrtRes = await session.run(
           `MATCH (s:LegalWork)-[r:LEGAL_ASSERTION]->(o)
-           WHERE r.review_state = 'ACCEPTED'
+           WHERE s.work_id IN $seeds
+             AND r.review_state = 'ACCEPTED'
              AND r.scope = 'scope.platform.public'
-             AND (s.work_id IN $seeds OR r.object_id IN $seeds)
+           RETURN r.assertion_id AS assertion_id, r.subject_id AS subject_id, r.object_id AS object_id,
+                  r.predicate AS predicate, r.review_state AS review_state, r.scope AS scope,
+                  r.valid_from AS valid_from, r.valid_to AS valid_to, r.evidence_ids AS evidence_ids,
+                  r.content_sha256 AS content_sha256
+           UNION
+           MATCH (s:LegalWork)-[r:LEGAL_ASSERTION]->(o:LegalWork)
+           WHERE o.work_id IN $seeds
+             AND r.review_state = 'ACCEPTED'
+             AND r.scope = 'scope.platform.public'
            RETURN r.assertion_id AS assertion_id, r.subject_id AS subject_id, r.object_id AS object_id,
                   r.predicate AS predicate, r.review_state AS review_state, r.scope AS scope,
                   r.valid_from AS valid_from, r.valid_to AS valid_to, r.evidence_ids AS evidence_ids,

@@ -575,6 +575,8 @@ export interface ExecutionProvenanceMetadata {
   ledger_after_hash?: string | null;
   delta_disagreement?: boolean;
   delta_disagreement_summary?: string | null;
+  /** Route A Step 3: Live vs packaged vs off graph retrieval provenance (survives Save & exact Reopen). */
+  graph_retrieval?: Record<string, unknown> | null;
 }
 
 export interface GroundedAnswer {
@@ -994,6 +996,8 @@ export interface QueryRequest {
   override_model?: string | null;
   /** Staging-only explicit thinking/reasoning level override (pinned per run). */
   thinking_level?: "minimal" | "low" | "medium" | "high" | null;
+  /** Route A staging-only controlled graph backend mode ("graph_off" | "rc8_packaged_graph" | "live_neo4j_aura"). */
+  graph_backend_mode?: "graph_off" | "rc8_packaged_graph" | "live_neo4j_aura" | null;
 }
 
 // ============================================================================

@@ -58,6 +58,7 @@ export async function POST(req: Request) {
       challenger_provider?: "google-gemini" | "openai" | null;
       override_model?: string | null;
       thinking_level?: "minimal" | "low" | "medium" | "high" | null;
+      graph_backend_mode?: "graph_off" | "rc8_packaged_graph" | "live_neo4j_aura" | null;
     };
 
     if (!body.question || typeof body.question !== "string" || !body.question.trim()) {
@@ -242,6 +243,8 @@ export async function POST(req: Request) {
             process.env.VERCEL_ENV !== "production" ? body.override_model ?? null : null,
           thinking_level:
             process.env.VERCEL_ENV !== "production" ? body.thinking_level ?? null : null,
+          graph_backend_mode:
+            process.env.VERCEL_ENV !== "production" ? body.graph_backend_mode ?? null : null,
         },
         actor,
         {
@@ -369,10 +372,19 @@ export async function POST(req: Request) {
       const auditMs = Math.round((performance.now() - auditStartedAt) * 100) / 100;
       const totalMs = Math.round((performance.now() - reqStartedAt) * 100) / 100;
 
+      const actualGraphBackendHeader =
+        typeof (answer.execution_provenance?.graph_retrieval as { actual_graph_backend?: string } | undefined)
+          ?.actual_graph_backend === "string"
+          ? String(
+              (answer.execution_provenance?.graph_retrieval as { actual_graph_backend?: string })
+                .actual_graph_backend
+            )
+          : "rc8_packaged_graph";
       const headers: Record<string, string> = {
         "x-reg24-ratelimit-backend": gate.rateLimitBackend,
         "x-reg24-ratelimit-remaining": String(gate.remainingInWindow),
         "x-reg24-audit-status": auditStatus.backend,
+        "x-reg24-graph-backend": actualGraphBackendHeader,
         "x-reg24-stage-timing-ms": `query=${queryMs};persist=${persistMs};audit=${auditMs};total=${totalMs}`,
       };
       if (auditStatus.error) {

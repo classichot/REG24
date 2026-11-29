@@ -1,0 +1,150 @@
+{
+  "generated_at_utc": "2026-11-29T15:07:18.672Z",
+  "two_run_distinct_run_id_idempotency_passed": true,
+  "run1": {
+    "run_id": "run.rc8.import.1.1795964805987",
+    "mode": "execute",
+    "executed_at_utc": "2026-11-29T15:07:11.107Z",
+    "server_identity": {
+      "database_name": "neo4j",
+      "neo4j_version": "Neo4j/5.27-aura",
+      "edition": "aura-professional",
+      "uri_redacted": "neo4j+s://719994af.databases.neo4j.io"
+    },
+    "release_id": "rel.B01.rc8",
+    "manifest_id": "mfst.b01.rc8_thai_legal_index",
+    "manifest_hash": "1366d1dcd562b431a6a00e2a9d8ea30670bfc66e0e4331b25c6424687acf42e3",
+    "corpus_fingerprint_sha256": "834d832ff684324f50ec58ca959ecf290341f2e408ecc195b12132e9d2ac22e2",
+    "dry_run_diff": {
+      "works_to_create": 5071,
+      "works_unchanged": 0,
+      "versions_to_create": 5075,
+      "versions_unchanged": 0,
+      "passages_to_create": 11795,
+      "passages_unchanged": 0,
+      "entities_to_create": 4577,
+      "entities_unchanged": 0,
+      "assertions_to_create": 43166,
+      "assertions_unchanged": 0,
+      "conflicts_count": 0,
+      "orphaned_endpoints_count": 0,
+      "missing_evidence_edges_count": 0
+    },
+    "blocking_errors": [],
+    "legal_nodes_mutated": 26518,
+    "legal_edges_mutated": 43166,
+    "duplicates_created": 0,
+    "reconciliation": {
+      "ok": true,
+      "mismatches": [],
+      "checked_counts": {
+        "works": 5071,
+        "versions": 5075,
+        "passages": 11795,
+        "entities": 4577,
+        "assertions": 43166
+      },
+      "version_intervals_verified": 5075,
+      "assertion_endpoints_verified": 43166,
+      "content_hashes_verified": 65107,
+      "duplicates_detected": 0,
+      "projection_vs_runtime_delta": {
+        "projection_works": 5071,
+        "runtime_eligible_documents": 5070,
+        "delta_works": 1,
+        "projection_passages": 11791,
+        "runtime_eligible_passages": 11783,
+        "delta_passages": 8,
+        "projection_graph_nodes": 11645,
+        "projection_graph_edges": 43166,
+        "ineligible_work_ids": [
+          "work.th.rd.gk_0706_10072_2005_d0f2527d"
+        ],
+        "ineligible_passage_ids": [
+          "psg.02e5665123c313",
+          "psg.54a279ba51fbb0",
+          "psg.6571b10b1d7508",
+          "psg.7a607dd226ef7f",
+          "psg.7e56c54a4da454",
+          "psg.8a11e9ec934899",
+          "psg.abf6328808efa3",
+          "psg.d986049f4c6bf6"
+        ],
+        "explanation": "Projection includes all 5071 release works (11791 passages) and 11645 typed graph nodes across 43166 edges (including typed non-work entity targets issue.*, fact.*, reg.*, and condition/exception psg.*). Runtime-eligible citation inventory (5070 docs, 11783 passages) explicitly excludes 1 work(s) [work.th.rd.gk_0706_10072_2005_d0f2527d] and 8 passage(s) flagged eligible_for_citation=false / eligible_for_publication=false rather than forcing counts to match."
+      }
+    }
+  },
+  "run2": {
+    "run_id": "run.rc8.import.2.1795964805988",
+    "mode": "execute",
+    "executed_at_utc": "2026-11-29T15:07:18.672Z",
+    "server_identity": {
+      "database_name": "neo4j",
+      "neo4j_version": "Neo4j/5.27-aura",
+      "edition": "aura-professional",
+      "uri_redacted": "neo4j+s://719994af.databases.neo4j.io"
+    },
+    "release_id": "rel.B01.rc8",
+    "manifest_id": "mfst.b01.rc8_thai_legal_index",
+    "manifest_hash": "1366d1dcd562b431a6a00e2a9d8ea30670bfc66e0e4331b25c6424687acf42e3",
+    "corpus_fingerprint_sha256": "834d832ff684324f50ec58ca959ecf290341f2e408ecc195b12132e9d2ac22e2",
+    "dry_run_diff": {
+      "works_to_create": 0,
+      "works_unchanged": 5071,
+      "versions_to_create": 0,
+      "versions_unchanged": 5075,
+      "passages_to_create": 0,
+      "passages_unchanged": 11795,
+      "entities_to_create": 0,
+      "entities_unchanged": 4577,
+      "assertions_to_create": 0,
+      "assertions_unchanged": 43166,
+      "conflicts_count": 0,
+      "orphaned_endpoints_count": 0,
+      "missing_evidence_edges_count": 0
+    },
+    "blocking_errors": [],
+    "legal_nodes_mutated": 0,
+    "legal_edges_mutated": 0,
+    "duplicates_created": 0,
+    "reconciliation": {
+      "ok": true,
+      "mismatches": [],
+      "checked_counts": {
+        "works": 5071,
+        "versions": 5075,
+        "passages": 11795,
+        "entities": 4577,
+        "assertions": 43166
+      },
+      "version_intervals_verified": 5075,
+      "assertion_endpoints_verified": 43166,
+      "content_hashes_verified": 65107,
+      "duplicates_detected": 0,
+      "projection_vs_runtime_delta": {
+        "projection_works": 5071,
+        "runtime_eligible_documents": 5070,
+        "delta_works": 1,
+        "projection_passages": 11791,
+        "runtime_eligible_passages": 11783,
+        "delta_passages": 8,
+        "projection_graph_nodes": 11645,
+        "projection_graph_edges": 43166,
+        "ineligible_work_ids": [
+          "work.th.rd.gk_0706_10072_2005_d0f2527d"
+        ],
+        "ineligible_passage_ids": [
+          "psg.02e5665123c313",
+          "psg.54a279ba51fbb0",
+          "psg.6571b10b1d7508",
+          "psg.7a607dd226ef7f",
+          "psg.7e56c54a4da454",
+          "psg.8a11e9ec934899",
+          "psg.abf6328808efa3",
+          "psg.d986049f4c6bf6"
+        ],
+        "explanation": "Projection includes all 5071 release works (11791 passages) and 11645 typed graph nodes across 43166 edges (including typed non-work entity targets issue.*, fact.*, reg.*, and condition/exception psg.*). Runtime-eligible citation inventory (5070 docs, 11783 passages) explicitly excludes 1 work(s) [work.th.rd.gk_0706_10072_2005_d0f2527d] and 8 passage(s) flagged eligible_for_citation=false / eligible_for_publication=false rather than forcing counts to match."
+      }
+    }
+  }
+}

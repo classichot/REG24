@@ -221,7 +221,9 @@ export function retrieveAuthorizedKnowledge(
     incidental_premise_section_ids?: string[];
     demote_rulings_before_iso?: string | null;
     strategy?: RetrievalStrategy;
-    graph_source?: "graph_projection_snapshot" | "canonical_assertions";
+    graph_source?: "graph_projection_snapshot" | "canonical_assertions" | "live_neo4j_aura";
+    /** Route A Step 3: Live read-only Neo4j controlling assertions injected from Aura (zero packaged-graph fallback). */
+    override_graph_assertions?: Assertion[] | null;
     max_passages?: number;
     /** Optional dense query vector (e.g., BGE-M3 1024-dim) for exact-cosine vector challenger scoring. */
     query_vector?: number[] | null;
@@ -961,24 +963,34 @@ export function retrieveAuthorizedKnowledge(
     );
   }
 
-  const acceptedAssertions: Assertion[] = diskGraphSnap
-    ? diskGraphSnap.edges
-        .filter(
-          (e) =>
-            (e.scope === "scope.platform.public" ||
-              params.actor.authorized_scopes.includes(e.scope)) &&
-            state.assertions[e.assertion_id]?.state === "ACCEPTED" &&
-            !state.withdrawals[e.subject]?.active &&
-            !state.withdrawals[e.object]?.active
-        )
-        .map((e) => state.assertions[e.assertion_id])
-    : store
-        .getAcceptedAssertionsForRelease(params.release_id)
-        .filter(
+  const acceptedAssertions: Assertion[] =
+    graphSource === "live_neo4j_aura"
+      ? (params.override_graph_assertions || []).filter(
           (a) =>
-            a.scope === "scope.platform.public" ||
-            params.actor.authorized_scopes.includes(a.scope)
-        );
+            (a.scope === "scope.platform.public" ||
+              params.actor.authorized_scopes.includes(a.scope)) &&
+            a.state === "ACCEPTED" &&
+            !state.withdrawals[a.subject]?.active &&
+            !state.withdrawals[a.object]?.active
+        )
+      : diskGraphSnap
+        ? diskGraphSnap.edges
+            .filter(
+              (e) =>
+                (e.scope === "scope.platform.public" ||
+                  params.actor.authorized_scopes.includes(e.scope)) &&
+                state.assertions[e.assertion_id]?.state === "ACCEPTED" &&
+                !state.withdrawals[e.subject]?.active &&
+                !state.withdrawals[e.object]?.active
+            )
+            .map((e) => state.assertions[e.assertion_id])
+        : store
+            .getAcceptedAssertionsForRelease(params.release_id)
+            .filter(
+              (a) =>
+                a.scope === "scope.platform.public" ||
+                params.actor.authorized_scopes.includes(a.scope)
+            );
 
   if (strategy === "hybrid_with_graph" && scoreMap.size > 0) {
     const sortedInitial = Array.from(scoreMap.entries()).sort((a, b) => b[1].score - a[1].score);

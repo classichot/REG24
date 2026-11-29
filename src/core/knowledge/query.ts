@@ -59,6 +59,10 @@ import {
   retrieveAuthorizedKnowledge,
   type RetrievalStrategy,
 } from "./retrieval";
+import {
+  executeControlledGraphRetrievalMode,
+  type ControlledGraphBackendMode,
+} from "../graph/live-neo4j-runtime-graph";
 import { getDefaultKnowledgeStore, type DurableKnowledgeStore } from "./store";
 import {
   consultVatTaxFoundationLayer,
@@ -875,6 +879,7 @@ async function executeCoreKnowledgeQuery(
     }
   }
 
+  let graphRetrievalProvenance: Record<string, unknown> | null = null;
   const buildProvenance = () => ({
     git_commit_sha: gitCommitSha,
     release_id: releaseId,
@@ -894,6 +899,7 @@ async function executeCoreKnowledgeQuery(
       negated_fact_stripping_enabled: true,
       tax_foundation_pilot_enabled: foundationPilotEnabled,
     },
+    ...(graphRetrievalProvenance ? { graph_retrieval: graphRetrievalProvenance } : {}),
   });
 
   const envProvider = (process.env.REG24_GROUNDED_LLM_PROVIDER || "").trim().toLowerCase();
@@ -1123,18 +1129,167 @@ async function executeCoreKnowledgeQuery(
   }
 
   const tRetrieve0 = performance.now();
-  const bundle = retrieveAuthorizedKnowledge(store, {
-    question: req.question,
-    release_id: releaseId,
-    actor,
-    applicable_date: retrievalEffectiveDateIso,
-    comparison_work_ids: req.comparison_work_ids,
-    controlling_work_ids: issueAnalysis.controllingWorkIds,
-    incidental_premise_section_ids: issueAnalysis.incidentalPremiseSectionIds,
-    demote_rulings_before_iso: issueAnalysis.demoteRulingsIssuedBeforeIso,
-    strategy: options?.retrievalStrategy || "hybrid_with_graph",
-    strict_verified_graph_only: true,
-  });
+  const envGraphBackend = (process.env.REG24_GRAPH_RUNTIME_BACKEND || "").trim();
+  const requestedGraphBackend =
+    process.env.VERCEL_ENV !== "production" && req.graph_backend_mode
+      ? req.graph_backend_mode
+      : envGraphBackend === "graph_off" ||
+          envGraphBackend === "rc8_packaged_graph" ||
+          envGraphBackend === "live_neo4j_aura"
+        ? (envGraphBackend as ControlledGraphBackendMode)
+        : "rc8_packaged_graph";
+
+  let bundle: ReturnType<typeof retrieveAuthorizedKnowledge>;
+  if (requestedGraphBackend === "graph_off") {
+    bundle = retrieveAuthorizedKnowledge(store, {
+      question: req.question,
+      release_id: releaseId,
+      actor,
+      applicable_date: retrievalEffectiveDateIso,
+      comparison_work_ids: req.comparison_work_ids,
+      controlling_work_ids: issueAnalysis.controllingWorkIds,
+      incidental_premise_section_ids: issueAnalysis.incidentalPremiseSectionIds,
+      demote_rulings_before_iso: issueAnalysis.demoteRulingsIssuedBeforeIso,
+      strategy: "exact_lexical",
+      strict_verified_graph_only: true,
+    });
+    graphRetrievalProvenance = {
+      actual_graph_backend: "graph_off",
+      server_database_name: null,
+      neo4j_target_instance_id: null,
+      release_id: releaseId,
+      manifest_hash: releaseRec?.manifest_hash || null,
+      applicable_date: retrievalEffectiveDateIso,
+      silent_fallback_used: false,
+      lexical_seed_passage_ids: bundle.top_hits.map((h) => h.passage.passage_id),
+      lexical_seed_work_ids: Array.from(new Set(bundle.top_hits.map((h) => h.passage.work_id))),
+      traversals: [],
+      admitted_graph_passages_absent_from_lexical_shortlist: [],
+      final_evidence_passage_ids: bundle.top_hits.map((h) => h.passage.passage_id),
+      final_evidence_work_ids: Array.from(new Set(bundle.top_hits.map((h) => h.passage.work_id))),
+    };
+  } else if (requestedGraphBackend === "live_neo4j_aura") {
+    // 1. Identify lexical seeds identically to graph_off, then traverse ONLY live Neo4j Aura read-only!
+    //    Fails closed with LIVE_NEO4J_GRAPH_UNAVAILABLE_OR_MISMATCHED_503 (zero silent packaged fallback).
+    const lexicalSeedBundle = retrieveAuthorizedKnowledge(store, {
+      question: req.question,
+      release_id: releaseId,
+      actor,
+      applicable_date: retrievalEffectiveDateIso,
+      comparison_work_ids: req.comparison_work_ids,
+      controlling_work_ids: issueAnalysis.controllingWorkIds,
+      incidental_premise_section_ids: issueAnalysis.incidentalPremiseSectionIds,
+      demote_rulings_before_iso: issueAnalysis.demoteRulingsIssuedBeforeIso,
+      strategy: "exact_lexical",
+      strict_verified_graph_only: true,
+    });
+    const lexicalSeedPassageIds = lexicalSeedBundle.top_hits.slice(0, 10).map((h) => h.passage.passage_id);
+    const liveReceipt = await executeControlledGraphRetrievalMode({
+      store,
+      release_id: releaseId,
+      question: req.question,
+      actor,
+      applicable_date: retrievalEffectiveDateIso,
+      mode: "live_neo4j_aura",
+      fixed_lexical_seed_passage_ids: lexicalSeedPassageIds,
+    });
+    const liveAssertions: Assertion[] = liveReceipt.traversals
+      .filter((t) => !t.excluded_by_effective_date)
+      .map((t) => {
+        const canonicalExisting = state.assertions[t.assertion_id];
+        if (canonicalExisting) return canonicalExisting;
+        return {
+          assertion_id: t.assertion_id,
+          subject: t.subject_work_id,
+          predicate: t.predicate as Assertion["predicate"],
+          object: t.object_work_id,
+          scope: "scope.platform.public",
+          state: "ACCEPTED",
+          confidence: 1,
+          valid_from: t.valid_from,
+          valid_to: t.valid_to,
+          evidence_ids: t.admitted_passage_id ? [t.admitted_passage_id] : [],
+          created_at: snapshotAt,
+          updated_at: snapshotAt,
+          created_by: "neo4j_live_readonly",
+        } as unknown as Assertion;
+      });
+    bundle = retrieveAuthorizedKnowledge(store, {
+      question: req.question,
+      release_id: releaseId,
+      actor,
+      applicable_date: retrievalEffectiveDateIso,
+      comparison_work_ids: req.comparison_work_ids,
+      controlling_work_ids: issueAnalysis.controllingWorkIds,
+      incidental_premise_section_ids: issueAnalysis.incidentalPremiseSectionIds,
+      demote_rulings_before_iso: issueAnalysis.demoteRulingsIssuedBeforeIso,
+      strategy: options?.retrievalStrategy || "hybrid_with_graph",
+      graph_source: "live_neo4j_aura",
+      override_graph_assertions: liveAssertions,
+      strict_verified_graph_only: true,
+    });
+    const finalTopPassageSet = new Set(bundle.top_hits.map((h) => h.passage.passage_id));
+    const uriMatch = /:\/\/([^:/]+)/.exec((process.env.REG24_NEO4J_READONLY_URI || "").trim());
+    const neo4jHostId = uriMatch ? uriMatch[1].split(".")[0] : null;
+    graphRetrievalProvenance = {
+      actual_graph_backend: "live_neo4j_aura",
+      server_database_name: liveReceipt.server_database_name,
+      neo4j_target_instance_id: neo4jHostId,
+      neo4j_readonly_username: (process.env.REG24_NEO4J_READONLY_USERNAME || "").trim() || null,
+      release_id: liveReceipt.release_id,
+      manifest_hash: liveReceipt.manifest_hash,
+      applicable_date: liveReceipt.applicable_date,
+      silent_fallback_used: false,
+      lexical_seed_passage_ids: liveReceipt.lexical_seed_passage_ids,
+      lexical_seed_work_ids: liveReceipt.lexical_seed_work_ids,
+      traversals_total: liveReceipt.traversals.length,
+      traversals_excluded_by_effective_date: liveReceipt.traversals.filter(
+        (t) => t.excluded_by_effective_date
+      ).length,
+      traversals: liveReceipt.traversals.slice(0, 60).map((t) => ({
+        ...t,
+        present_in_final_evidence_packet:
+          !t.excluded_by_effective_date &&
+          Boolean(t.admitted_passage_id && finalTopPassageSet.has(t.admitted_passage_id)),
+      })),
+      admitted_graph_passages_absent_from_lexical_shortlist:
+        liveReceipt.admitted_graph_passages_absent_from_lexical_shortlist
+          .slice(0, 30)
+          .map((p) => ({
+            ...p,
+            present_in_final_evidence_packet: finalTopPassageSet.has(p.passage_id),
+          })),
+      final_evidence_passage_ids: bundle.top_hits.map((h) => h.passage.passage_id),
+      final_evidence_work_ids: Array.from(new Set(bundle.top_hits.map((h) => h.passage.work_id))),
+    };
+  } else {
+    bundle = retrieveAuthorizedKnowledge(store, {
+      question: req.question,
+      release_id: releaseId,
+      actor,
+      applicable_date: retrievalEffectiveDateIso,
+      comparison_work_ids: req.comparison_work_ids,
+      controlling_work_ids: issueAnalysis.controllingWorkIds,
+      incidental_premise_section_ids: issueAnalysis.incidentalPremiseSectionIds,
+      demote_rulings_before_iso: issueAnalysis.demoteRulingsIssuedBeforeIso,
+      strategy: options?.retrievalStrategy || "hybrid_with_graph",
+      strict_verified_graph_only: true,
+    });
+    graphRetrievalProvenance = {
+      actual_graph_backend: "rc8_packaged_graph",
+      server_database_name: null,
+      neo4j_target_instance_id: null,
+      release_id: releaseId,
+      manifest_hash: releaseRec?.manifest_hash || null,
+      applicable_date: retrievalEffectiveDateIso,
+      silent_fallback_used: false,
+      matched_assertions_count: bundle.matched_assertions.length,
+      graph_hop_hits_count: bundle.top_hits.filter((h) => h.match_sources.includes("graph_hop"))
+        .length,
+      final_evidence_passage_ids: bundle.top_hits.map((h) => h.passage.passage_id),
+      final_evidence_work_ids: Array.from(new Set(bundle.top_hits.map((h) => h.passage.work_id))),
+    };
+  }
   const retrievalElapsedMs = Number((performance.now() - tRetrieve0).toFixed(2));
   const captureTopHits = bundle.top_hits.map((h, idx) => ({
     rank: idx + 1,
