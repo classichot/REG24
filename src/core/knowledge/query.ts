@@ -1154,25 +1154,40 @@ async function executeCoreKnowledgeQuery(
       coverage_warnings_th: [...(releaseRec?.coverage_gaps || []), gapMsg],
       actual_model_packet: [],
     });
+    const uncoveredClaims: ClaimLedgerItem[] = [];
+    if (rc80Passage) {
+      uncoveredClaims.push({
+        claim_id: `clm.${traceId}.vat_framework_rc80`,
+        statement:
+          "กรอบกฎหมายแม่บทตามประมวลรัษฎากร มาตรา 80 กำหนดโครงสร้างอัตราภาษีมูลค่าเพิ่มและให้อำนาจตราพระราชกฤษฎีกาเพื่อลดอัตราภาษีมูลค่าเพิ่มเป็นการชั่วคราว",
+        claim_type: "direct_source_statement",
+        statement_role: "statutory_text",
+        supporting_passage_ids: [rc80Passage.passage_id],
+        applicable_version_id: rc80Passage.version_id,
+        factual_conditions: [],
+        exceptions: [],
+        counterevidence_passage_ids: [],
+        verification_result: "VERIFIED",
+      });
+    }
+    uncoveredClaims.push({
+      claim_id: `clm.${traceId}.abstain_vat_uncovered_tax_point`,
+      statement: gapMsg,
+      claim_type: "abstention_notice",
+      statement_role: "reg24_inference",
+      supporting_passage_ids: [],
+      applicable_version_id: null,
+      factual_conditions: [],
+      exceptions: [],
+      counterevidence_passage_ids: [],
+      verification_result: "UNSUPPORTED",
+    });
     return {
       release_id: releaseId,
       knowledge_snapshot_at: snapshotAt,
       status: "INSUFFICIENT_EVIDENCE",
       answer: gapMsg,
-      claims: [
-        {
-          claim_id: `clm.${traceId}.abstain_vat_uncovered_tax_point`,
-          statement: gapMsg,
-          claim_type: "abstention_notice",
-          statement_role: rc80Passage ? "statutory_text" : "reg24_inference",
-          supporting_passage_ids: rc80Passage ? [rc80Passage.passage_id] : [],
-          applicable_version_id: rc80Passage ? rc80Passage.version_id : null,
-          factual_conditions: [],
-          exceptions: [],
-          counterevidence_passage_ids: [],
-          verification_result: rc80Passage ? "VERIFIED" : "UNSUPPORTED",
-        },
-      ],
+      claims: uncoveredClaims,
       evidence: uncoveredEvidenceCards,
       assumptions: [],
       clarification_questions: preCutoffClarification,

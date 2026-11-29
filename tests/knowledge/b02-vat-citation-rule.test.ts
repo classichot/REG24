@@ -596,4 +596,47 @@ describe("Batch 2 Item 1 — Standard-Rate VAT Citation Rule & Shared Eligibilit
     );
     expect(ordered).toEqual(["prov.th.rc.80", "subreg.th.rc.royal_decree.807", "prov.th.rc.78"]);
   });
+
+  it("8. Live grounded-LLM path (`shouldRouteAbstentionOrClarifyThroughLiveLlm`) on 2017-11-15 & 2027-10-01 cites RC §80 ONLY with ZERO RD 646 / RD 807 / 7%-10% inference", async () => {
+    for (const [iso, thaiDate] of [
+      ["2017-11-15", "15 พฤศจิกายน 2560"],
+      ["2027-10-01", "1 ตุลาคม 2570"],
+    ] as const) {
+      const res = await queryKnowledge(
+        {
+          question: vatSaleQuestion(thaiDate),
+          release_id: RELEASE_ID,
+          applicable_date: iso,
+          answer_generation_mode: "llm_grounded",
+        },
+        ACTOR,
+        {
+          store,
+          llmMockInvokerForTesting: () => ({
+            answer_status: "INSUFFICIENT_EVIDENCE",
+            overall_summary_th: "ไม่สามารถยืนยันอัตราลดได้",
+            case_facts_used: [],
+            issues: [],
+            assumptions_th: [],
+            clarification_questions_th: [],
+            evidence_gaps_th: [],
+          }),
+        }
+      );
+      expect(res.status, iso).toBe("INSUFFICIENT_EVIDENCE");
+      expect(res.evidence.map((e) => e.work_id), iso).toEqual(["prov.th.rc.80"]);
+      expect(res.evidence[0]?.version_id, iso).toBe("ver.th.rc.80.v1");
+      expect(res.evidence[0]?.passage_id, iso).toBe("psg.1b1abb8e7e22df");
+      expect(res.answer, iso).toMatch(/ไม่สามารถยืนยันอัตราลด/);
+      expect(res.answer, iso).not.toMatch(/70,000|100,000/);
+      expect(
+        res.claims.some(
+          (c) =>
+            c.claim_type === "direct_source_statement" &&
+            c.supporting_passage_ids.includes("psg.1b1abb8e7e22df")
+        ),
+        `${iso}: must bind RC §80 passage for Neon persistence`
+      ).toBe(true);
+    }
+  });
 });

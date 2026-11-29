@@ -56,6 +56,10 @@ import type {
 } from "./grounded-llm-drafter";
 import { thaiDigitsToArabic } from "./identity";
 import {
+  buildUncoveredStandardRateVatMessageTh,
+  CLEARED_VAT_COVERAGE_END_ISO,
+  CLEARED_VAT_COVERAGE_START_ISO,
+  CLEARED_VAT_STATUTORY_FRAMEWORK,
   evaluateVatCitationEligibility,
   isClearedStandardRateVatDecreeWork,
   orderStandardRateVatCitations,
@@ -2512,32 +2516,100 @@ export function verifyAndRenderGroundedLlmDraft(params: {
 
   if (params.specialConstraints?.pre_cutoff_vat_coverage_constraint) {
     const preVat = params.specialConstraints.pre_cutoff_vat_coverage_constraint;
-    const preCutoffMsg =
-      `ข้อจำกัดขอบเขตข้อมูลสำหรับวันเกิดความรับผิด ${preVat.controlling_date_iso} — ขอบเขตการตอบอัตราภาษีมูลค่าเพิ่มที่มีหลักฐานต้นฉบับราชกิจจานุเบกษาตรวจสอบครบถ้วนในคลังข้อมูลเริ่มตั้งแต่วันที่ 1 ตุลาคม 2566 (2023-10-01) เป็นต้นไป (พ.ร.ฎ. ฉบับที่ 780, 790, 799 และ 807) สำหรับวันเกิดความรับผิดก่อนวันที่ 1 ตุลาคม 2566 สายการแก้ไขเพิ่มเติมและต้นฉบับราชกิจจานุเบกษายังไม่ครบถ้วน ระบบจึงระงับการระบุอัตราภาษี ไม่คำนวณจำนวนเงินภาษีขาย และไม่อ้างเอกสารฉบับรวมกฎหมายย้อนหลัง`;
+    const relId = params.state.active_release_id || "rel.B01.rc8";
+    const uncoveredMsg = buildUncoveredStandardRateVatMessageTh({
+      taxPointIso: preVat.controlling_date_iso,
+      releaseId: relId,
+    });
+    // Standard-Rate VAT Uncovered Tax-Point Rule (Live LLM Path):
+    // Cite Revenue Code §80 (`ver.th.rc.80.v1` / `psg.1b1abb8e7e22df`) strictly as statutory framework,
+    // NEVER cite RD 646 or any nearest/unapproved decree, NEVER infer 7% or 10%!
+    const rc80PackItem = params.passagePack.find(
+      (p) =>
+        p.work_id === CLEARED_VAT_STATUTORY_FRAMEWORK.work_id &&
+        evaluateVatCitationEligibility({
+          work_id: p.work_id,
+          version_id: p.version_id,
+          passage_id: p.passage_id,
+          resolved_tax_point_iso: preVat.controlling_date_iso,
+        }).eligible
+    );
+    const rc80Raw =
+      (rc80PackItem ? params.rawPassagesById.get(rc80PackItem.passage_id) : undefined) ||
+      Object.values(params.state.passages).find(
+        (p) =>
+          p.work_id === CLEARED_VAT_STATUTORY_FRAMEWORK.work_id &&
+          evaluateVatCitationEligibility({
+            work_id: p.work_id,
+            version_id: p.version_id,
+            passage_id: p.passage_id,
+            resolved_tax_point_iso: preVat.controlling_date_iso,
+          }).eligible
+      );
+    const rc80EvidenceCards: EvidenceCard[] = [];
+    if (rc80Raw) {
+      const rc80Work = params.state.works[rc80Raw.work_id];
+      const rc80Ver = params.state.versions[rc80Raw.version_id];
+      const rc80Art = params.state.artifacts[rc80Raw.real_locator.artifact_id];
+      rc80EvidenceCards.push({
+        passage_id: rc80Raw.passage_id,
+        work_id: rc80Raw.work_id,
+        version_id: rc80Raw.version_id,
+        official_identifier:
+          rc80PackItem?.official_identifier ||
+          rc80Work?.official_identifiers[0]?.normalized ||
+          "มาตรา 80",
+        title_th: rc80PackItem?.title_th || rc80Work?.title_th || "ประมวลรัษฎากร มาตรา 80",
+        authority_type: (rc80Work?.type || "Provision") as EvidenceCard["authority_type"],
+        authenticity_status: rc80Art?.authenticity_status || "verified_corpus_mirror",
+        is_derivative: Boolean(rc80Art?.is_derivative),
+        statement_role: rc80Raw.statement_role,
+        issue_or_effective_date: rc80Ver?.publication_date || null,
+        raw_date_text: rc80Ver?.raw_date_text || null,
+        exact_excerpt: rc80Raw.exact_text,
+        locator: rc80Raw.real_locator,
+        related_provisions: [],
+      });
+    }
+    const uncoveredClaims: ClaimLedgerItem[] = [];
+    if (rc80Raw) {
+      uncoveredClaims.push({
+        claim_id: `clm.${params.traceId}.vat_framework_rc80`,
+        statement:
+          "กรอบกฎหมายแม่บทตามประมวลรัษฎากร มาตรา 80 กำหนดโครงสร้างอัตราภาษีมูลค่าเพิ่มและให้อำนาจตราพระราชกฤษฎีกาเพื่อลดอัตราภาษีมูลค่าเพิ่มเป็นการชั่วคราว",
+        claim_type: "direct_source_statement",
+        statement_role: "statutory_text",
+        supporting_passage_ids: [rc80Raw.passage_id],
+        applicable_version_id: rc80Raw.version_id,
+        factual_conditions: [],
+        exceptions: [],
+        counterevidence_passage_ids: [],
+        verification_result: "VERIFIED",
+      });
+    }
+    uncoveredClaims.push({
+      claim_id: `clm.${params.traceId}.abstain_vat_uncovered_tax_point`,
+      statement: uncoveredMsg,
+      claim_type: "abstention_notice",
+      statement_role: "reg24_inference",
+      supporting_passage_ids: [],
+      applicable_version_id: null,
+      factual_conditions: [],
+      exceptions: [],
+      counterevidence_passage_ids: [],
+      verification_result: "UNSUPPORTED",
+    });
     return {
       status: "INSUFFICIENT_EVIDENCE",
-      rendered_answer_th: preCutoffMsg,
+      rendered_answer_th: uncoveredMsg,
       verified_issues: [],
-      claims: [
-        {
-          claim_id: `clm.${params.traceId}.abstain_vat_pre_cutoff`,
-          statement: preCutoffMsg,
-          claim_type: "abstention_notice",
-          statement_role: "reg24_inference",
-          supporting_passage_ids: [],
-          applicable_version_id: null,
-          factual_conditions: [],
-          exceptions: [],
-          counterevidence_passage_ids: [],
-          verification_result: "UNSUPPORTED",
-        },
-      ],
-      evidence_cards: [],
+      claims: uncoveredClaims,
+      evidence_cards: rc80EvidenceCards,
       assumptions_th: [],
       clarification_questions_th: [
-        "กรุณาตรวจสอบต้นฉบับราชกิจจานุเบกษาของพระราชกฤษฎีกาลดอัตราภาษีมูลค่าเพิ่มที่ใช้บังคับสำหรับวันเกิดความรับผิดก่อนวันที่ 1 ตุลาคม 2566 โดยตรง หรือยืนยันวันเกิดความรับผิดที่อยู่ในช่วงตั้งแต่วันที่ 1 ตุลาคม 2566 เป็นต้นไป",
+        `กรุณาตรวจสอบต้นฉบับราชกิจจานุเบกษาของพระราชกฤษฎีกาลดอัตราภาษีมูลค่าเพิ่มที่ใช้บังคับสำหรับวันเกิดความรับผิด ${preVat.controlling_date_iso} โดยตรง (ช่วงที่ผ่านการรับรองในคลังข้อมูล: ${CLEARED_VAT_COVERAGE_START_ISO} ถึง ${CLEARED_VAT_COVERAGE_END_ISO})`,
       ],
-      coverage_warnings_th: [preCutoffMsg],
+      coverage_warnings_th: [uncoveredMsg],
       rejected_calculations_diagnostic: [],
       audit_trace: {
         schema_version: "reg24.llm_audit_trace.v1",
@@ -2550,7 +2622,18 @@ export function verifyAndRenderGroundedLlmDraft(params: {
         consumed_passage_versions: consumedPassageVersions,
         provider_invocation: params.invocationAudit,
         claims_before_verification: [],
-        claims_after_verification: [],
+        claims_after_verification: rc80Raw
+          ? [
+              {
+                claim_id: `clm.${params.traceId}.vat_framework_rc80`,
+                issue_id: "VAT_FRAMEWORK_RC80_UNCOVERED_TAX_POINT",
+                statement:
+                  "กรอบกฎหมายแม่บทตามประมวลรัษฎากร มาตรา 80 กำหนดโครงสร้างอัตราภาษีมูลค่าเพิ่มและให้อำนาจตราพระราชกฤษฎีกาเพื่อลดอัตราภาษีมูลค่าเพิ่มเป็นการชั่วคราว",
+                supporting_passage_ids: [rc80Raw.passage_id],
+                verification_result: "VERIFIED",
+              },
+            ]
+          : [],
         rejected_claims: [],
         rejected_calculations: [],
         final_answer_revision_id: null,
