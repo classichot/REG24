@@ -12,6 +12,7 @@
  * `setCustomCitationDbTransportForTesting()`.
  */
 
+import { normalizeOfficialLocatorUri } from "./clause-context-resolver";
 import { sha256Bytes } from "./identity";
 import {
   isHistoricalSupersededOrUnverifiedReason,
@@ -1523,6 +1524,7 @@ export async function loadSavedAnswerFromPostgres(
           seenHistoricalDocs.add(l.doc_id);
           historicalEvidenceWarnings.push(histNotice);
         }
+        const normalizedOfficialUrl = normalizeOfficialLocatorUri(l.doc_id, l.official_url);
         return {
           link_id: l.link_id,
           evidence_id: l.passage_id,
@@ -1547,11 +1549,11 @@ export async function loadSavedAnswerFromPostgres(
               ? "เอกสารกฎหมายทางการที่แนบและยืนยันต้นฉบับแล้ว"
               : "เอกสารฉบับเต็มทางการ",
           date_relied_on: row.as_of_date_raw || l.effective_from || l.publication_date,
-          official_url: l.official_url,
+          official_url: normalizedOfficialUrl,
           official_url_with_anchor:
-            l.physical_page_start !== null && !l.official_url.includes("#")
-              ? `${l.official_url}#page=${l.physical_page_start}`
-              : l.official_url,
+            l.physical_page_start !== null && !normalizedOfficialUrl.includes("#")
+              ? `${normalizedOfficialUrl}#page=${l.physical_page_start}`
+              : normalizedOfficialUrl,
           resolver_url: l.resolver_url,
           locator: {
             human_pinpoint_th: l.human_pinpoint_th,
@@ -1943,7 +1945,7 @@ export async function loadPinnedPassageFromPostgres(
       location_id: r.location_id || "oloc.pg",
       doc_id: r.doc_id,
       version_id: r.version_id,
-      exact_official_url: r.exact_official_url || "",
+      exact_official_url: normalizeOfficialLocatorUri(r.doc_id, r.exact_official_url || ""),
       role: "primary_official",
       parent_landing_location_id: null,
       original_observed_url: r.original_observed_url || "",

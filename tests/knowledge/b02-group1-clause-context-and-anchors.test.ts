@@ -31,9 +31,17 @@ import { DurableKnowledgeStore } from "../../src/core/knowledge/store";
 import { resolveAuthorizedEvidence } from "../../src/core/knowledge/evidence";
 import {
   buildOfficialUrlWithAnchor,
+  getUnifiedCitationLedgerView,
+  reopenSavedTraceableAnswerWithPostgres,
   resolveVerifiedOfficialUrlForDoc,
   selectBestOfficialLocation,
 } from "../../src/core/knowledge/claim-traceability-engine";
+import {
+  loadPinnedPassageFromPostgres,
+  loadSavedAnswerFromPostgres,
+  persistAnswerRevisionToPostgres,
+  setCustomCitationDbTransportForTesting,
+} from "../../src/core/knowledge/citation-postgres-store";
 import {
   isBareDetachedAmendmentNotePassage,
   normalizeOfficialLocatorUri,
@@ -609,68 +617,96 @@ describe("REG24 Batch 2 — Group 1 Clause Context, Amendment Notes & §49 ท�
     expect(extracted).toContain("มาตรา 3 อัฏฐารส");
   });
 
-  it("fixes both prov.th.rc.49_ทวิ anchor findings to https://www.rd.go.th/5937.html#mata49_2 with ZERO #mata49bis across all resolvers and queries", async () => {
+  it("fixes both prov.th.rc.49_ทวิ anchor findings to https://www.rd.go.th/5937.html#mata49_2 with ZERO #mata49bis across all resolvers, Postgres save/reopen, and queries", async () => {
+    const BARE_49_URL = "https://www.rd.go.th/5937.html";
+    const STALE_49_URL = "https://www.rd.go.th/5937.html#mata49bis";
     const EXPECTED_49_URL = "https://www.rd.go.th/5937.html#mata49_2";
 
-    // 1. Canonical locator normalizer
-    expect(normalizeOfficialLocatorUri("prov.th.rc.49_ทวิ", "https://www.rd.go.th/5937.html")).toBe(
-      EXPECTED_49_URL
-    );
-    expect(
-      normalizeOfficialLocatorUri("prov.th.rc.49_ทวิ", "https://www.rd.go.th/5937.html#mata49bis")
-    ).toBe(EXPECTED_49_URL);
+    // 0. Guard against false pass: prove frozen canonical store passage `psg.9ae0fef7dcf0a6` is genuinely BARE
+    //    and non-existent typo `psg.1a64ba277f6260` is absent from canonical store!
+    const rawStorePsg49 = state.passages["psg.9ae0fef7dcf0a6"];
+    expect(rawStorePsg49).toBeDefined();
+    expect(rawStorePsg49.work_id).toBe("prov.th.rc.49_ทวิ");
+    expect(rawStorePsg49.version_id).toBe("ver.th.rc.49_ทวิ.v1");
+    expect(rawStorePsg49.real_locator.origin_uri).toBe(BARE_49_URL);
+    expect(state.passages["psg.1a64ba277f6260"]).toBeUndefined();
 
-    // 2. evidence.ts (`resolveAuthorizedEvidence`)
+    // 1. Canonical locator normalizer — BOTH bare AND stale `#mata49bis`
+    expect(normalizeOfficialLocatorUri("prov.th.rc.49_ทวิ", BARE_49_URL)).toBe(EXPECTED_49_URL);
+    expect(normalizeOfficialLocatorUri("prov.th.rc.49_ทวิ", STALE_49_URL)).toBe(EXPECTED_49_URL);
+
+    // 2. evidence.ts (`resolveAuthorizedEvidence`) actively upgrades bare frozen passage -> `#mata49_2`
     const drawer = resolveAuthorizedEvidence(store, "psg.9ae0fef7dcf0a6", ACTOR);
     expect(drawer.allowed).toBe(true);
     expect(drawer.locator?.origin_uri).toBe(EXPECTED_49_URL);
     expect(drawer.locator?.origin_uri).not.toContain("mata49bis");
 
     // 3. claim-traceability-engine.ts (`resolveVerifiedOfficialUrlForDoc`, `selectBestOfficialLocation`, `buildOfficialUrlWithAnchor`)
-    expect(
-      resolveVerifiedOfficialUrlForDoc("prov.th.rc.49_ทวิ", "https://www.rd.go.th/5937.html")
-    ).toBe(EXPECTED_49_URL);
+    //    Explicitly test BOTH bare `https://www.rd.go.th/5937.html` AND stale `#mata49bis` so removing `#mata49bis` alone can NEVER false-pass!
+    expect(resolveVerifiedOfficialUrlForDoc("prov.th.rc.49_ทวิ", BARE_49_URL)).toBe(EXPECTED_49_URL);
     expect(resolveVerifiedOfficialUrlForDoc("prov.th.rc.49_ทวิ", null)).toBe(EXPECTED_49_URL);
-    expect(
-      resolveVerifiedOfficialUrlForDoc("prov.th.rc.49_ทวิ", "https://www.rd.go.th/5937.html#mata49bis")
-    ).toBe(EXPECTED_49_URL);
+    expect(resolveVerifiedOfficialUrlForDoc("prov.th.rc.49_ทวิ", STALE_49_URL)).toBe(EXPECTED_49_URL);
 
-    const bestLoc = selectBestOfficialLocation(
-      {
-        "oloc.test.stale": {
-          location_id: "oloc.test.stale",
-          doc_id: "prov.th.rc.49_ทวิ",
-          version_id: "ver.th.rc.49_ทวิ.v1",
-          exact_official_url: "https://www.rd.go.th/5937.html#mata49bis",
-          role: "primary_official",
-          parent_landing_location_id: null,
-          original_observed_url: "https://www.rd.go.th/5937.html",
-          redirect_history: [],
-          prior_urls: [],
-          first_verified_at: null,
-          last_verified_at: null,
-          last_successful_verified_at: null,
-          verification_method: "test",
-          identity_match_result: "VERIFIED_MATCH",
-          link_health: "unchecked_live",
-          last_http_status: null,
-          failure_reason: null,
-          is_active_primary: true,
-        },
-      },
+    const makeTestLoc = (locationId: string, url: string) => ({
+      location_id: locationId,
+      doc_id: "prov.th.rc.49_ทวิ",
+      version_id: "ver.th.rc.49_ทวิ.v1",
+      exact_official_url: url,
+      role: "primary_official" as const,
+      parent_landing_location_id: null,
+      original_observed_url: BARE_49_URL,
+      redirect_history: [],
+      prior_urls: [],
+      first_verified_at: null,
+      last_verified_at: null,
+      last_successful_verified_at: null,
+      verification_method: "test",
+      identity_match_result: "VERIFIED_MATCH" as const,
+      link_health: "unchecked_live" as const,
+      last_http_status: null,
+      failure_reason: null,
+      is_active_primary: true,
+    });
+
+    const rawBareLoc = makeTestLoc("oloc.test.bare", BARE_49_URL);
+    const rawStaleLoc = makeTestLoc("oloc.test.stale", STALE_49_URL);
+
+    // 3a. `selectBestOfficialLocation` on BOTH bare AND stale inputs
+    const bestLocFromBare = selectBestOfficialLocation(
+      { "oloc.test.bare": rawBareLoc },
       "prov.th.rc.49_ทวิ",
       "ver.th.rc.49_ทวิ.v1"
     );
-    expect(bestLoc?.exact_official_url).toBe(EXPECTED_49_URL);
-    const urlWithAnchor = buildOfficialUrlWithAnchor(
-      bestLoc!,
-      {
-        doc_id: "prov.th.rc.49_ทวิ",
-        physical_page_start: null,
-        anchors: [],
-      } as any
+    expect(bestLocFromBare?.exact_official_url).toBe(EXPECTED_49_URL);
+
+    const bestLocFromStale = selectBestOfficialLocation(
+      { "oloc.test.stale": rawStaleLoc },
+      "prov.th.rc.49_ทวิ",
+      "ver.th.rc.49_ทวิ.v1"
     );
-    expect(urlWithAnchor).toBe(EXPECTED_49_URL);
+    expect(bestLocFromStale?.exact_official_url).toBe(EXPECTED_49_URL);
+
+    // 3b. `buildOfficialUrlWithAnchor` DIRECTLY on raw un-normalized bare AND raw un-normalized stale locations
+    const minimalPsg49 = {
+      doc_id: "prov.th.rc.49_ทวิ",
+      physical_page_start: null,
+      anchors: [],
+    } as any;
+    expect(buildOfficialUrlWithAnchor(rawBareLoc, minimalPsg49)).toBe(EXPECTED_49_URL);
+    expect(buildOfficialUrlWithAnchor(rawStaleLoc, minimalPsg49)).toBe(EXPECTED_49_URL);
+
+    // 3c. Unified citation ledger view upgrades canonical bare passage to `#mata49_2` + html_fragment_id=`mata49_2`
+    const unifiedView = getUnifiedCitationLedgerView(store, RELEASE_ID);
+    const viewPsg49 = unifiedView.passages["psg.9ae0fef7dcf0a6"];
+    expect(viewPsg49).toBeDefined();
+    expect(viewPsg49.eligible_for_publication).toBe(true);
+    expect(viewPsg49.anchors[0]?.html_fragment_id).toBe("mata49_2");
+    const viewLoc49 = selectBestOfficialLocation(
+      unifiedView.locations,
+      "prov.th.rc.49_ทวิ",
+      "ver.th.rc.49_ทวิ.v1"
+    );
+    expect(viewLoc49?.exact_official_url).toBe(EXPECTED_49_URL);
 
     // 4. Retrieval bundle & full queryKnowledge (deterministic baseline — zero external LLM/Aura calls)
     const bundle = retrieveAuthorizedKnowledge(store, {
@@ -681,6 +717,7 @@ describe("REG24 Batch 2 — Group 1 Clause Context, Amendment Notes & §49 ท�
     });
     const card49 = bundle.evidence_cards.find((c) => c.work_id === "prov.th.rc.49_ทวิ");
     expect(card49).toBeDefined();
+    expect(card49!.passage_id).toBe("psg.9ae0fef7dcf0a6");
     expect(card49!.locator.origin_uri).toBe(EXPECTED_49_URL);
 
     const answer = await queryKnowledge(
@@ -698,6 +735,7 @@ describe("REG24 Batch 2 — Group 1 Clause Context, Amendment Notes & §49 ท�
 
     const ev49 = answer.evidence.find((e) => e.work_id === "prov.th.rc.49_ทวิ");
     expect(ev49).toBeDefined();
+    expect(ev49!.passage_id).toBe("psg.9ae0fef7dcf0a6");
     expect(ev49!.locator.origin_uri).toBe(EXPECTED_49_URL);
 
     const traceableRefs49 = (answer.traceable_answer?.claims || [])
@@ -705,12 +743,238 @@ describe("REG24 Batch 2 — Group 1 Clause Context, Amendment Notes & §49 ท�
       .filter((r) => r.doc_id === "prov.th.rc.49_ทวิ");
     expect(traceableRefs49.length).toBeGreaterThanOrEqual(1);
     for (const ref of traceableRefs49) {
+      expect(ref.evidence_id).toBe("psg.9ae0fef7dcf0a6");
       expect(ref.official_url).toBe(EXPECTED_49_URL);
       expect(ref.official_url_with_anchor).toBe(EXPECTED_49_URL);
     }
 
     // ZERO occurrences of `#mata49bis` anywhere in the serialized answer!
     expect(JSON.stringify(answer)).not.toContain("mata49bis");
+
+    // 5. Mock-Postgres Save + Reopen proof:
+    //    (a) Save writes exact `https://www.rd.go.th/5937.html#mata49_2` directly into `citation_claim_evidence_link.official_url`
+    //    (b) Reopen (`loadSavedAnswerFromPostgres`, `reopenSavedTraceableAnswerWithPostgres`, `loadPinnedPassageFromPostgres`)
+    //        normalizes BOTH legacy raw bare `https://www.rd.go.th/5937.html` AND legacy raw stale `#mata49bis` DB rows!
+    const persistedLinkUrls: string[] = [];
+    try {
+      setCustomCitationDbTransportForTesting(async (query, params = []) => {
+        if (/INSERT INTO citation_claim_evidence_link/i.test(query)) {
+          // official_url is parameter $9 (0-based index 8)
+          persistedLinkUrls.push(String(params[8] || ""));
+        }
+        return { rows: [], rowCount: 0 };
+      });
+
+      const persistRes = await persistAnswerRevisionToPostgres({
+        envelope: answer.traceable_answer!,
+        question_text:
+          "มาตรา 49 ทวิ แห่งประมวลรัษฎากร กำหนดให้เจ้าพนักงานประเมินกำหนดราคาขายอสังหาริมทรัพย์อย่างไร",
+        owner_actor_id: ACTOR.actor_id,
+        owner_tenant_id: ACTOR.tenant_id,
+        actor: ACTOR,
+        revision_reason: "unit_test_rc49_save_raw_link_url",
+        referenced_bundles: [],
+      });
+      expect(persistRes.persisted).toBe(true);
+      expect(persistedLinkUrls.length).toBeGreaterThanOrEqual(1);
+      for (const savedUrl of persistedLinkUrls) {
+        expect(savedUrl).toBe(EXPECTED_49_URL);
+        expect(savedUrl).not.toContain("mata49bis");
+      }
+
+      // Now test Reopen against BOTH raw bare AND raw stale `#mata49bis` stored Postgres rows
+      for (const rawDbUrl of [BARE_49_URL, STALE_49_URL]) {
+        setCustomCitationDbTransportForTesting((async (query: string) => {
+          if (/FROM citation_published_answer/i.test(query)) {
+            return {
+              rows: [
+                {
+                  answer_revision_id: "ans.test.rc49.r1",
+                  answer_id: "ans.test.rc49",
+                  revision_number: 1,
+                  supersedes_revision_id: null,
+                  channel: "saved_answer",
+                  question_text: "มาตรา 49 ทวิ",
+                  generated_at: "2026-11-30T00:00:00.000Z",
+                  as_of_date_raw: "2025-08-12",
+                  status: "complete",
+                  rendered_answer_th: "มาตรา 49 ทวิ",
+                  ordered_claim_ids: ["clm.test.rc49.1"],
+                  unresolved_issues: [],
+                  user_supplied_facts: [],
+                  assumptions: [],
+                  legacy_warning_th: null,
+                  release_id: RELEASE_ID,
+                  verifier_version: "reg24-claim-verifier-v2.1",
+                  ruleset_version: "th-official-traceability-2026.11.2",
+                  owner_actor_id: ACTOR.actor_id,
+                  owner_tenant_id: ACTOR.tenant_id,
+                  actor_id: ACTOR.actor_id,
+                  tenant_id: ACTOR.tenant_id,
+                  revision_reason: "test_reopen",
+                  execution_provenance: null,
+                  save_payload_sha256: null,
+                },
+              ],
+              rowCount: 1,
+            };
+          }
+          if (/FROM citation_atomic_claim/i.test(query)) {
+            return {
+              rows: [
+                {
+                  claim_id: "clm.test.rc49.1",
+                  display_order: 1,
+                  displayed_claim_text: "มาตรา 49 ทวิ",
+                  claim_type: "legal_proposition",
+                  premise_claim_ids: [],
+                  verification_decision: "supported",
+                  published: true,
+                  withheld_reason_th: null,
+                  bound_calculation: null,
+                },
+              ],
+              rowCount: 1,
+            };
+          }
+          if (/FROM citation_claim_evidence_link/i.test(query)) {
+            return {
+              rows: [
+                {
+                  link_id: "cel.test.rc49.1",
+                  claim_id: "clm.test.rc49.1",
+                  passage_id: "psg.9ae0fef7dcf0a6",
+                  version_id: "ver.th.rc.49_ทวิ.v1",
+                  support_role: "primary_authority",
+                  required_group: "grp.primary_statute",
+                  citation_label_th: "มาตรา 49 ทวิ · มาตรา 49 ทวิ",
+                  official_url: rawDbUrl,
+                  resolver_url: "/api/v1/knowledge/evidence/psg.9ae0fef7dcf0a6",
+                  human_pinpoint_th: "มาตรา 49 ทวิ",
+                  doc_id: "prov.th.rc.49_ทวิ",
+                  extraction_revision_id: "ext.ver.f62876c8b159",
+                  section_paragraph_path: ["ประมวลรัษฎากร", "มาตรา 49 ทวิ", "Unit 1"],
+                  physical_page_start: null,
+                  physical_page_end: null,
+                  printed_page_start: null,
+                  printed_page_end: null,
+                  anchors: [],
+                  access_scope: "scope.platform.public",
+                  verbatim_text: rawStorePsg49.exact_text,
+                  original_title_th: "ประมวลรัษฎากร มาตรา 49 ทวิ",
+                  issuer_id: "reg.th.rd",
+                  source_family: "gazette_enactment",
+                  record_type: "full_record",
+                  access_permission: "public",
+                  access_conditions_th: null,
+                  eligible_for_citation: true,
+                  eligible_for_publication: true,
+                  ineligible_reason: null,
+                  quarantine_reason: null,
+                  effective_from: null,
+                  publication_date: null,
+                  link_health: "verified_online",
+                  last_successful_verified_at: null,
+                },
+              ],
+              rowCount: 1,
+            };
+          }
+          if (/FROM citation_evidence_passage/i.test(query)) {
+            return {
+              rows: [
+                {
+                  passage_id: "psg.9ae0fef7dcf0a6",
+                  extraction_revision_id: "ext.ver.f62876c8b159",
+                  version_id: "ver.th.rc.49_ทวิ.v1",
+                  doc_id: "prov.th.rc.49_ทวิ",
+                  verbatim_text: rawStorePsg49.exact_text,
+                  text_sha256: sha256(rawStorePsg49.exact_text),
+                  surrounding_before: "",
+                  surrounding_after: "",
+                  section_paragraph_path: ["ประมวลรัษฎากร", "มาตรา 49 ทวิ", "Unit 1"],
+                  statement_role: "statutory_text",
+                  physical_page_start: null,
+                  physical_page_end: null,
+                  printed_page_start: null,
+                  printed_page_end: null,
+                  anchors: [],
+                  human_pinpoint_th: "มาตรา 49 ทวิ",
+                  locator_replay_status: "VERIFIED",
+                  quarantine_reason: null,
+                  eligible_for_publication: true,
+                  access_scope: "scope.platform.public",
+                  psg_created_at: "2026-11-18T00:00:00.000Z",
+                  source_family: "gazette_enactment",
+                  issuer_id: "reg.th.rd",
+                  source_native_id: "มาตรา 49 ทวิ",
+                  reviewed_surrogate_id: null,
+                  is_reviewed_surrogate: false,
+                  original_title_th: "ประมวลรัษฎากร มาตรา 49 ทวิ",
+                  language: "th",
+                  record_type: "full_record",
+                  access_permission: "public",
+                  preservation_permission: "retained_artifact_permitted",
+                  access_conditions_th: null,
+                  eligible_for_citation: true,
+                  ineligible_reason: null,
+                  canonical_work_id: "prov.th.rc.49_ทวิ",
+                  artifact_sha256: "0".repeat(64),
+                  captured_at: "2026-11-18T00:00:00.000Z",
+                  artifact_ref: "artifact://canonical/art.ver.3e128925103ebf",
+                  mime_type: "text/html",
+                  byte_size: 1396,
+                  source_metadata: {},
+                  publication_date: null,
+                  effective_from: null,
+                  effective_to: null,
+                  parser_or_ocr_version: "canonical-native-v1",
+                  is_scanned_material: false,
+                  page_mapping: [],
+                  raw_transcription: rawStorePsg49.exact_text,
+                  normalized_search_text: rawStorePsg49.exact_text,
+                  review_status: "VERIFIED_NATIVE",
+                  reviewer_id: null,
+                  reviewed_at: null,
+                  correction_note: null,
+                  location_id: "oloc.can.fc3a009ba2b7ea",
+                  exact_official_url: rawDbUrl,
+                  original_observed_url: BARE_49_URL,
+                  link_health: "verified_online",
+                  last_successful_verified_at: null,
+                  prior_location_ids: [],
+                },
+              ],
+              rowCount: 1,
+            };
+          }
+          return { rows: [], rowCount: 0 };
+        }) as import("../../src/core/knowledge/citation-postgres-store").CitationDbTransport);
+
+        const lowLevelLoaded = await loadSavedAnswerFromPostgres("ans.test.rc49.r1", ACTOR);
+        expect(lowLevelLoaded.found).toBe(true);
+        const lowRef = lowLevelLoaded.answer!.claims[0].evidence_references[0];
+        expect(lowRef.official_url).toBe(EXPECTED_49_URL);
+        expect(lowRef.official_url_with_anchor).toBe(EXPECTED_49_URL);
+
+        const highLevelReopened = await reopenSavedTraceableAnswerWithPostgres(
+          store,
+          "ans.test.rc49.r1",
+          ACTOR,
+          { requireDatabaseRead: true }
+        );
+        expect(highLevelReopened.found).toBe(true);
+        const highRef = highLevelReopened.answer!.claims[0].evidence_references[0];
+        expect(highRef.official_url).toBe(EXPECTED_49_URL);
+        expect(highRef.official_url_with_anchor).toBe(EXPECTED_49_URL);
+
+        const pinnedPg = await loadPinnedPassageFromPostgres("psg.9ae0fef7dcf0a6");
+        expect(pinnedPg.found).toBe(true);
+        expect(pinnedPg.location?.exact_official_url).toBe(EXPECTED_49_URL);
+      }
+    } finally {
+      setCustomCitationDbTransportForTesting(null);
+    }
   });
 
   it("guarantees all 5 cleared Slice 1 sources and their 17 passages remain 100% bit-for-bit untouched and eligible", () => {
