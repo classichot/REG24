@@ -521,6 +521,20 @@ export interface ClaimLedgerItem {
   excluded_context_instruments?: string[];
   /** Server-verified calculation bound strictly to THIS claim (never pooled to sibling claims). */
   bound_calculation?: ClaimBoundCalculationRecord | null;
+  /** Transaction-scoped funding-share source facts and remainder derivations verified for THIS claim. */
+  funding_share_verification_evidence?: Array<{
+    tx_id: string;
+    tx_label: string;
+    funding_role: "foreign_funding" | "domestic_funding" | "total_whole";
+    percentage: number;
+    origin: "explicit_fact" | "derived_remainder" | "whole_100";
+    source_turn: number;
+    source_fact_excerpt: string;
+    remainder_basis_turn: number | null;
+    remainder_basis_excerpt: string | null;
+    derivation_formula: string | null;
+    superseded_percentages: number[];
+  }>;
 }
 
 export interface EvidenceCard {

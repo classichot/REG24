@@ -308,9 +308,24 @@ function extractMaterialQuantitativeTokens(normText: string): Array<{
   // "instead of 7%", "แทนที่จะเสียร้อยละ 7") so a supported operative rate (e.g. 0% under §80/1(2))
   // is not withheld merely for contrasting an inapplicable rate, while ALL operative rates & derived
   // monetary amounts remain strictly grounded.
-  const isNegatedComparisonRatePrefix = (matchIndex: number | undefined): boolean => {
+  const isNegatedComparisonRatePrefix = (
+    matchIndex: number | undefined,
+    matchEndIndex?: number
+  ): boolean => {
     if (matchIndex === undefined) return false;
     const prefix = normText.slice(Math.max(0, matchIndex - 52), matchIndex);
+    const suffix =
+      matchEndIndex !== undefined
+        ? normText.slice(matchEndIndex, Math.min(normText.length, matchEndIndex + 36))
+        : "";
+    // Never waive funding-share / portion percentages (e.g. "ไม่ครอบคลุมส่วนที่เหลือร้อยละ 93") as negated tax-rate comparisons.
+    if (
+      /(?:ส่วนที่เหลือ|ที่เหลือ|สัดส่วน|งบประมาณ|เงินกู้|ของมูลค่า|ของราคา|ของค่าสินค้า|ของค่าบริการ|\b(?:portion|share|remaining|remainder|balance|domestic|foreign|budget|loan)\b)/i.test(
+        `${prefix} ${suffix}`
+      )
+    ) {
+      return false;
+    }
     return (
       /(?:ไม่ใช่|มิใช่|ไม่ได้เสีย|ไม่ต้องเสีย|ไม่เสีย|ไม่เก็บ|ไม่ถูก(?:จัด)?เก็บ|ไม่ได้อยู่(?:ในบังคับ)?|ไม่อยู่(?:ในบังคับ)?|ไม่ได้ใช้|ไม่ใช้|ไม่เข้าเกณฑ์|ไม่เข้าเงื่อนไข|ไม่เข้าลักษณะ|ไม่เข้าข่าย|ไม่ได้รับสิทธิ|ไม่ได้สิทธิ|ไม่ครอบคลุม|มิได้ครอบคลุม|แทนที่จะเสีย|แทนที่จะใช้|แทนอัตรา|แทนการเสีย|ต่างจาก(?:อัตรา)?|มิได้เสีย|มิได้เก็บ)[^,.;()]{0,36}$/.test(
         prefix
@@ -321,13 +336,15 @@ function extractMaterialQuantitativeTokens(normText: string): Array<{
     );
   };
 
-  // 1. Tax rates & percentages (`ร้อยละ 0`, `ร้อยละ 20`, `7%`, `15 percent`)
+  // 1. Tax rates & percentages (`ร้อยละ 0`, `ร้อยละ 20`, `7%`, `35%`, `35 เปอร์เซ็นต์`, `15 percent`)
   for (const m of normText.matchAll(/(?:ร้อยละ|อัตรา(?:ภาษี)?(?:ร้อยละ)?)\s*([0-9]+(?:\.[0-9]+)?)/g)) {
-    const role = isNegatedComparisonRatePrefix(m.index) ? "negated_comparison" : "operative";
+    const endIdx = m.index !== undefined ? m.index + m[0].length : undefined;
+    const role = isNegatedComparisonRatePrefix(m.index, endIdx) ? "negated_comparison" : "operative";
     add("rate", m[1], "%", role);
   }
-  for (const m of normText.matchAll(/\b([0-9]+(?:\.[0-9]+)?)\s*(?:%|เปอร์เซ็นต์|percent)\b/g)) {
-    const role = isNegatedComparisonRatePrefix(m.index) ? "negated_comparison" : "operative";
+  for (const m of normText.matchAll(/(?<![0-9.])([0-9]+(?:\.[0-9]+)?)\s*(?:%|เปอร์เซ็นต์|percent(?![a-z]))/g)) {
+    const endIdx = m.index !== undefined ? m.index + m[0].length : undefined;
+    const role = isNegatedComparisonRatePrefix(m.index, endIdx) ? "negated_comparison" : "operative";
     add("rate", m[1], "%", role);
   }
 

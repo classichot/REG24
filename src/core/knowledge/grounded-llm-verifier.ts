@@ -32,6 +32,12 @@ import {
   verifySection47AllowanceComponentsFromFacts,
   type Section47AllowanceEvalResult,
 } from "./tax-calculation-verifier";
+import {
+  extractActiveFundingShareLedger,
+  verifyClaimFundingShares,
+  type ActiveFundingShareLedger,
+  type FundingShareVerificationEvidence,
+} from "./funding-share-verifier";
 import { recordSection47RestrictedDiagnostic } from "./s47-restricted-diagnostics";
 import {
   computeLedgerStateHash,
@@ -195,7 +201,12 @@ export interface RejectedClaimAuditEntry {
     | "UNGROUNDED_OR_CONTRADICTED_CLAIM"
     | "S47_AUTHORIZED_SET_TOTAL_MISMATCH"
     | "S47_SUBCLAUSE_AMOUNT_MISMATCH"
-    | "S47_TOKEN_NOT_IN_AUTHORIZED_SET";
+    | "S47_TOKEN_NOT_IN_AUTHORIZED_SET"
+    | "UNGROUNDED_FUNDING_SHARE_ASSERTION"
+    | "SUPERSEDED_FUNDING_SHARE"
+    | "CROSS_TRANSACTION_FUNDING_SHARE"
+    | "UNCLEAR_FUNDING_SPLIT_REMAINDER"
+    | "AMBIGUOUS_TRANSACTION_FUNDING_SCOPE";
   rejection_reason_th: string;
   /**
    * C0 Server-Internal Only Diagnostic — unredacted offending identifier & sentence.
@@ -302,6 +313,8 @@ export interface GroundedLlmAuditTrace {
     dropped_sentence_th: string;
     unsupported_identifiers: string[];
   }>;
+  /** Transaction-scoped funding-share ledger & active remainder derivations audited for this run. */
+  funding_share_audit?: ActiveFundingShareLedger;
 }
 
 export interface GroundedLlmVerificationOutcome {
@@ -324,7 +337,10 @@ const AUTHORITY_TIER_LABEL_TH: Record<AuthorityHierarchyTier, string> = {
   CASE_SPECIFIC_TAX_RULING: "หนังสือตอบข้อหารือเฉพาะราย (Case-Specific Tax Ruling — ผูกพันเฉพาะข้อเท็จจริงและกฎหมายขณะวินิจฉัย)",
 };
 
-function extractFactNumericTokens(factLedger: StructuredCaseFactLedger): string[] {
+function extractFactNumericTokens(
+  factLedger: StructuredCaseFactLedger,
+  fundingLedger?: ActiveFundingShareLedger
+): string[] {
   const tokens = new Set<string>();
   const rawBlob = [
     ...factLedger.user_turns.map((t) => t.raw_text),
@@ -347,33 +363,14 @@ function extractFactNumericTokens(factLedger: StructuredCaseFactLedger): string[
       tokens.add(String(asNum + 543));
     }
   }
-  // When a user turn explicitly states a partial share / split percentage (e.g. "เพียงบางส่วน (ร้อยละ 60 ของมูลค่า)
-  // และชำระส่วนที่เหลือด้วยงบประมาณแผ่นดิน"), deterministically admit its exact arithmetic complement (`100 - p`, e.g. `40`)
-  // and whole (`100`) — strictly gated to partial-share phrasing and NEVER triggered on tax-rate mentions (e.g. "อัตราร้อยละ 7").
-  const userTurnsNorm = thaiDigitsToArabic(
-    factLedger.user_turns.map((t) => t.raw_text).join(" ")
-  );
-  const hasPartialShareContext =
-    /(?:บางส่วน|ส่วนที่เหลือ|ของมูลค่า|ของราคา|ของค่าสินค้า|ของค่าบริการ|สัดส่วน|แบ่งชำระ|\bpartial\b|\bremaining\b)/i.test(
-      userTurnsNorm
-    );
-  if (hasPartialShareContext) {
-    for (const pm of userTurnsNorm.matchAll(
-      /(?:ร้อยละ\s*([0-9]+(?:\.[0-9]+)?)|([0-9]+(?:\.[0-9]+)?)\s*(?:%|เปอร์เซ็นต์|percent))/gi
-    )) {
-      const idx = pm.index ?? 0;
-      const leftCtx = userTurnsNorm.slice(Math.max(0, idx - 32), idx);
-      if (/(?:อัตรา(?:ภาษี)?|ภาษีมูลค่าเพิ่ม|ภาษีธุรกิจเฉพาะ|ภาษีเงินได้|หักภาษี)\s*$/.test(leftCtx)) {
-        continue;
-      }
-      const pVal = Number(pm[1] || pm[2]);
-      if (Number.isFinite(pVal) && pVal > 0 && pVal < 100) {
-        const complement = Math.round((100 - pVal) * 100) / 100;
-        if (complement > 0 && complement < 100) {
-          tokens.add(String(complement));
-          tokens.add("100");
-        }
-      }
+  // Remove superseded funding-share percentages from the generic flat fact token bag so stale shares
+  // (e.g. 60/40 after a follow-up corrects to 65%, or 75/25 after correcting to 70%) cannot satisfy
+  // downstream numeric checks. Active funding-share remainders are NEVER generated globally across turns;
+  // they are bound per-issue to the same transaction, portion, funding role, and active facts via
+  // `verifyClaimFundingShares()`.
+  if (fundingLedger && fundingLedger.superseded_percentages.length > 0) {
+    for (const sup of fundingLedger.superseded_percentages) {
+      tokens.delete(String(sup));
     }
   }
   return Array.from(tokens);
@@ -2751,7 +2748,10 @@ export function verifyAndRenderGroundedLlmDraft(params: {
   const rejectedClaims: RejectedClaimAuditEntry[] = [];
   const rejectedCalculations: RejectedCalculationAuditEntry[] = [];
   const verifiedIssues: VerifiedLlmIssue[] = [];
-  const factNumericTokens = extractFactNumericTokens(params.factLedger);
+  const activeFundingShareLedger = extractActiveFundingShareLedger(params.factLedger);
+  const fundingShareClarifications: string[] = [...activeFundingShareLedger.clarification_questions_th];
+  const rejectedFundingSharePercentages = new Set<number>();
+  const factNumericTokens = extractFactNumericTokens(params.factLedger, activeFundingShareLedger);
   const allRawPassages = Array.from(params.rawPassagesById.values());
 
   // Staging-only RC1 synthetic rejected-calculation gate check (routes through the real verifier, never leaks!)
@@ -3253,6 +3253,61 @@ export function verifyAndRenderGroundedLlmDraft(params: {
     const fullIssueClaimStatement = iss.application_explanation_th
       ? `[${iss.issue_title_th} — ${iss.party_or_scope_th}] ${iss.conclusion_th} (${iss.application_explanation_th})`
       : `[${iss.issue_title_th} — ${iss.party_or_scope_th}] ${iss.conclusion_th}`;
+
+    // Transaction-scoped, role-bound funding-share verification (binds each claimed foreign/domestic share
+    // to the same transaction, portion, funding role, and active facts; derives domestic remainder ONLY when
+    // same-transaction facts establish that domestic funding covers the balance).
+    let issueFundingShareEvidence: FundingShareVerificationEvidence[] = [];
+    const fundingShareCheck = verifyClaimFundingShares({
+      issueTitleTh: iss.issue_title_th,
+      partyOrScopeTh: iss.party_or_scope_th,
+      conclusionTh: iss.conclusion_th,
+      applicationExplanationTh: iss.application_explanation_th || "",
+      materialFactsReliedOn: iss.material_facts_relied_on,
+      fundingLedger: activeFundingShareLedger,
+    });
+    if (fundingShareCheck.applicable) {
+      if (!fundingShareCheck.ok) {
+        if (typeof fundingShareCheck.rejected_percentage === "number") {
+          rejectedFundingSharePercentages.add(fundingShareCheck.rejected_percentage);
+        }
+        if (
+          fundingShareCheck.clarification_question_th &&
+          !fundingShareClarifications.includes(fundingShareCheck.clarification_question_th)
+        ) {
+          fundingShareClarifications.push(fundingShareCheck.clarification_question_th);
+        }
+        rejectedClaims.push({
+          issue_id: iss.issue_id,
+          issue_title_th: iss.issue_title_th,
+          statement_before_verification: fullIssueClaimStatement,
+          cited_passage_ids: validPassageIds,
+          rejection_code: fundingShareCheck.rejection_code || "UNGROUNDED_FUNDING_SHARE_ASSERTION",
+          rejection_reason_th: redactPublicClaimRejectionReasonTh(
+            `UNGROUNDED_NUMERIC_ASSERTION: ${
+              fundingShareCheck.rejection_reason_th ||
+              "ระงับการรับรองข้อกล่าวอ้าง เนื่องจากตัวเลขสัดส่วนแหล่งเงินทุนไม่ตรงกับข้อเท็จจริงที่ยืนยันได้ของธุรกรรมนี้"
+            }`
+          ),
+          rejection_detail_internal: {
+            offending_identifier: fundingShareCheck.rejected_token ?? null,
+            offending_sentence_th: extractOffendingSentenceForIdentifier(
+              fullIssueClaimStatement,
+              fundingShareCheck.rejected_token ?? null
+            ),
+            rule_name: "funding-share-verifier:verifyClaimFundingShares",
+            raw_reason_unredacted:
+              fundingShareCheck.rejection_reason_th ||
+              "ระงับการรับรองข้อกล่าวอ้าง เนื่องจากตัวเลขสัดส่วนแหล่งเงินทุนไม่ตรงกับข้อเท็จจริงที่ยืนยันได้ของธุรกรรมนี้",
+          },
+        });
+        continue;
+      }
+      issueFundingShareEvidence = fundingShareCheck.matched_evidence;
+      for (const tok of fundingShareCheck.allowed_numeric_tokens) {
+        trustedTokens.add(tok);
+      }
+    }
 
     // DEF-C3-2 & DEF-C4-1/2 (Candidate 5 Changes 1–6 + Restricted Server-Side Diagnostics):
     let s47IssueEval: Section47AllowanceEvalResult | null = null;
@@ -4533,6 +4588,9 @@ export function verifyAndRenderGroundedLlmDraft(params: {
         ? { excluded_context_instruments: [...excludedContextInstruments] }
         : {}),
       bound_calculation: boundCalcRecord,
+      ...(issueFundingShareEvidence.length > 0
+        ? { funding_share_verification_evidence: issueFundingShareEvidence }
+        : {}),
     };
 
     verifiedIssues.push({
@@ -4999,17 +5057,41 @@ export function verifyAndRenderGroundedLlmDraft(params: {
     )
     .filter(Boolean);
 
+  if (fundingShareClarifications.length > 0) {
+    for (const fq of fundingShareClarifications) {
+      if (fq && !clarifications.includes(fq)) {
+        clarifications.push(fq);
+      }
+    }
+  }
+  const sanitizeRejectedFundingPctSurface = (txt: string): string => {
+    if (!txt || rejectedFundingSharePercentages.size === 0) return txt;
+    let out = txt;
+    for (const badPct of rejectedFundingSharePercentages) {
+      const esc = String(badPct).replace(".", "\\.");
+      out = out
+        .replace(
+          new RegExp(`(?:ร้อยละ\\s*${esc}|(?<![0-9.])${esc}\\s*(?:%|เปอร์เซ็นต์|percent(?![a-z])))`, "gi"),
+          "[สัดส่วนถูกระงับเนื่องจากไม่มีข้อเท็จจริงรองรับ]"
+        );
+    }
+    return out;
+  };
   const sanitizedDraftForRender: GroundedLlmDraftResponse = {
     ...params.draft,
-    overall_summary_th: stripTentativeClarificationArithmeticTh(
-      sanitizeIncidentalSurfaceText(params.draft.overall_summary_th || "", answerLevelBindings)
-        .cleanedText
+    overall_summary_th: sanitizeRejectedFundingPctSurface(
+      stripTentativeClarificationArithmeticTh(
+        sanitizeIncidentalSurfaceText(params.draft.overall_summary_th || "", answerLevelBindings)
+          .cleanedText
+      )
     ),
     case_facts_used: (params.draft.case_facts_used || []).map((cf) => ({
       ...cf,
-      legal_significance_th: stripTentativeClarificationArithmeticTh(
-        sanitizeIncidentalSurfaceText(cf.legal_significance_th || "", answerLevelBindings)
-          .cleanedText
+      legal_significance_th: sanitizeRejectedFundingPctSurface(
+        stripTentativeClarificationArithmeticTh(
+          sanitizeIncidentalSurfaceText(cf.legal_significance_th || "", answerLevelBindings)
+            .cleanedText
+        )
       ),
     })),
     assumptions_th: assumptions,
@@ -5109,6 +5191,9 @@ export function verifyAndRenderGroundedLlmDraft(params: {
         : {}),
       ...(droppedSideSentencesLog.length > 0
         ? { dropped_side_sentences: droppedSideSentencesLog }
+        : {}),
+      ...(activeFundingShareLedger.has_any_funding_share_context
+        ? { funding_share_audit: activeFundingShareLedger }
         : {}),
       ...(params.factLedger.fact_delta_audit
         ? {
