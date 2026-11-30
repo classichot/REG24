@@ -128,9 +128,9 @@ const EDITORIAL_CROSSREF_LINE_RE =
 const RD_NAV_CHROME_LINE_RE =
   /^(?:.*\|\s*กรมสรรพากร\s*-\s*The\s+Revenue\s+Department.*|รวมกฎหมายภาษี|ประมวลรัษฎากร|บทบัญญัติแห่งประมวลรัษฎากร|พระราชกฤษฎีกา|กฎกระทรวง|ประกาศกระทรวงการคลัง|คำสั่งกระทรวงการคลัง|คำวินิจฉัยของคณะกรรมการวินิจฉัยภาษีอากร|คำสั่งกรมสรรพากร|ประกาศกรมสรรพากร|ประกาศอธิบดีกรมสรรพากร|ทั่วไป|ผู้รับทำการวิจัยและพัฒนาเทคโนโลยีและนวัตกรรม|ภาษีเงินได้และภาษีการค้า|ภาษีเงินได้และภาษีมูลค่าเพิ่ม|ภาษีเงินได้|ภาษีมูลค่าเพิ่ม|ภาษีธุรกิจเฉพาะ|อากรแสตมป์|ระเบียบกระทรวงการคลัง|ระเบียบกรมสรรพากร|คำชี้แจงกรมสรรพากร|ข่าวการปรับปรุง|เกี่ยวกับภาษีมูลค่าเพิ่ม\s*ฉบับที่\s*\d+|ปรับปรุงล่าสุด:\s*\d{2}-\d{2}-\d{4}|-{4,})$/i;
 
-const SUBITEM_START_RE = /^\s*(?:["“”']\s*)?\(([0-9๐-๙]+(?:\/[0-9๐-๙]+)?(?:\s*(?:ทวิ|ตรี|จัตวา))?|[ก-ฮ])\)/;
-const THAI_LETTER_SUBITEM_START_RE = /^\s*(?:["“”']\s*)?\(([ก-ฮ])\)/;
-const NUMBERED_SUBITEM_START_RE = /^\s*(?:["“”']\s*)?\(([0-9๐-๙]+(?:\/[0-9๐-๙]+)?(?:\s*(?:ทวิ|ตรี|จัตวา))?)\)/;
+const SUBITEM_START_RE = /^\s*(?:["“”'\u0093\u0094]\s*)?\(([0-9๐-๙]+(?:\/[0-9๐-๙]+)?(?:\s*(?:ทวิ|ตรี|จัตวา))?|[ก-ฮ])\)/;
+const THAI_LETTER_SUBITEM_START_RE = /^\s*(?:["“”'\u0093\u0094]\s*)?\(([ก-ฮ])\)/;
+const NUMBERED_SUBITEM_START_RE = /^\s*(?:["“”'\u0093\u0094]\s*)?\(([0-9๐-๙]+(?:\/[0-9๐-๙]+)?(?:\s*(?:ทวิ|ตรี|จัตวา))?)\)/;
 const CHAPEAU_SELF_PRESENT_RE =
   /(?:มาตรา\s*[0-9๐-๙]|ข้อ\s*[0-9๐-๙]|ให้ยกเว้น|ให้ลดอัตรา|ให้เสียภาษี|เงินได้พึงประเมิน|ให้ผู้จ่ายเงินได้)/;
 
@@ -535,9 +535,22 @@ function extractSiblingDependentConditions(
     }
   }
 
-  // 2. Check if current or later passage defines a clause-level condition referencing `activeClauseMarker` (e.g., `ข้อ 3 การประกอบกิจการตามข้อ 2 ต้องมีหลักฐาน...`)
-  if (activeClauseMarker && /^ข้อ\s*\d+/.test(activeClauseMarker)) {
-    const refRe = new RegExp(`ตาม\\s*${activeClauseMarker.replace(/\s+/g, "\\s*")}(?!\\d)`);
+  // 2. Check if current or later passage defines a clause-level condition referencing `effectiveClauseMarker`
+  //    (e.g., `ข้อ 3 การประกอบกิจการตามข้อ 2 ต้องมีหลักฐาน... เว้นแต่ กรณีผู้ประกอบการจดทะเบียนให้บริการโดยไม่มีค่าตอบแทน...` in DG VAT 105).
+  //    If the CURRENT passage itself opens a new top-level `ข้อ N` (e.g., `clause_2_chapeau_and_item_1` starting with `ข้อ 2`),
+  //    that self-defined `ข้อ N` MUST take precedence over a prior passage's `ข้อ 1` marker!
+  const firstNonEmptyLine = currentText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .find((l) => l.length > 0 && !RD_NAV_CHROME_LINE_RE.test(l));
+  const selfKhoMatch = firstNonEmptyLine?.match(
+    /^(?:["“”'\u0093\u0094]\s*)?(ข้อ\s*[0-9๐-๙]+(?:\/[0-9๐-๙]+)?)\s+/
+  );
+  const effectiveClauseMarker = selfKhoMatch
+    ? thaiDigitsToArabic(selfKhoMatch[1]).replace(/\s+/g, " ").trim()
+    : activeClauseMarker;
+  if (effectiveClauseMarker && /^ข้อ\s*\d+/.test(effectiveClauseMarker)) {
+    const refRe = new RegExp(`ตาม\\s*${effectiveClauseMarker.replace(/\s+/g, "\\s*")}(?!\\d)`);
     for (let j = targetIdx; j < orderedSiblings.length; j++) {
       const lines = String(orderedSiblings[j].exact_text || "")
         .split(/\r?\n/)
@@ -647,6 +660,48 @@ export function resolveClauseRetrievalContext(
     ) {
       leadInPassageIds.push(priorHierarchy.activeClausePassageId);
     }
+  } else {
+    // Row 37 & cross-clause lead-in resolution:
+    // (a) When a passage itself starts with `ข้อ 2 ...` followed by `(1) ...` (e.g. DG VAT 105 Clause 2(1)),
+    //     capture that `ข้อ 2` lead-in as `parent_clause_lead_in` while keeping verbatim `exact_text` untouched.
+    // (b) When a dependent condition clause explicitly references a prior clause `ตามข้อ N` (e.g. DG VAT 105
+    //     `ข้อ 3 การประกอบกิจการตามข้อ 2 ต้องมีหลักฐาน...`), attach the governing `ข้อ N` lead-in as `parent_clause_lead_in`!
+    const currentLines = trimmed
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0 && !RD_NAV_CHROME_LINE_RE.test(l));
+    const firstCurLine = currentLines[0] || "";
+    const selfClauseMatch = firstCurLine.match(/^(?:["“”'\u0093\u0094]\s*)?(ข้อ\s*[0-9๐-๙]+(?:\/[0-9๐-๙]+)?)\s+/);
+    const refPriorClauseMatch = firstCurLine.match(/ตาม\s*(ข้อ\s*[0-9๐-๙]+(?:\/[0-9๐-๙]+)?)(?!\d)/);
+
+    if (refPriorClauseMatch) {
+      const targetClauseMarker = thaiDigitsToArabic(refPriorClauseMatch[1]).replace(/\s+/g, " ").trim();
+      const targetClauseRe = new RegExp(`^(?:["“”']\\s*)?${targetClauseMarker.replace(/\s+/g, "\\s*")}\\s+`);
+      for (let i = 0; i < effectiveIdx; i++) {
+        const sibLines = String(ordered[i].exact_text || "")
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter((l) => l.length > 0 && !RD_NAV_CHROME_LINE_RE.test(l));
+        const foundLine = sibLines.find((l) => targetClauseRe.test(thaiDigitsToArabic(l)));
+        if (foundLine) {
+          parentClauseLeadIn = foundLine;
+          parentClauseMarkerForRef = targetClauseMarker;
+          if (!leadInPassageIds.includes(ordered[i].passage_id)) {
+            leadInPassageIds.push(ordered[i].passage_id);
+          }
+          break;
+        }
+      }
+    } else if (
+      selfClauseMatch &&
+      currentLines.slice(1).some((l) => NUMBERED_SUBITEM_START_RE.test(l))
+    ) {
+      parentClauseLeadIn = firstCurLine;
+      parentClauseMarkerForRef = thaiDigitsToArabic(selfClauseMatch[1]).replace(/\s+/g, " ").trim();
+      if (!leadInPassageIds.includes(passage.passage_id)) {
+        leadInPassageIds.push(passage.passage_id);
+      }
+    }
   }
 
   // Build canonical parent_provision_ref
@@ -674,6 +729,19 @@ export function resolveClauseRetrievalContext(
     priorHierarchy.activeClauseMarker
   )) {
     addCond(c);
+  }
+  // If THIS passage is itself a dependent condition clause referencing a prior clause (`ข้อ 3 การประกอบกิจการตามข้อ 2 ... เว้นแต่ ...`),
+  // also capture its full payment-evidence + exception line in `dependent_conditions_or_exceptions` so downstream model assembly
+  // receives the complete payment-evidence rule AND no-compensation exception whether Clause 2(1) OR Clause 3 is retrieved!
+  {
+    const firstCurLine =
+      trimmed
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .find((l) => l.length > 0 && !RD_NAV_CHROME_LINE_RE.test(l)) || "";
+    if (/^(?:["“”']\s*)?ข้อ\s*[0-9๐-๙]+/.test(firstCurLine) && /ตาม\s*ข้อ\s*[0-9๐-๙]+/.test(firstCurLine)) {
+      addCond(firstCurLine);
+    }
   }
 
   // Build leading_detached_amendment_note when THIS passage begins with a detached amendment/repeal note
@@ -780,11 +848,26 @@ export function resolveClauseRetrievalContextForPassage(
 ): ClauseRetrievalContext {
   const siblings = getSiblingsForWorkVersion(state, passage.work_id, passage.version_id);
   const work = state.works[passage.work_id];
-  return resolveClauseRetrievalContext(
+  const ctx = resolveClauseRetrievalContext(
     passage,
     siblings.length > 0 ? siblings : [passage],
     work?.title_th
   );
+  // Preserve version-level Gazette wording comparison note (e.g. DG VAT 181 Clause 2 HTML vs Gazette PDF)
+  // in separate `retrieval_context` without modifying verbatim `exact_text`.
+  const ver = state.versions[passage.version_id];
+  const verConds = ver?.legal_applicability?.[0]?.conditions || [];
+  if (verConds.length > 0 && /ข้อ\s*2/.test(passage.exact_text)) {
+    for (const vc of verConds) {
+      if (vc.startsWith("gazette_clause2_diff:")) {
+        const diffNote = vc.slice("gazette_clause2_diff:".length).trim();
+        if (diffNote && !ctx.dependent_conditions_or_exceptions.includes(diffNote)) {
+          ctx.dependent_conditions_or_exceptions.push(diffNote);
+        }
+      }
+    }
+  }
+  return ctx;
 }
 
 /**

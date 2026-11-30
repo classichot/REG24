@@ -1,0 +1,54 @@
+{
+  "schema_version": "reg24.b02.slice2.delta_manifest.v1",
+  "delta_package_id": "b02.slice2.v1",
+  "base_release_id": "rel.B01.rc8",
+  "base_manifest_hash": "1366d1dcd562b431a6a00e2a9d8ea30670bfc66e0e4331b25c6424687acf42e3",
+  "frozen_rc8_canonical_state_gz_sha256": "a7275ba131313eee5ad025cb848b51614ae02f179cefe5eea689010502aab138",
+  "delta_package_file": "delta-package.json",
+  "delta_package_sha256": "26548c47a78a2d1b9e19db50a144b3818b98d449bed9d3a502ac22bb82c8010c",
+  "delta_package_bytes": 113628,
+  "source_approved_delta_sha256": "1c0ea89d765dfbb8ae7a0919be23635d7d731a20782c93ce49b2a43ce70485bf",
+  "approved_work_ids": [
+    "subreg.th.rc.royal_decree.342",
+    "subreg.th.rd.dg_vat.28",
+    "subreg.th.rd.dg_vat.181",
+    "subreg.th.rd.dg_vat.105"
+  ],
+  "excluded_work_ids": [
+    "subreg.th.rc.royal_decree.646"
+  ],
+  "activated_graph_relationships_count": 0,
+  "total_delta_passages": 23,
+  "instrument_checksums": {
+    "subreg.th.rc.royal_decree.342": {
+      "version_id": "ver.th.rc.royal_decree.342.v2_proposed_ext1",
+      "official_url": "https://www.rd.go.th/2818.html",
+      "official_file_sha256": "95d993ff01f90606394837bdfb7c6aff68facac48af5f83f3c7a551f11b56e08",
+      "cleaned_extracted_text_sha256": "58d55a1714806b9ee430f36036ae650b4fd79dc907008369fe6feac516435916",
+      "passage_count": 5
+    },
+    "subreg.th.rd.dg_vat.28": {
+      "version_id": "ver.th.rd.dg_vat.28.v2_proposed_ext1",
+      "official_url": "https://www.rd.go.th/3404.html",
+      "official_file_sha256": "34654e2508d88eef34e1ec13b4800ad78fbcb44d83eee402132f52f4fc22cb6c",
+      "cleaned_extracted_text_sha256": "b719168b8b1ffd13541bc529f8b3fcc121059d6f46aecd4420cdcbabf09a6162",
+      "passage_count": 6
+    },
+    "subreg.th.rd.dg_vat.181": {
+      "version_id": "ver.th.rd.dg_vat.181.v2_proposed_ext1",
+      "official_url": "https://www.rd.go.th/44671.html",
+      "official_file_sha256": "342e1ccb6676bd03e849c9ca65a22b29a15ea13661b602718173018636717344",
+      "cleaned_extracted_text_sha256": "3a0b6654a7217f2e4e24a865ad2730497d5599c36ab29d2cec339ebed0acd441",
+      "passage_count": 3
+    },
+    "subreg.th.rd.dg_vat.105": {
+      "version_id": "ver.th.rd.dg_vat.105.v2_proposed_ext1",
+      "official_url": "https://www.rd.go.th/3288.html",
+      "official_file_sha256": "0b8fd8edbd4212374148942c771788d1ce13465ab9b3a189ef11cb136d1369bd",
+      "cleaned_extracted_text_sha256": "1b5ebd5e77e222a2b06e2ceb86520bddd2cd8fb3348b2a0c56024558a4f46fb7",
+      "passage_count": 9
+    }
+  },
+  "slice1_anchor_sha256": "4e7b21b29ac9ef98c5342ae211d1c538ca693d05b5d912acbd75c27bbf045f20",
+  "generated_at_utc": "2026-11-30T03:35:00Z"
+}

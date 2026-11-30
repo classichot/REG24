@@ -47,6 +47,15 @@ import {
   orderStandardRateVatCitations,
   resolveClearedVatDecreeForTaxPoint,
 } from "./vat-citation-eligibility";
+import {
+  buildPre2011DgVat105Clause21AbstentionMessageTh,
+  DG_VAT_105_CLAUSE_2_1_EFFECTIVE_FROM,
+  evaluateSlice2ClauseTemporalEligibility,
+} from "./b02-slice2-delta-overlay";
+import {
+  orderSiblingPassages,
+  resolveClauseRetrievalContextForPassage,
+} from "./clause-context-resolver";
 import { isStrictSingleReleasePreviewMode } from "./projections";
 import {
   buildGroundedPassagePack,
@@ -114,21 +123,25 @@ function reassembleOrderedSectionUnits(
   actor: Actor
 ): Passage[] {
   const sectionPrefix = seed.structural_path.slice(0, -1).join(" > ");
-  const rawUnits = releasePassages
-    .filter(
-      (p) =>
-        p.work_id === seed.work_id &&
-        p.version_id === seed.version_id &&
-        p.extraction_id === seed.extraction_id &&
-        p.statement_role === seed.statement_role &&
-        p.structural_path.slice(0, -1).join(" > ") === sectionPrefix &&
-        isPassageCurrentlyAuthorizedAndActive(freshState, p, actor)
-    )
-    .sort(
-      (a, b) =>
-        extractPassageUnitIndex(a) - extractPassageUnitIndex(b) ||
-        a.passage_id.localeCompare(b.passage_id)
-    );
+  const filteredUnits = releasePassages.filter(
+    (p) =>
+      p.work_id === seed.work_id &&
+      p.version_id === seed.version_id &&
+      p.extraction_id === seed.extraction_id &&
+      p.statement_role === seed.statement_role &&
+      p.structural_path.slice(0, -1).join(" > ") === sectionPrefix &&
+      isPassageCurrentlyAuthorizedAndActive(freshState, p, actor)
+  );
+  const hasAdjacentLinks = filteredUnits.some(
+    (p) => Boolean(p.adjacent_ids?.previous_id || p.adjacent_ids?.next_id)
+  );
+  const rawUnits = hasAdjacentLinks
+    ? orderSiblingPassages(filteredUnits)
+    : filteredUnits.sort(
+        (a, b) =>
+          extractPassageUnitIndex(a) - extractPassageUnitIndex(b) ||
+          a.passage_id.localeCompare(b.passage_id)
+      );
   const nonBoilerplate = rawUnits.filter((u) => !isNavigationOrBoilerplatePassageText(u.exact_text));
   if (nonBoilerplate.length > 0) return nonBoilerplate;
   return rawUnits.length > 0 ? rawUnits : [seed];
@@ -190,11 +203,51 @@ function selectRelevantPassagesForClaimWork(
     if (/กู้ยืมเงิน|ลักษณะแห่งตราสาร\s*5/.test(claimStatementTh)) patterns.push(/5\.\s*กู้ยืมเงิน/);
     if (/เช่าที่ดิน|ลักษณะแห่งตราสาร\s*1/.test(claimStatementTh)) patterns.push(/1\.\s*เช่าที่ดิน/);
   } else if (workId === "subreg.th.rc.royal_decree.342") {
-    patterns.push(/มาตรา\s*4|\(6\)|\(ข\)|\(ค\)|\(ง\)/);
+    patterns.push(/มาตรา\s*4|\(6\)|\(ข\)|\(ค\)|\(ง\)|มาตรา\s*2/);
+  } else if (workId === "subreg.th.rd.dg_vat.28") {
+    const priorityOrder = [
+      "clause_2",
+      "clause_5",
+      "clause_1",
+      "clause_3_and_4",
+      "commencement_and_issuance",
+      "title_and_preamble",
+    ];
+    const rankOf = (pid: string): number => {
+      const idx = priorityOrder.findIndex((k) => pid.endsWith(`.${k}`));
+      return idx >= 0 ? idx : 50;
+    };
+    return [...pool].sort((a, b) => rankOf(a.passage_id) - rankOf(b.passage_id));
   } else if (workId === "subreg.th.rd.dg_vat.105") {
-    patterns.push(/ข้อ\s*2|ต่างประเทศ|ร้อยละ\s*0/);
+    const asksSpecialSubclause =
+      /ต่อเรือ|ซ่อมแซมอากาศยาน|ประกันวินาศภัย|เขตปลอดอากร|ศุลกากร|นิคมอุตสาหกรรม/.test(
+        claimStatementTh
+      );
+    if (!asksSpecialSubclause) {
+      // Row 37 guarantee: for services used abroad / partly used abroad, ALWAYS prioritize
+      // Clause 2(1) (`clause_2_chapeau_and_item_1`) AND full Clause 3 (`clause_3` payment-evidence
+      // condition including no-compensation exception) ahead of shipping/insurance/FZ subclauses!
+      const priorityOrder = [
+        "clause_2_chapeau_and_item_1",
+        "clause_3",
+        "title_and_preamble",
+        "commencement_and_issuance",
+      ];
+      const rankOf = (pid: string): number => {
+        const idx = priorityOrder.findIndex((k) => pid.endsWith(`.${k}`));
+        return idx >= 0 ? idx : 50;
+      };
+      const prioritized = [...pool].sort((a, b) => rankOf(a.passage_id) - rankOf(b.passage_id));
+      return prioritized;
+    }
+    patterns.push(/ข้อ\s*2|ข้อ\s*3|ข้อ\s*4|หลักฐานแสดงการชำระราคา|ต่างประเทศ|ร้อยละ\s*0/);
   } else if (workId === "subreg.th.rd.dg_vat.181") {
-    patterns.push(/ข้อ\s*1|ข้อ\s*2|ต่างประเทศ|ฉบับที่\s*105/);
+    const priorityOrder = ["clause_1", "clause_2_and_issuance", "title_and_preamble"];
+    const rankOf = (pid: string): number => {
+      const idx = priorityOrder.findIndex((k) => pid.endsWith(`.${k}`));
+      return idx >= 0 ? idx : 50;
+    };
+    return [...pool].sort((a, b) => rankOf(a.passage_id) - rankOf(b.passage_id));
   } else if (workId === "prov.th.rc.47") {
     patterns.push(/60,000|30,000|120,000|บิดามารดา|คนพิการ|บริจาค/);
   } else if (/^subreg\.th\.rc\.royal_decree\.(780|790|799|807)$/.test(workId)) {
@@ -330,6 +383,7 @@ function ensureEvidenceCardsForPassages(
         ver?.decision_date || ver?.publication_date || ver?.legal_applicability?.[0]?.valid_from || null,
       raw_date_text: ver?.raw_date_text || null,
       exact_excerpt: p.exact_text,
+      retrieval_context: resolveClauseRetrievalContextForPassage(freshState, p),
       locator: normalizedLocator,
       related_provisions: relatedProvisions,
     });
@@ -1192,6 +1246,88 @@ async function executeCoreKnowledgeQuery(
       assumptions: [],
       clarification_questions: preCutoffClarification,
       coverage_warnings: [...(releaseRec?.coverage_gaps || []), gapMsg],
+      applicable_date: req.applicable_date ?? null,
+      model_policy_version: isGroundedLlmStagingModeEnabled(req)
+        ? GROUNDED_LLM_PROMPT_VERSION
+        : "reg24-grounded-legal-v2.0",
+      trace_id: traceId,
+      latency_ms: Math.max(1, Date.now() - startedAt),
+      execution_provenance: buildProvenance(),
+    };
+  }
+
+  // Batch 2 Slice 2 historical wording exclusion guard: pre-2011 DG VAT 105 Clause 2(1) (< 2011-03-29).
+  // Consolidated RD webpage (`https://www.rd.go.th/3288.html`) ONLY establishes Clause 2(1) as amended
+  // by DG VAT 181 effective >= 2011-03-29; refuse backfilling pre-2011 Clause 2(1) wording!
+  const preAsksDgVat105Clause21 =
+    /(?:ประกาศอธิบดี[^\n]{0,40}ฉบับที่\s*105|ข้อ\s*2\s*\(1\)|80\/1\s*\(2\)|ให้บริการ[^\n]{0,40}(?:ต่างประเทศ|บางส่วนในต่างประเทศ)|ส่งออกบริการ)/.test(
+      thaiDigitsToArabic(req.question)
+    ) &&
+    !/(?:ประกาศอธิบดี[^\n]{0,35}ฉบับที่\s*28|80\/1\s*\(4\)|เงินช่วยเหลือจากต่างประเทศ|เงินกู้จากต่างประเทศ|ต่อเรือ|ซ่อมแซมอากาศยาน|ประกันวินาศภัย|เขตปลอดอากร)/.test(
+      thaiDigitsToArabic(req.question)
+    );
+  if (
+    preAsksDgVat105Clause21 &&
+    retrievalEffectiveDateIso &&
+    retrievalEffectiveDateIso < DG_VAT_105_CLAUSE_2_1_EFFECTIVE_FROM
+  ) {
+    const abstainMsg = buildPre2011DgVat105Clause21AbstentionMessageTh({
+      applicableDateIso: retrievalEffectiveDateIso,
+      releaseId,
+    });
+    const rc801Passage = store
+      .getPassagesForRelease(releaseId)
+      .find(
+        (p) =>
+          p.work_id === "prov.th.rc.80/1" &&
+          isPassageCurrentlyAuthorizedAndActive(state, p, actor)
+      );
+    const abstainEvidence: EvidenceCard[] = [];
+    if (rc801Passage) {
+      ensureEvidenceCardsForPassages(
+        [rc801Passage],
+        abstainEvidence,
+        state,
+        store.getAcceptedAssertionsForRelease(releaseId)
+      );
+    }
+    const abstainClarification = [
+      `กรุณาตรวจสอบต้นฉบับประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) และ (ฉบับที่ 122) สำหรับวันเกิดความรับผิด ${retrievalEffectiveDateIso} (ก่อนวันที่ 29 มีนาคม พ.ศ. 2554)`,
+    ];
+    options?.onRealAppEvidenceAssembly?.({
+      release_id: releaseId,
+      controlling_date_iso: retrievalEffectiveDateIso,
+      retrieval_elapsed_ms: 0,
+      retrieval_top_hits: [],
+      unresolved_explicit_ruling_ids: [],
+      pre_llm_response_status: "INSUFFICIENT_EVIDENCE",
+      clarification_questions_th: abstainClarification,
+      coverage_warnings_th: [...(releaseRec?.coverage_gaps || []), abstainMsg],
+      actual_model_packet: [],
+    });
+    return {
+      release_id: releaseId,
+      knowledge_snapshot_at: snapshotAt,
+      status: "INSUFFICIENT_EVIDENCE",
+      answer: abstainMsg,
+      claims: [
+        {
+          claim_id: `clm.${traceId}.abstain_pre2011_dgvat105_clause2_1`,
+          statement: abstainMsg,
+          claim_type: "abstention_notice",
+          statement_role: rc801Passage ? "statutory_text" : "reg24_inference",
+          supporting_passage_ids: rc801Passage ? [rc801Passage.passage_id] : [],
+          applicable_version_id: rc801Passage ? rc801Passage.version_id : null,
+          factual_conditions: [],
+          exceptions: [],
+          counterevidence_passage_ids: [],
+          verification_result: rc801Passage ? "VERIFIED" : "UNSUPPORTED",
+        },
+      ],
+      evidence: abstainEvidence,
+      assumptions: [],
+      clarification_questions: abstainClarification,
+      coverage_warnings: [...(releaseRec?.coverage_gaps || []), abstainMsg],
       applicable_date: req.applicable_date ?? null,
       model_policy_version: isGroundedLlmStagingModeEnabled(req)
         ? GROUNDED_LLM_PROMPT_VERSION
@@ -2197,6 +2333,12 @@ async function executeCoreKnowledgeQuery(
           allow_all_cleared_when_tax_point_missing: true,
         });
         if (!vatElig.eligible) continue;
+        const slice2Elig = evaluateSlice2ClauseTemporalEligibility({
+          work_id: u.work_id,
+          passage_id: u.passage_id,
+          applicable_date_iso: llmCtrlIso,
+        });
+        if (!slice2Elig.eligible) continue;
         if (!rawPassagesById.has(u.passage_id)) {
           rawPassagesById.set(u.passage_id, u);
           candidatePassages.push(u);
@@ -2382,11 +2524,100 @@ async function executeCoreKnowledgeQuery(
         };
       }
 
+      const asksForeignAidOrLoanZeroRate =
+        /(?:80\/1\s*\(4\)|ประกาศอธิบดี[^\n]{0,35}ฉบับที่\s*28|เงินช่วยเหลือจากต่างประเทศ|เงินกู้จากต่างประเทศ|โครงการเงินกู้|โครงการเงินช่วยเหลือ)/.test(
+          mergedUserBlob
+        );
+      if (asksForeignAidOrLoanZeroRate) {
+        vatCoreWorkIds.push("prov.th.rc.80/1", "subreg.th.rd.dg_vat.28");
+      }
+
+      // Pre-2011 DG VAT 105 Clause 2(1) historical wording exclusion guard (< 2011-03-29):
+      // Consolidated RD webpage (`3288.html`) ONLY establishes Clause 2(1) as amended by DG VAT 181
+      // effective >= 2011-03-29; refuse backfilling pre-2011 Clause 2(1) wording from consolidated text!
+      const asksDgVat105Clause21Service =
+        !asksForeignAidOrLoanZeroRate &&
+        (asksExportOrZeroRate ||
+          isActiveMixedOrUnknownServiceUse ||
+          /(?:ประกาศอธิบดี[^\n]{0,35}ฉบับที่\s*105|ข้อ\s*2\s*\(1\)|80\/1\s*\(2\))/.test(
+            mergedUserBlob
+          )) &&
+        !/ต่อเรือ|ซ่อมแซมอากาศยาน|ประกันวินาศภัย|เขตปลอดอากร/.test(mergedUserBlob);
+      if (
+        asksDgVat105Clause21Service &&
+        ctrlDate &&
+        ctrlDate < DG_VAT_105_CLAUSE_2_1_EFFECTIVE_FROM
+      ) {
+        const abstainMsg = buildPre2011DgVat105Clause21AbstentionMessageTh({
+          applicableDateIso: ctrlDate,
+          releaseId,
+        });
+        const rc801Psg = allReleasePassages.find(
+          (p) =>
+            p.work_id === "prov.th.rc.80/1" &&
+            isPassageCurrentlyAuthorizedAndActive(freshState, p, actor)
+        );
+        const abstainEv: EvidenceCard[] = [];
+        if (rc801Psg) {
+          ensureEvidenceCardsForPassages(
+            [rc801Psg],
+            abstainEv,
+            freshState,
+            allAcceptedAssertions
+          );
+        }
+        options?.onRealAppEvidenceAssembly?.({
+          release_id: releaseId,
+          controlling_date_iso: ctrlDate,
+          retrieval_elapsed_ms: retrievalElapsedMs,
+          retrieval_top_hits: captureTopHits,
+          unresolved_explicit_ruling_ids: bundle.unresolved_explicit_ruling_ids,
+          pre_llm_response_status: "INSUFFICIENT_EVIDENCE",
+          clarification_questions_th: [
+            `กรุณาตรวจสอบต้นฉบับประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) และ (ฉบับที่ 122) สำหรับวันเกิดความรับผิด ${ctrlDate} (ก่อนวันที่ 29 มีนาคม พ.ศ. 2554)`,
+          ],
+          coverage_warnings_th: [...coverageWarnings, abstainMsg],
+          actual_model_packet: [],
+        });
+        return {
+          release_id: releaseId,
+          knowledge_snapshot_at: snapshotAt,
+          status: "INSUFFICIENT_EVIDENCE",
+          answer: abstainMsg,
+          claims: [
+            {
+              claim_id: `clm.${traceId}.abstain_pre2011_dgvat105_clause2_1`,
+              statement: abstainMsg,
+              claim_type: "abstention_notice",
+              statement_role: rc801Psg ? "statutory_text" : "reg24_inference",
+              supporting_passage_ids: rc801Psg ? [rc801Psg.passage_id] : [],
+              applicable_version_id: rc801Psg ? rc801Psg.version_id : null,
+              factual_conditions: [],
+              exceptions: [],
+              counterevidence_passage_ids: [],
+              verification_result: rc801Psg ? "VERIFIED" : "UNSUPPORTED",
+            },
+          ],
+          evidence: abstainEv,
+          assumptions: [],
+          clarification_questions: [
+            `กรุณาตรวจสอบต้นฉบับประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) และ (ฉบับที่ 122) สำหรับวันเกิดความรับผิด ${ctrlDate} (ก่อนวันที่ 29 มีนาคม พ.ศ. 2554)`,
+          ],
+          coverage_warnings: [...coverageWarnings, abstainMsg],
+          applicable_date: req.applicable_date ?? null,
+          model_policy_version: GROUNDED_LLM_PROMPT_VERSION,
+          trace_id: traceId,
+          latency_ms: Math.max(1, Date.now() - startedAt),
+          execution_provenance: buildProvenance(),
+        };
+      }
+
       if (asksExportOrZeroRate || isActiveMixedOrUnknownServiceUse) {
         vatCoreWorkIds.push(
           "prov.th.rc.80/1",
-          "subreg.th.rd.dg_vat.105",
-          "subreg.th.rd.dg_vat.181",
+          ...(asksForeignAidOrLoanZeroRate
+            ? ["subreg.th.rd.dg_vat.28"]
+            : ["subreg.th.rd.dg_vat.105", "subreg.th.rd.dg_vat.181"]),
           "prov.th.rc.77/2",
           "prov.th.rc.78/1"
         );

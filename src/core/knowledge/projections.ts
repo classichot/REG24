@@ -849,7 +849,10 @@ export function inspectReleaseProjectionDiagnostics(
 ): ReleaseProjectionDiagnostics {
   const st = store.getState();
   const rel = st.releases[releaseId];
-  const expectedPassages = store.getPassagesForRelease(releaseId).length;
+  const activeDelta = store.getActiveDeltaOverlayInfo();
+  const expectedPassages = activeDelta
+    ? store.getBasePassagesForRelease(releaseId).length
+    : store.getPassagesForRelease(releaseId).length;
   const projDir = path.join(store.dataDir, "projections");
   const rt = getThaiTokenizerContractMetadata();
 

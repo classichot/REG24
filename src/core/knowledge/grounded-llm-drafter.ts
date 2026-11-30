@@ -38,6 +38,7 @@ import {
   isQuarantinedStandardRateVatWork,
   orderStandardRateVatCitations,
 } from "./vat-citation-eligibility";
+import { evaluateSlice2ClauseTemporalEligibility } from "./b02-slice2-delta-overlay";
 import type { Passage } from "./contracts";
 import type { CanonicalPersistedState } from "./store";
 import type { ModelOuterAttemptTrace, QueryStageTracer } from "./query-stage-tracer";
@@ -400,6 +401,15 @@ export function buildGroundedPassagePack(params: {
     if (p.extraction_id.startsWith("ext.dep.")) continue;
     if (isNavigationOrBoilerplatePassageText(p.exact_text)) continue;
     if (isBareDetachedAmendmentNotePassage(p)) continue;
+    // Hard-exclude quarantined/audit-only works (RD 646) and out-of-window Slice 2 clauses
+    // (e.g. pre-2011 DG VAT 105 Clause 2(1)) BEFORE entering PASSAGE_PACK!
+    if (isQuarantinedStandardRateVatWork(p.work_id)) continue;
+    const slice2PackElig = evaluateSlice2ClauseTemporalEligibility({
+      work_id: p.work_id,
+      passage_id: p.passage_id,
+      applicable_date_iso: params.controllingDateIso,
+    });
+    if (!slice2PackElig.eligible) continue;
     seen.add(p.passage_id);
 
     const work = params.state.works[p.work_id];
@@ -506,7 +516,7 @@ export function buildGroundedPassagePack(params: {
         p.passage_id,
       official_url: resolvedUrl,
       representation_kind: isPdf ? "official_scan_pdf" : "verified_official_transcript",
-      verbatim_text: p.exact_text.slice(0, 1800),
+      verbatim_text: p.exact_text.slice(0, 2400),
       retrieval_context: resolveClauseRetrievalContextForPassage(params.state, p),
     });
 
@@ -1012,7 +1022,9 @@ export function buildGroundedLlmUserPrompt(params: {
       ...(p.retrieval_context &&
       (p.retrieval_context.is_subitem_continuation ||
         p.retrieval_context.linked_amendment_notes.length > 0 ||
-        p.retrieval_context.leading_detached_amendment_note !== null)
+        p.retrieval_context.leading_detached_amendment_note !== null ||
+        p.retrieval_context.dependent_conditions_or_exceptions.length > 0 ||
+        Boolean(p.retrieval_context.parent_clause_lead_in))
         ? {
             retrieval_context: {
               parent_provision_ref: p.retrieval_context.parent_provision_ref,

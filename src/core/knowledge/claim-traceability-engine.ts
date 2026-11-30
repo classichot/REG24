@@ -363,12 +363,15 @@ const canonicalCitationProjectionCache = new WeakMap<
 function buildCanonicalCitationProjection(
   store: DurableKnowledgeStore,
   state: CanonicalPersistedState,
-  targetRel: string
+  targetRel: string,
+  options?: { useBaseWithoutDelta?: boolean }
 ): CachedCanonicalCitationProjection {
+  const useBase = Boolean(options?.useBaseWithoutDelta);
+  const activeDelta = useBase ? null : store.getActiveDeltaOverlayInfo();
   const withdrawalsSig = Object.entries(state.withdrawals)
     .map(([k, v]) => `${k}:${v.active ? 1 : 0}`)
     .join("|");
-  const cacheKey = `${targetRel}|w:${Object.keys(state.works).length}|v:${Object.keys(state.versions).length}|p:${Object.keys(state.passages).length}|a:${Object.keys(state.assertions).length}|wd:${withdrawalsSig}`;
+  const cacheKey = `${targetRel}|delta:${activeDelta?.delta_package_id || "base"}|w:${Object.keys(state.works).length}|v:${Object.keys(state.versions).length}|p:${Object.keys(state.passages).length}|a:${Object.keys(state.assertions).length}|wd:${withdrawalsSig}`;
 
   let perState = canonicalCitationProjectionCache.get(state);
   if (!perState) {
@@ -387,7 +390,9 @@ function buildCanonicalCitationProjection(
   const passages: PersistedCitationTraceabilityState["passages"] = {};
   const graph_assertions: PersistedCitationTraceabilityState["graph_assertions"] = {};
 
-  const relPassages = store.getPassagesForRelease(targetRel);
+  const relPassages = useBase
+    ? store.getBasePassagesForRelease(targetRel)
+    : store.getPassagesForRelease(targetRel);
 
   for (const psg of relPassages) {
     if (passages[psg.passage_id]) continue;
@@ -801,32 +806,23 @@ export interface EligibleReleaseCorpusFingerprintResult {
   documents_fingerprint_sha256: string;
   passages_fingerprint_sha256: string;
   eligible_corpus_fingerprint_sha256: string;
+  frozen_rc8_corpus_fingerprint_sha256?: string | null;
+  delta_package_id?: string | null;
+  delta_manifest_sha256?: string | null;
   isolated_matter_attachment_documents: number;
   isolated_matter_attachment_passages: number;
   pinned_spec_checked: boolean;
   mismatch_reasons: string[];
 }
 
-/**
- * Computes a live, cryptographically verifiable fingerprint over the ACTUAL eligible release-corpus
- * documents (IDs, canonical work IDs, version IDs, artifact SHA-256 hashes, record types, scopes)
- * and eligible release-corpus passages (IDs, doc IDs, version IDs, text SHA-256 hashes), strictly
- * isolated from matter-scoped `verified_official_attachment` records.
- */
-export function computeEligibleReleaseCorpusFingerprint(
-  store: DurableKnowledgeStore,
-  releaseId?: string
-): EligibleReleaseCorpusFingerprintResult {
-  const state = store.getState();
-  const relId =
-    releaseId ||
-    state.active_release_id ||
-    Object.keys(state.releases)[0] ||
-    "rel.B01.rc8";
-  const relRec = state.releases[relId];
-  const view = getUnifiedCitationLedgerView(store, relId);
-
-  const allDocs = Object.values(view.documents);
+function hashCanonicalViewCorpus(params: {
+  relId: string;
+  manifestHash: string | null;
+  documents: PersistedCitationTraceabilityState["documents"];
+  versions: PersistedCitationTraceabilityState["versions"];
+  passages: PersistedCitationTraceabilityState["passages"];
+}) {
+  const allDocs = Object.values(params.documents);
   const attachmentDocIds = new Set(
     allDocs.filter((d) => d.record_type === "verified_official_attachment").map((d) => d.doc_id)
   );
@@ -835,14 +831,14 @@ export function computeEligibleReleaseCorpusFingerprint(
     .sort((a, b) => a.doc_id.localeCompare(b.doc_id));
 
   const versionsByDoc = new Map<string, string[]>();
-  for (const v of Object.values(view.versions)) {
+  for (const v of Object.values(params.versions)) {
     if (attachmentDocIds.has(v.doc_id)) continue;
     const arr = versionsByDoc.get(v.doc_id) || [];
     arr.push(`${v.version_id}:${v.artifact_sha256}`);
     versionsByDoc.set(v.doc_id, arr);
   }
 
-  const allPsgs = Object.values(view.passages);
+  const allPsgs = Object.values(params.passages);
   const attachmentPsgsCount = allPsgs.filter((p) => attachmentDocIds.has(p.doc_id)).length;
   const eligReleasePsgs = allPsgs
     .filter((p) => p.eligible_for_publication && !attachmentDocIds.has(p.doc_id))
@@ -861,11 +857,71 @@ export function computeEligibleReleaseCorpusFingerprint(
       .map((p) => `${p.passage_id}|${p.doc_id}|${p.version_id}|${p.text_sha256}`)
       .join("\n")
   );
-  const manifestHash = relRec?.manifest_hash ?? null;
   const combinedFp = sha256Bytes(
-    `${relId}|${manifestHash || ""}|${eligReleaseDocs.length}|${documentsFp}|${eligReleasePsgs.length}|${passagesFp}`
+    `${params.relId}|${params.manifestHash || ""}|${eligReleaseDocs.length}|${documentsFp}|${eligReleasePsgs.length}|${passagesFp}`
   );
+  return {
+    eligDocsCount: eligReleaseDocs.length,
+    eligPsgsCount: eligReleasePsgs.length,
+    documentsFp,
+    passagesFp,
+    combinedFp,
+    attachmentDocsCount: attachmentDocIds.size,
+    attachmentPsgsCount,
+  };
+}
+
+/**
+ * Computes a live, cryptographically verifiable fingerprint over the ACTUAL eligible release-corpus
+ * documents (IDs, canonical work IDs, version IDs, artifact SHA-256 hashes, record types, scopes)
+ * and eligible release-corpus passages (IDs, doc IDs, version IDs, text SHA-256 hashes), strictly
+ * isolated from matter-scoped `verified_official_attachment` records.
+ *
+ * When a versioned Batch 2 delta overlay is active, verifies BOTH the untouched frozen base RC8
+ * fingerprint (fail-closed if frozen Batch 1 drifted!) AND computes the effective overlaid corpus
+ * fingerprint with the verified delta manifest SHA-256.
+ */
+export function computeEligibleReleaseCorpusFingerprint(
+  store: DurableKnowledgeStore,
+  releaseId?: string
+): EligibleReleaseCorpusFingerprintResult {
+  const state = store.getState();
+  const activeDelta = store.getActiveDeltaOverlayInfo();
+  const relId =
+    releaseId ||
+    state.active_release_id ||
+    Object.keys(state.releases)[0] ||
+    "rel.B01.rc8";
+  const relRec = state.releases[relId];
+  const manifestHash = relRec?.manifest_hash ?? null;
+  const view = getUnifiedCitationLedgerView(store, relId);
+
+  const liveHash = hashCanonicalViewCorpus({
+    relId,
+    manifestHash,
+    documents: view.documents,
+    versions: view.versions,
+    passages: view.passages,
+  });
   const projectionPassageCount = store.getPassagesForRelease(relId).length;
+
+  // Always verify the frozen base release corpus against PINNED_RELEASE_CORPUS_FINGERPRINTS
+  let baseHash = liveHash;
+  let baseProjectionPassageCount = projectionPassageCount;
+  if (activeDelta) {
+    const baseState = store.getBaseStateWithoutDelta();
+    const baseProj = buildCanonicalCitationProjection(store, baseState, relId, {
+      useBaseWithoutDelta: true,
+    });
+    baseHash = hashCanonicalViewCorpus({
+      relId,
+      manifestHash,
+      documents: baseProj.documents,
+      versions: baseProj.versions,
+      passages: baseProj.passages,
+    });
+    baseProjectionPassageCount = store.getBasePassagesForRelease(relId).length;
+  }
 
   const pinned = PINNED_RELEASE_CORPUS_FINGERPRINTS[relId];
   const mismatchReasons: string[] = [];
@@ -875,34 +931,34 @@ export function computeEligibleReleaseCorpusFingerprint(
         `manifest_hash=${manifestHash} != expected=${pinned.expected_manifest_hash}`
       );
     }
-    if (eligReleaseDocs.length !== pinned.expected_eligible_documents) {
+    if (baseHash.eligDocsCount !== pinned.expected_eligible_documents) {
       mismatchReasons.push(
-        `eligible_documents=${eligReleaseDocs.length} != expected=${pinned.expected_eligible_documents}`
+        `eligible_documents=${baseHash.eligDocsCount} != expected=${pinned.expected_eligible_documents}`
       );
     }
-    if (eligReleasePsgs.length !== pinned.expected_eligible_passages) {
+    if (baseHash.eligPsgsCount !== pinned.expected_eligible_passages) {
       mismatchReasons.push(
-        `eligible_passages=${eligReleasePsgs.length} != expected=${pinned.expected_eligible_passages}`
+        `eligible_passages=${baseHash.eligPsgsCount} != expected=${pinned.expected_eligible_passages}`
       );
     }
-    if (projectionPassageCount !== pinned.expected_projection_passages) {
+    if (baseProjectionPassageCount !== pinned.expected_projection_passages) {
       mismatchReasons.push(
-        `projection_passages=${projectionPassageCount} != expected=${pinned.expected_projection_passages}`
+        `projection_passages=${baseProjectionPassageCount} != expected=${pinned.expected_projection_passages}`
       );
     }
-    if (documentsFp !== pinned.expected_documents_fingerprint_sha256) {
+    if (baseHash.documentsFp !== pinned.expected_documents_fingerprint_sha256) {
       mismatchReasons.push(
-        `documents_fingerprint_sha256=${documentsFp} != expected=${pinned.expected_documents_fingerprint_sha256}`
+        `documents_fingerprint_sha256=${baseHash.documentsFp} != expected=${pinned.expected_documents_fingerprint_sha256}`
       );
     }
-    if (passagesFp !== pinned.expected_passages_fingerprint_sha256) {
+    if (baseHash.passagesFp !== pinned.expected_passages_fingerprint_sha256) {
       mismatchReasons.push(
-        `passages_fingerprint_sha256=${passagesFp} != expected=${pinned.expected_passages_fingerprint_sha256}`
+        `passages_fingerprint_sha256=${baseHash.passagesFp} != expected=${pinned.expected_passages_fingerprint_sha256}`
       );
     }
-    if (combinedFp !== pinned.expected_eligible_corpus_fingerprint_sha256) {
+    if (baseHash.combinedFp !== pinned.expected_eligible_corpus_fingerprint_sha256) {
       mismatchReasons.push(
-        `eligible_corpus_fingerprint_sha256=${combinedFp} != expected=${pinned.expected_eligible_corpus_fingerprint_sha256}`
+        `eligible_corpus_fingerprint_sha256=${baseHash.combinedFp} != expected=${pinned.expected_eligible_corpus_fingerprint_sha256}`
       );
     }
   }
@@ -912,14 +968,17 @@ export function computeEligibleReleaseCorpusFingerprint(
     release_id: relId,
     manifest_id: relRec?.manifest_id ?? null,
     manifest_hash: manifestHash,
-    eligible_official_documents: eligReleaseDocs.length,
-    eligible_evidence_passages: eligReleasePsgs.length,
+    eligible_official_documents: liveHash.eligDocsCount,
+    eligible_evidence_passages: liveHash.eligPsgsCount,
     projection_passage_count: projectionPassageCount,
-    documents_fingerprint_sha256: documentsFp,
-    passages_fingerprint_sha256: passagesFp,
-    eligible_corpus_fingerprint_sha256: combinedFp,
-    isolated_matter_attachment_documents: attachmentDocIds.size,
-    isolated_matter_attachment_passages: attachmentPsgsCount,
+    documents_fingerprint_sha256: liveHash.documentsFp,
+    passages_fingerprint_sha256: liveHash.passagesFp,
+    eligible_corpus_fingerprint_sha256: liveHash.combinedFp,
+    frozen_rc8_corpus_fingerprint_sha256: baseHash.combinedFp,
+    delta_package_id: activeDelta?.delta_package_id ?? null,
+    delta_manifest_sha256: activeDelta?.delta_manifest_sha256 ?? null,
+    isolated_matter_attachment_documents: liveHash.attachmentDocsCount,
+    isolated_matter_attachment_passages: liveHash.attachmentPsgsCount,
     pinned_spec_checked: Boolean(pinned),
     mismatch_reasons: mismatchReasons,
   };

@@ -1045,6 +1045,15 @@ export function analyzeLegalIssuesAndFacts(params: {
   if (asksVatRate) {
     regimes.add("VAT_RATE");
 
+    if (
+      /(?:80\/1\s*\(4\)|ประกาศอธิบดี[^\n]{0,35}ฉบับที่\s*28|เงินช่วยเหลือจากต่างประเทศ|เงินกู้จากต่างประเทศ|โครงการเงินกู้|โครงการเงินช่วยเหลือ)/.test(
+        mergedContext
+      )
+    ) {
+      controlling.add("prov.th.rc.80/1");
+      controlling.add("subreg.th.rd.dg_vat.28");
+    }
+
     // Turn-by-turn VAT transaction classification & place-of-use reducer (generalized on transaction + parties + place of use)
     let vatTxKind:
       | "EXPORT_GOODS"

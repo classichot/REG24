@@ -1,0 +1,835 @@
+{
+  "schema_version": "reg24.b02.slice2.delta_package.v1",
+  "delta_package_id": "b02.slice2.v1",
+  "base_release_id": "rel.B01.rc8",
+  "base_manifest_hash": "1366d1dcd562b431a6a00e2a9d8ea30670bfc66e0e4331b25c6424687acf42e3",
+  "decision_ref": "Rattaroj 2026-11-30 — REG24 Batch 2 | Apply Legal decisions and prepare one isolated Preview",
+  "source_approved_delta_path": "approved_delta_slice2_v1.json",
+  "source_approved_delta_sha256": "1c0ea89d765dfbb8ae7a0919be23635d7d731a20782c93ce49b2a43ce70485bf",
+  "generated_at_utc": "2026-11-30T03:35:00Z",
+  "graph_mode": "rc8_packaged_graph_with_b02_slice2_delta_overlay",
+  "live_graph_cutover_enabled": false,
+  "activated_graph_relationships": [],
+  "excluded_works": [
+    {
+      "work_id": "subreg.th.rc.royal_decree.646",
+      "status": "AUDIT_ONLY_HOLD",
+      "releasable": false,
+      "excluded_from": [
+        "runtime_retrieval_pool",
+        "citation_candidates",
+        "active_packaged_graph"
+      ],
+      "reason": "Consolidated RD PDF + unverified 2017–2018 historical applicability interval; strictly AUDIT_ONLY_HOLD per Legal decision.",
+      "hosted_negative_receipt_ref": "ans.trc.658062ffcc751c.r1"
+    }
+  ],
+  "excluded_historical_clauses": [
+    {
+      "work_id": "subreg.th.rd.dg_vat.105",
+      "clause_label": "ข้อ 2(1)",
+      "passage_ids": [
+        "psg.b02.ext1.subreg_th_rd_dg_vat_105.clause_2_chapeau_and_item_1"
+      ],
+      "excluded_before_iso": "2011-03-29",
+      "reason": "Consolidated rd_3288.html displays only post-DG-VAT-181 Clause 2(1) effective >= 2011-03-29; pre-2011 Clause 2(1) wording MUST NOT be backfilled from consolidated text."
+    },
+    {
+      "work_id": "subreg.th.rd.dg_vat.105",
+      "clause_label": "ข้อ 2(4) และ ข้อ 4",
+      "passage_ids": [
+        "psg.b02.ext1.subreg_th_rd_dg_vat_105.clause_2_item_4",
+        "psg.b02.ext1.subreg_th_rd_dg_vat_105.clause_4"
+      ],
+      "excluded_before_iso": "2002-01-01",
+      "reason": "DG VAT No. 122 amendments to Clauses 2(4) & 4 are effective >= 2002-01-01 only."
+    }
+  ],
+  "slice1_immutability_anchor": {
+    "allowlist_id": "allowlist.b02.g1.slice1.v4",
+    "source_count": 5,
+    "passage_count": 17,
+    "passage_sha256_by_id": {
+      "psg.rc8.rd780.sec_1_2": "9a15ae90a907b0de708071ab103bac00ef2e146c68db48000a6778f0f0a790cf",
+      "psg.rc8.rd780.sec_3_amending_clause": "731c6c163ce798128c3d27b5efbc279b6350217aba4768cf57c60aacac3dc07c",
+      "psg.rc8.rd780.sec_3_quoted_rd646_sec_4": "bdf082a4815be387ce9a6fb6d0d2c99219ad5f7be4fe0194b40bd718b8f9a554",
+      "psg.rc8.rd780.note": "83609e08126b1850323c2ebeeb9ed054061eeefad5ec9bb88840fdbb84e2fa91",
+      "psg.rc8.rd790.sec_1_2": "b02327289c216232ed6b4f07589d307431c4504b97c7f91e27d96909c5cd3993",
+      "psg.rc8.rd790.sec_3_amending_clause": "cb29412a8f2b8ccdff9dbe86b15df847886882bbcc1a0ee194ad08beb62dea1b",
+      "psg.rc8.rd790.sec_3_quoted_rd646_sec_4": "793df76827fe727fa49298684e87f9a0df2b022fadc2f27a392eab1bdf5c298d",
+      "psg.rc8.rd790.note": "9d2b9bc45cd507da5ed99e5874dc03f36c43f5cd662c6ebb6446dc27736e06cb",
+      "psg.rc8.rd799.sec_1_2": "bd0d12b0b182e2975fc1b59b37185d7e0f01a118a6096f85b7b9e5231b1c0ca2",
+      "psg.rc8.rd799.sec_3_amending_clause": "b7c377e9a9ebc12e9c2e22bee15f41645db66907eebf257b07db91e43bd2759f",
+      "psg.rc8.rd799.sec_3_quoted_rd646_sec_4": "3a08ac91a87689dab3090cd672f2faddcb1ecb269b13c9fe4f416d1541fc9a0f",
+      "psg.rc8.rd799.note": "ba21ff3ca93939faabccbb9c2a9e0e38f714ea18338f09a8c3f447d0c7b969d9",
+      "psg.rc8.rd807.sec_1_2": "b2030bf978ee41c8a60afd1f2e5d861cfff699cb19b9793d6a4189cb98b44926",
+      "psg.rc8.rd807.sec_3_amending_clause": "c23ba0b6361551a47a95428a7bd1f27c89aabd527c4e2e5838af290589b7eab8",
+      "psg.rc8.rd807.sec_3_quoted_rd646_sec_4": "89c200be43cf65210a8a29ab78a95831d6171cab1ceae746ca210c8898b081c4",
+      "psg.rc8.rd807.note": "a1e81de6df5e777dd6cc5098da9312d339fc9ddc322cbefd003a18e8a9a2ef0c",
+      "psg.1b1abb8e7e22df": "dafb6673e204ef6e1207fe16f0613ea35863e044816d38c873e1833a629fba20"
+    }
+  },
+  "approved_instruments": [
+    {
+      "work_id": "subreg.th.rc.royal_decree.342",
+      "instrument_name_th": "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541",
+      "instrument_name_en": "Royal Decree Issued under the Revenue Code Governing Sale of Immovable Property in a Commercial or Profitable Manner (No. 342) B.E. 2541",
+      "source_classification": "official_rd_webpage_transcription",
+      "gazette_scan_verified": false,
+      "is_consolidated_derived": false,
+      "draft_or_enacted_status": "ENACTED_ORIGINAL",
+      "version_id": "ver.th.rc.royal_decree.342.v2_proposed_ext1",
+      "supersedes_version_ids": [
+        "ver.th.rc.royal_decree.342.v1"
+      ],
+      "extraction_id": "ext.b02.slice2.subreg_th_rc_royal_decree_342.v2_ext1",
+      "artifact_id": "art.b02.slice2.subreg_th_rc_royal_decree_342.html",
+      "official_url": "https://www.rd.go.th/2818.html",
+      "official_file_sha256": "95d993ff01f90606394837bdfb7c6aff68facac48af5f83f3c7a551f11b56e08",
+      "official_file_bytes": 43644,
+      "cleaned_extracted_text_sha256": "58d55a1714806b9ee430f36036ae650b4fd79dc907008369fe6feac516435916",
+      "cleaned_extracted_text_bytes": 11504,
+      "dates": {
+        "signed_date": "1998-12-24",
+        "gazette_publication_date": "1998-12-31",
+        "gazette_publication_status": "rd_html_citation_unverified_scan",
+        "effective_from": "1999-01-01",
+        "effective_to": null,
+        "commencement_clause_summary": "rd_2818.html (§2 + RD HTML Gazette citation 1998-12-31)",
+        "raw_date_text": "ให้ไว้ ณ วันที่ 24 ธันวาคม พ.ศ. 2541 | ใช้บังคับ 1 มกราคม พ.ศ. 2542 | ราชกิจจาฯ 31 ธันวาคม 2541 (ร.จ. ฉบับกฤษฎีกา เล่ม 115 ตอนที่ 102 — อ้างอิงบนหน้า rd.go.th/2818.html; สำเนาสแกนราชกิจจาฯ ยังไม่ได้ตรวจสอบ)",
+        "royal_gazette_ref": "31 ธันวาคม 2541 (ร.จ. ฉบับกฤษฎีกา เล่ม 115 ตอนที่ 102 — อ้างอิงบนหน้า rd.go.th/2818.html; สำเนาสแกนราชกิจจาฯ ยังไม่ได้ตรวจสอบ)"
+      },
+      "gazette_wording_comparison": null,
+      "passages": [
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rc_royal_decree_342.title_and_preamble",
+          "clause_key": "title_and_preamble",
+          "chunk_index": 1,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541",
+            "ชื่อเรื่องและคำปรารภ"
+          ],
+          "contextualized_header": "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541 > ชื่อเรื่องและคำปรารภ",
+          "exact_text": "พระราชกฤษฎีกา\nออกตามความในประมวลรัษฎากร\nว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342)\nพ.ศ. 2541\n--------------------------\nภูมิพลอดุลยเดช ป.ร.\nให้ไว้ ณ วันที่ 24 ธันวาคม พ.ศ. 2541\nเป็นปีที่ 53 ในรัชกาลปัจจุบัน\nพระบาทสมเด็จพระปรมินทรมหาภูมิพลอดุลยเดช มีพระบรมราชโองการโปรดเกล้า ฯ ให้ประกาศว่า\nโดยที่เป็นการสมควรปรับปรุงหลักเกณฑ์ วิธีการ และเงื่อนไขกรณีการขาย อสังหาริมทรัพย์เป็นทางค้าหรือหากำไร\nอาศัยอำนาจตามความในมาตรา 221 ของรัฐธรรมนูญแห่งราชอาณาจักรไทย และมาตรา 91/2(6) แห่งประมวลรัษฎากร ซึ่งแก้ไขเพิ่มเติมโดยพระราชบัญญัติแก้ไข เพิ่มเติมประมวลรัษฎากร (ฉบับที่ 30) พ.ศ. 2534 จึงทรงพระกรุณาโปรดเกล้าฯ ให้ตราพระราชกฤษฎีกาขึ้นไว้ ดังต่อไปนี้",
+          "exact_text_utf8_bytes": 1746,
+          "exact_text_sha256": "9a8ddd3be703f8f74ea9ccfb3c938887152ec2130a487be2521ca3bbe0dda4e2",
+          "effective_from": "1999-01-01",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541 (มาตรา 1–5)",
+            "governing_lead_in": null,
+            "conditions_and_exceptions": [
+              "Royal enactment authority: Constitution §221 & Revenue Code §91/2(6); Given date 24 Dec B.E. 2541 (1998-12-24)."
+            ],
+            "linked_amendment_notes": []
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rc_royal_decree_342.sec_1_to_3",
+          "clause_key": "sec_1_to_3",
+          "chunk_index": 2,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541",
+            "มาตรา 1–3 (ชื่อเรื่อง วันใช้บังคับ และยกเลิกฉบับที่ 244)"
+          ],
+          "contextualized_header": "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541 > มาตรา 1–3 (ชื่อเรื่อง วันใช้บังคับ และยกเลิกฉบับที่ 244)",
+          "exact_text": "มาตรา 1 พระราชกฤษฎีกานี้เรียกว่า พระราชกฤษฎีกาออกตามความใน ประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541\nมาตรา 2 พระราชกฤษฎีกานี้ให้ใช้บังคับตั้งแต่วันถัดจากประกาศในราชกิจจา นุเบกษาเป็นต้นไป\nมาตรา 3 ให้ยกเลิกพระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์ที่เป็นทางค้าหรือหากำไร (ฉบับที่ 244) พ.ศ.2534",
+          "exact_text_utf8_bytes": 996,
+          "exact_text_sha256": "1e1f40152019fd326ff0dfe11c360174cef66cea7e490c8b9d2b93a1e427353e",
+          "effective_from": "1999-01-01",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541 (มาตรา 1–5)",
+            "governing_lead_in": null,
+            "conditions_and_exceptions": [
+              "มาตรา 2: Commences on the day following Royal Gazette publication ('ตั้งแต่วันถัดจากประกาศในราชกิจจานุเบกษาเป็นต้นไป').",
+              "มาตรา 3: Repeals Royal Decree (No. 244) B.E. 2534."
+            ],
+            "linked_amendment_notes": []
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rc_royal_decree_342.sec_4_complete",
+          "clause_key": "sec_4_complete",
+          "chunk_index": 3,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541",
+            "มาตรา 4 (อนุมาตรา (1)–(6) และข้อยกเว้น (ก)–(ช))"
+          ],
+          "contextualized_header": "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541 > มาตรา 4 (อนุมาตรา (1)–(6) และข้อยกเว้น (ก)–(ช))",
+          "exact_text": "มาตรา 4 ให้การขายอสังหาริมทรัพย์เฉพาะที่ต้องจดทะเบียนสิทธิและ นิติกรรมดังต่อไปนี้ เป็นการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไรที่ต้องเสียภาษี ธุรกิจเฉพาะตามมาตรา 91/2 (6) แห่งประมวลรัษฎากร\n(1) การขายอสังหาริมทรัพย์ของผู้ซึ่งได้รับอนุญาตให้ทำการจัดสรรที่ดิน ตามกฎหมายว่าด้วยการควบคุมการจัดสรรที่ดิน\n(2) การขายห้องชุดของผู้ประกอบกิจการซึ่งเป็นผู้ขอจดทะเบียนอาคารชุด ตามกฎหมายว่าด้วยอาคารชุด\n(3) การขายอสังหาริมทรัพย์ที่เป็นอาคารที่สร้างขึ้นเพื่อขาย รวมถึงการ ขายที่ดินอันเป็นที่ตั้งของอาคารดังกล่าว\n(4) การขายอสังหาริมทรัพย์ที่ไม่เข้าลักษณะตาม (1) (2) หรือ (3) เฉพาะกรณีที่มีการแบ่งขายหรือมีการแบ่งแยกไว้เพื่อขาย โดยได้จัดทำถนนหรือสิ่ง สาธารณูปโภคอื่น หรือให้คำมั่นว่าจะจัดให้มีสิ่งดังกล่าว\n(5) การขายอสังหาริมทรัพย์ที่ผู้ขายมีไว้ในการประกอบกิจการเฉพาะของ นิติบุคคลตามมาตรา 77/1 แห่งประมวลรัษฎากร\n(6) การขายอสังหาริมทรัพย์ที่ไม่เข้าลักษณะตาม (1) (2) (3) (4) หรือ (5) ที่ได้กระทำภายในห้าปีนับแต่วันที่ได้มาซึ่งอสังหาริมทรัพย์นั้น เว้นแต่\n(ก) การขายหรือการถูกเวนคืนตามกฎหมายว่าด้วยการเวนคืน อสังหาริมทรัพย์\n(ข) การขายอสังหาริมทรัพย์ที่ได้มาโดยทางมรดก\n(ค) การขายอสังหาริมทรัพย์ที่ใช้เป็นสถานที่อยู่อาศัยอันเป็นแหล่ง สำคัญที่ผู้ขายมีชื่ออยู่ในทะเบียนบ้านตามกฎหมายว่าด้วยการทะเบียนราษฎรเป็นเวลา ไม่น้อยกว่าหนึ่งปีนับแต่วันที่ได้มาซึ่งอสังหาริมทรัพย์นั้น ในกรณีที่ที่ดินและอาคารหรือสิ่งปลูกสร้างตาม (ค) ได้มาไม่พร้อมกัน กำหนดเวลาห้าปีตามความใน (6) ให้ถือตามระยะเวลาการได้มาซึ่งที่ดินหรืออาคาร หรือสิ่งปลูกสร้างที่ได้มาภายหลัง\n(ง) การโอนกรรมสิทธิ์หรือสิทธิครอบครองในอสังหาริมทรัพย์โดย ไม่มีค่าตอบแทนให้แก่บุตรชอบด้วยกฎหมายของตน แต่ไม่รวมถึงบุตรบุญธรรม\n(จ) การโอนกรรมสิทธิ์หรือสิทธิครอบครองในอสังหาริมทรัพย์ทาง มรดกให้แก่ทายาทโดยธรรมหรือผู้รับพินัยกรรมซึ่งเป็นทายาทโดยธรรม\n(ฉ) การโอนกรรมสิทธิ์หรือสิทธิครอบครองในอสังหาริมทรัพย์ ให้แก่ส่วนราชการหรือองค์การของรัฐบาลตามมาตรา 2 แห่งประมวลรัษฎากรโดย ไม่มีค่าตอบแทน\n(ช) การแลกเปลี่ยนกรรมสิทธิ์หรือสิทธิครอบครองในอสังหาริมทรัพย์ กับส่วนราชการหรือองค์การของรัฐบาลตามมาตรา 2 แห่งประมวลรัษฎากร เฉพาะใน กรณีที่ส่วนราชการหรือองค์การของรัฐบาลนั้นมิได้มีการจ่ายค่าตอบแทนเป็นอย่างอื่น นอกจากอสังหาริมทรัพย์ที่แลกเปลี่ยนนั้น",
+          "exact_text_utf8_bytes": 5840,
+          "exact_text_sha256": "9f8733fc948b82fd637de3ff587ccfa2e338f1a49c59c5fecc4d54cdfdfcd7b6",
+          "effective_from": "1999-01-01",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541 > มาตรา 4",
+            "governing_lead_in": "มาตรา 4 ให้การขายอสังหาริมทรัพย์เฉพาะที่ต้องจดทะเบียนสิทธิและ นิติกรรมดังต่อไปนี้ เป็นการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไรที่ต้องเสียภาษี ธุรกิจเฉพาะตามมาตรา 91/2 (6) แห่งประมวลรัษฎากร",
+            "conditions_and_exceptions": [
+              "Complete section preserved with chapeau, all 6 categories (1)–(6), and all 7 statutory exceptions (ก)–(ช) under (6) to prevent orphaned sub-items or detached exceptions.",
+              "Contains explicit statutory exception clause ('เว้นแต่').",
+              "Contains scope-limiting condition ('เฉพาะ...').",
+              "Contains express exclusion ('แต่ไม่รวมถึง')."
+            ],
+            "linked_amendment_notes": []
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rc_royal_decree_342.sec_5_and_countersignature",
+          "clause_key": "sec_5_and_countersignature",
+          "chunk_index": 4,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541",
+            "มาตรา 5 และผู้รับสนองพระบรมราชโองการ"
+          ],
+          "contextualized_header": "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541 > มาตรา 5 และผู้รับสนองพระบรมราชโองการ",
+          "exact_text": "มาตรา 5 ให้รัฐมนตรีว่าการกระทรวงการคลังรักษาการตามพระราชกฤษฎีกานี้\nผู้รับสนองพระบรมราชโองการ\nชวน หลีกภัย\nนายกรัฐมนตรี",
+          "exact_text_utf8_bytes": 337,
+          "exact_text_sha256": "7d893526a4708a071b5bd3be2381c26d519b72bb472aa10fab3f851cc40373a1",
+          "effective_from": "1999-01-01",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541 (มาตรา 1–5)",
+            "governing_lead_in": null,
+            "conditions_and_exceptions": [],
+            "linked_amendment_notes": []
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rc_royal_decree_342.note_and_gazette_ref",
+          "clause_key": "note_and_gazette_ref",
+          "chunk_index": 5,
+          "statement_role": "official_reasoning",
+          "raw_source_role": "official_reasoning",
+          "structural_path": [
+            "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541",
+            "หมายเหตุและอ้างอิงราชกิจจานุเบกษา"
+          ],
+          "contextualized_header": "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541 > หมายเหตุและอ้างอิงราชกิจจานุเบกษา",
+          "exact_text": "--------------------------------------------------------------------------------------------------------------------------------------\nหมายเหตุ :- เหตุผลในการประกาศใช้พระราชกฤษฎีกาฉบับนี้ คือ เนื่องจากรัฐบาล มีนโยบายที่จะปรับปรุงวิธีการจัดเก็บภาษีธุรกิจเฉพาะ กรณีการขายอสังหาริมทรัพย์เป็น ทางค้าหรือหากำไรเสียใหม่ โดยจัดเก็บจากการขายอสังหาริมทรัพย์ที่อยู่ในระบบการ จดทะเบียนของกรมที่ดิน และสมควรเพิ่มเติมข้อยกเว้น กรณีการโอนให้แก่บุตรชอบด้วย กฎหมายโดยไม่มีค่าตอบแทน การโอนในทางมรดกให้แก่ทายาทโดยธรรม การโอนหรือ แลกเปลี่ยนกรรมสิทธิ์หรือสิทธิครอบครองในอสังหาริมทรัพย์กับส่วนราชการหรือองค์การ ของรัฐตามที่กำหนด โดยไม่ให้ถือเป็นการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร เพื่อให้เกิดความเป็นธรรมยิ่งขึ้น รวมทั้งสมควรปรับปรุงหลักเกณฑ์ วิธีการ และเงื่อนไขสำหรับการพิจารณาว่าเป็นกรณีการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไรที่ต้องเสียภาษีธุรกิจเฉพาะตามมาตรา 91/2 แห่งประมวลรัษฎากร ให้มีความชัดเจนยิ่งขึ้น จำเป็นต้องตราพระราชกฤษฎีกานี้\n(ร.จ. ฉบับกฤษฎีกา เล่ม 115 ตอนที่102 วันที่31 ธันวาคม 2541)",
+          "exact_text_utf8_bytes": 2581,
+          "exact_text_sha256": "b5e430529ba8505299cd9f8cfa09b4f43148b678b439d0fc435fadec1a8a83f7",
+          "effective_from": "1999-01-01",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "พระราชกฤษฎีกาออกตามความในประมวลรัษฎากร ว่าด้วยการขายอสังหาริมทรัพย์เป็นทางค้าหรือหากำไร (ฉบับที่ 342) พ.ศ. 2541 (มาตรา 1–5)",
+            "governing_lead_in": null,
+            "conditions_and_exceptions": [
+              "Preserves RD HTML Gazette citation line '(ร.จ. ฉบับกฤษฎีกา เล่ม 115 ตอนที่102 วันที่31 ธันวาคม 2541)'; raw Gazette PDF scan remains Needs evidence."
+            ],
+            "linked_amendment_notes": []
+          }
+        }
+      ]
+    },
+    {
+      "work_id": "subreg.th.rd.dg_vat.28",
+      "instrument_name_th": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28)",
+      "instrument_name_en": "Notification of the Director-General of the Revenue Department on Value Added Tax (No. 28)",
+      "source_classification": "official_rd_webpage_transcription",
+      "gazette_scan_verified": false,
+      "is_consolidated_derived": false,
+      "draft_or_enacted_status": "ENACTED_ORIGINAL",
+      "version_id": "ver.th.rd.dg_vat.28.v2_proposed_ext1",
+      "supersedes_version_ids": [
+        "ver.th.rd.dg_vat.28.v1"
+      ],
+      "extraction_id": "ext.b02.slice2.subreg_th_rd_dg_vat_28.v2_ext1",
+      "artifact_id": "art.b02.slice2.subreg_th_rd_dg_vat_28.html",
+      "official_url": "https://www.rd.go.th/3404.html",
+      "official_file_sha256": "34654e2508d88eef34e1ec13b4800ad78fbcb44d83eee402132f52f4fc22cb6c",
+      "official_file_bytes": 41013,
+      "cleaned_extracted_text_sha256": "b719168b8b1ffd13541bc529f8b3fcc121059d6f46aecd4420cdcbabf09a6162",
+      "cleaned_extracted_text_bytes": 7814,
+      "dates": {
+        "signed_date": "1992-03-05",
+        "gazette_publication_date": null,
+        "gazette_publication_status": "unverified",
+        "effective_from": "1992-01-01",
+        "effective_to": null,
+        "commencement_clause_summary": "rd_3404.html (explicit commencement clause; source prints 'พ.ศ.2 535' verbatim)",
+        "raw_date_text": "ประกาศ ณ วันที่ 5 มีนาคม พ.ศ. 2535 | ใช้บังคับ 1 มกราคม พ.ศ. 2535",
+        "royal_gazette_ref": null
+      },
+      "gazette_wording_comparison": null,
+      "passages": [
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_28.title_and_preamble",
+          "clause_key": "title_and_preamble",
+          "chunk_index": 1,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28)",
+            "ชื่อเรื่องและบทอาศัยอำนาจ"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28) > ชื่อเรื่องและบทอาศัยอำนาจ",
+          "exact_text": "ประกาศอธิบดีกรมสรรพากร\nเกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28)\nเรื่อง กำหนดหลักเกณฑ์ วิธีการ และเงื่อนไขการขายสินค้าหรือการให้บริการกับกระทรวง ทบวง กรม ราชการส่วนท้องถิ่น หรือรัฐวิสหกิจตามโครงการเงินกู้หรือเงินช่วยเหลือจากต่างประเทศตามมาตรา 80/1(4) แห่งประมวลรัษฎากร\n---------------------------------------------\nอาศัยอำนาจตามความในมาตรา 80/1(4) แห่งประมวลรัษฎากร ซึ่งแก้ไขเพิ่มเติมโดยพระราชบัญญัติแก้ไขเพิ่มเติมประมวลรัษฎากร (ฉบับที่ 30) พ.ศ.2534 อธิบดีกรมสรรพากรกำหนดหลักเกณฑ์วิธีการและเงื่อนไขการขายสินค้าหรือการให้บริการกับกระทรวง ทบวง กรม ราชการส่วนท้องถิ่น หรือรัฐวิสาหกิจตามโครงการเงินกู้หรือเงินช่วยเหลือจากต่างประเทศ ดังต่อไปนี้",
+          "exact_text_utf8_bytes": 1705,
+          "exact_text_sha256": "a930fa7a6fcee21fc17b5616e0cd75369fc3ff5adbcfd36ccb6d268b72e716ab",
+          "effective_from": "1992-01-01",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28) (ข้อ 1–5)",
+            "governing_lead_in": null,
+            "conditions_and_exceptions": [
+              "Issued under Revenue Code §80/1(4) for zero-rated VAT on foreign aid / approved foreign loan projects."
+            ],
+            "linked_amendment_notes": []
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_1",
+          "clause_key": "clause_1",
+          "chunk_index": 2,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28)",
+            "ข้อ 1 (เงื่อนไขแหล่งเงินช่วยเหลือและเงินกู้ต่างประเทศ)"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28) > ข้อ 1 (เงื่อนไขแหล่งเงินช่วยเหลือและเงินกู้ต่างประเทศ)",
+          "exact_text": "ข้อ 1 ผู้ประกอบการจดทะเบียนต้องขายสินค้าหรือให้บริการกับกระทรวง ทบวง กรม ราชการ ส่วนท้องถิ่นหรือรัฐวิสาหกิจ เฉพาะกรณีดังต่อไปนี้\n(1) กระทรวง ทบวง กรม ราชการส่วนท้องถิ่น หรือรัฐวิสาหกิจชำระค่าสินค้าหรือบริการด้วยเงินช่วยเหลือจากต่างประเทศ ซึ่งเป็นไปตามสัญญาว่าด้วยความร่วมมือทางเศรษฐกิจหรือทางเทคนิคระหว่างรัฐบาลไทยกับรัฐบาลต่างประเทศ หรือระหว่างรัฐบาลไทยกับองค์การสหประชาชาติ ทบวงการชำนัญพิเศษของสหประชาชาติ หรือระหว่างรัฐบาลไทยกับองค์การระหว่างประเทศ\n(2) กระทรวง ทบวง กรม ราชการส่วนท้องถิ่นหรือรัฐวิสาหกิจชำระค่าสินค้าหรือบริการด้วยเงินกู้ตามโครงการเงินกู้ที่ได้รับความเห็นชอบจากกระทรวงการคลัง เฉพาะการกู้เงินจากรัฐบาลต่างประเทศ สถาบันการเงินของรัฐบาลต่างประเทศ หรือสถาบันการเงินระหว่างประเทศ",
+          "exact_text_utf8_bytes": 2015,
+          "exact_text_sha256": "423ad6ac690429353aa44a6dd08de247a7113c67fb8978d99c5ad0beee909fdc",
+          "effective_from": "1992-01-01",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28) > ข้อ 1",
+            "governing_lead_in": "อาศัยอำนาจตามความในมาตรา 80/1(4) แห่งประมวลรัษฎากร ซึ่งแก้ไขเพิ่มเติมโดยพระราชบัญญัติแก้ไขเพิ่มเติมประมวลรัษฎากร (ฉบับที่ 30) พ.ศ.2534 อธิบดีกรมสรรพากรกำหนดหลักเกณฑ์วิธีการและเงื่อนไขการขายสินค้าหรือการให้บริการกับกระทรวง ทบวง กรม ราชการส่วนท้องถิ่น หรือรัฐวิสาหกิจตามโครงการเงินกู้หรือเงินช่วยเหลือจากต่างประเทศ ดังต่อไปนี้",
+            "conditions_and_exceptions": [
+              "Contains scope-limiting condition ('เฉพาะ...')."
+            ],
+            "linked_amendment_notes": []
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_2",
+          "clause_key": "clause_2",
+          "chunk_index": 3,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28)",
+            "ข้อ 2 (หนังสือรับรองและรายการบังคับ (1)–(8))"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28) > ข้อ 2 (หนังสือรับรองและรายการบังคับ (1)–(8))",
+          "exact_text": "ข้อ 2 กระทรวง ทบวง กรม ราชการส่วนท้องถิ่นหรือรัฐวิสาหกิจต้องออกหนังสือรับรองการชำระค่าสินค้าหรือบริการจากเงินช่วยเหลือจากต่างประเทศ หรือจากเงินกู้ที่ได้รับความเห็นชอบจากกระทรวงการคลัง ให้ผู้ประกอบการจดทะเบียนทุกครั้งที่มีการซื้อสินค้าหรือรับบริการ\nหนังสือรับรองตามวรรคหนึ่งต้องมีรายการ ดังต่อไปนี้\n(1) ชื่อ ที่อยู่ ของส่วนราชการหรือรัฐวิสาหกิจที่ออกหนังสือรับรอง\n(2) เลขที่หนังสือของส่วนราชการหรือรัฐวิสาหกิจที่ออกหนังสือรับรอง\n(3) ชื่อ ที่อยู่ ของผู้ประกอบการจดทะเบียน\n(4) รายการสินค้าหรือบริการ\n(5) มูลค่าของสินค้าหรือของบริการ\n(6) วัน เดือน ปี ที่จะซื้อสินค้าหรือรับบริการ\n(7) ลายมือชื่อผู้มีอำนาจหรือผู้ที่ได้รับมอบหมาย\n(8) ข้อความที่แสดงแหล่งที่มาของเงินช่วยเหลือจากต่างประเทศ หรือเงินกู้จากต่างประเทศ",
+          "exact_text_utf8_bytes": 2002,
+          "exact_text_sha256": "7a96731b9afb40760724d2fb455262bef8a0296bb7912ff16ba51bbd9474f261",
+          "effective_from": "1992-01-01",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28) > ข้อ 2",
+            "governing_lead_in": "อาศัยอำนาจตามความในมาตรา 80/1(4) แห่งประมวลรัษฎากร ซึ่งแก้ไขเพิ่มเติมโดยพระราชบัญญัติแก้ไขเพิ่มเติมประมวลรัษฎากร (ฉบับที่ 30) พ.ศ.2534 อธิบดีกรมสรรพากรกำหนดหลักเกณฑ์วิธีการและเงื่อนไขการขายสินค้าหรือการให้บริการกับกระทรวง ทบวง กรม ราชการส่วนท้องถิ่น หรือรัฐวิสาหกิจตามโครงการเงินกู้หรือเงินช่วยเหลือจากต่างประเทศ ดังต่อไปนี้",
+            "conditions_and_exceptions": [
+              "Imposes mandatory documentary/procedural compliance condition."
+            ],
+            "linked_amendment_notes": []
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_3_and_4",
+          "clause_key": "clause_3_and_4",
+          "chunk_index": 4,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28)",
+            "ข้อ 3–4 (หน้าที่นำส่งสำเนาใบกำกับภาษีและหนังสือรับรอง)"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28) > ข้อ 3–4 (หน้าที่นำส่งสำเนาใบกำกับภาษีและหนังสือรับรอง)",
+          "exact_text": "ข้อ 3 กระทรวง ทบวง กรม ราชการส่วนท้องถิ่นหรือรัฐวิสาหกิจนั้นต้องทำสำเนาใบกำกับภาษีและหนังสือรับรองตามข้อ 2 ส่งให้กรมสรรพากรเป็นเวลาสองเดือนต่อครั้ง\nข้อ 4 ผู้ประกอบการจดทะเบียนต้องทำสำเนาใบกำกับภาษีและหนังสือรับรองตามข้อ 2 ส่งให้กรมสรรพากรพร้อมกับการยื่นแบบแสดงรายการ",
+          "exact_text_utf8_bytes": 766,
+          "exact_text_sha256": "6102bc4a951ea111bc3155d1084bf59ffa388c6e64e5ad0737d64a537733dc97",
+          "effective_from": "1992-01-01",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28) > ข้อ 3–4",
+            "governing_lead_in": "อาศัยอำนาจตามความในมาตรา 80/1(4) แห่งประมวลรัษฎากร ซึ่งแก้ไขเพิ่มเติมโดยพระราชบัญญัติแก้ไขเพิ่มเติมประมวลรัษฎากร (ฉบับที่ 30) พ.ศ.2534 อธิบดีกรมสรรพากรกำหนดหลักเกณฑ์วิธีการและเงื่อนไขการขายสินค้าหรือการให้บริการกับกระทรวง ทบวง กรม ราชการส่วนท้องถิ่น หรือรัฐวิสาหกิจตามโครงการเงินกู้หรือเงินช่วยเหลือจากต่างประเทศ ดังต่อไปนี้",
+            "conditions_and_exceptions": [],
+            "linked_amendment_notes": []
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_5",
+          "clause_key": "clause_5",
+          "chunk_index": 5,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28)",
+            "ข้อ 5 (การชำระเงินบางส่วนด้วยเงินช่วยเหลือหรือเงินกู้ต่างประเทศ)"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28) > ข้อ 5 (การชำระเงินบางส่วนด้วยเงินช่วยเหลือหรือเงินกู้ต่างประเทศ)",
+          "exact_text": "ข้อ 5 ในกรณีที่กระทรวง ทบวง กรม ราชการส่วนท้องถิ่นหรือรัฐวิสาหกิจ จ่ายเงินช่วยเหลือจากต่างประเทศหรือเงินกู้ตามโครงการเงินกู้ตามข้อ 1 ชำระค่าสินค้าหรือบริการแต่เพียงบางส่วน เฉพาะส่วนของค่าสินค้าหรือค่าบริการที่ได้รับชำระจากเงินช่วยเหลือจากต่างประเทศ หรือเงินกู้จากต่างประเทศตามหนังสือรับรองในข้อ 2 เท่านั้นที่ใช้อัตราภาษีมูลค่าเพิ่มร้อยละ 0",
+          "exact_text_utf8_bytes": 983,
+          "exact_text_sha256": "98a9dec9aac0de5e0a704862960da4e54e3ec26f32682b9b59df24b9af32ce09",
+          "effective_from": "1992-01-01",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28) > ข้อ 5",
+            "governing_lead_in": "อาศัยอำนาจตามความในมาตรา 80/1(4) แห่งประมวลรัษฎากร ซึ่งแก้ไขเพิ่มเติมโดยพระราชบัญญัติแก้ไขเพิ่มเติมประมวลรัษฎากร (ฉบับที่ 30) พ.ศ.2534 อธิบดีกรมสรรพากรกำหนดหลักเกณฑ์วิธีการและเงื่อนไขการขายสินค้าหรือการให้บริการกับกระทรวง ทบวง กรม ราชการส่วนท้องถิ่น หรือรัฐวิสาหกิจตามโครงการเงินกู้หรือเงินช่วยเหลือจากต่างประเทศ ดังต่อไปนี้",
+            "conditions_and_exceptions": [
+              "Contains scope-limiting condition ('เฉพาะ...')."
+            ],
+            "linked_amendment_notes": []
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_28.commencement_and_issuance",
+          "clause_key": "commencement_and_issuance",
+          "chunk_index": 6,
+          "statement_role": "statutory_text",
+          "raw_source_role": "commencement_and_issuance",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28)",
+            "บทบัญญัติวันใช้บังคับและวันประกาศ"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28) > บทบัญญัติวันใช้บังคับและวันประกาศ",
+          "exact_text": "ประกาศนี้ให้ใช้บังคับตั้งแต่วันที่ 1 มกราคม พ.ศ.2 535 เป็นต้นไป\nประกาศ ณ วันที่ 5 มีนาคม พ.ศ. 2535\nบัณฑิต บุณยะปานะ\nอธิบดีกรมสรรพากร",
+          "exact_text_utf8_bytes": 338,
+          "exact_text_sha256": "10ab6035af4fe4b9ae874f90ab2e17a50b34da74b9ca322591edb11c4fb38d37",
+          "effective_from": "1992-01-01",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28) (ข้อ 1–5)",
+            "governing_lead_in": null,
+            "conditions_and_exceptions": [
+              "Retroactive commencement: 1 January B.E. 2535 (1992-01-01; RD HTML prints 'พ.ศ.2 535' verbatim).",
+              "Issuance date: 5 March B.E. 2535 (1992-03-05)."
+            ],
+            "linked_amendment_notes": []
+          }
+        }
+      ]
+    },
+    {
+      "work_id": "subreg.th.rd.dg_vat.181",
+      "instrument_name_th": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 181)",
+      "instrument_name_en": "Notification of the Director-General of the Revenue Department on Value Added Tax (No. 181)",
+      "source_classification": "official_rd_webpage_transcription",
+      "gazette_scan_verified": true,
+      "is_consolidated_derived": false,
+      "draft_or_enacted_status": "ENACTED_ORIGINAL",
+      "version_id": "ver.th.rd.dg_vat.181.v2_proposed_ext1",
+      "supersedes_version_ids": [
+        "ver.th.rd.dg_vat.181.v1"
+      ],
+      "extraction_id": "ext.b02.slice2.subreg_th_rd_dg_vat_181.v2_ext1",
+      "artifact_id": "art.b02.slice2.subreg_th_rd_dg_vat_181.html",
+      "official_url": "https://www.rd.go.th/44671.html",
+      "secondary_official_urls": [
+        "https://www.rd.go.th/fileadmin/user_upload/kormor/newlaw/dgvat181.pdf"
+      ],
+      "official_file_sha256": "342e1ccb6676bd03e849c9ca65a22b29a15ea13661b602718173018636717344",
+      "official_file_bytes": 37274,
+      "cleaned_extracted_text_sha256": "3a0b6654a7217f2e4e24a865ad2730497d5599c36ab29d2cec339ebed0acd441",
+      "cleaned_extracted_text_bytes": 4856,
+      "dates": {
+        "signed_date": "2011-03-29",
+        "gazette_publication_date": "2011-05-11",
+        "gazette_publication_status": "verified_gazette_pdf",
+        "effective_from": "2011-03-29",
+        "effective_to": null,
+        "commencement_clause_summary": "rd_44671.html Clause 2 (Legal-approved 2011-03-29); Gazette PDF dgvat181.pdf Clause 2 difference recorded separately",
+        "raw_date_text": "ประกาศ ณ วันที่ 29 มีนาคม พ.ศ. 2554 | ใช้บังคับ 29 มีนาคม พ.ศ. 2554 | ราชกิจจาฯ ๑๑ พฤษภาคม ๒๕๕๔ (ราชกิจจานุเบกษา เล่ม ๑๒๘ ตอนพิเศษ ๕๔ ง หน้า ๕๑ — dgvat181.pdf)",
+        "royal_gazette_ref": "ราชกิจจานุเบกษา เล่ม ๑๒๘ ตอนพิเศษ ๕๔ ง หน้า ๕๑ วันที่ ๑๑ พฤษภาคม ๒๕๕๔"
+      },
+      "gazette_wording_comparison": {
+        "gazette_pdf_url": "https://www.rd.go.th/fileadmin/user_upload/kormor/newlaw/dgvat181.pdf",
+        "gazette_pdf_sha256": "46ec2e9cec55f60abda17b46b213aae87e09980f5936f202433eebde047487df",
+        "gazette_publication_date": "2011-05-11",
+        "html_clause_2_verbatim": "ข้อ 2 ประกาศนี้ให้ใช้บังคับตั้งแต่วันที่ลงในประกาศนี้เป็นต้นไป",
+        "gazette_clause_2_verbatim": "ข้อ ๒ ประกาศนี้ให้ใช้บังคับตั้งแต่วันประกาศเป็นต้นไป",
+        "wording_difference_note": "HTML (https://www.rd.go.th/44671.html) prints \"ข้อ 2 ประกาศนี้ให้ใช้บังคับตั้งแต่วันที่ลงในประกาศนี้เป็นต้นไป\" whereas Royal Gazette PDF (https://www.rd.go.th/fileadmin/user_upload/kormor/newlaw/dgvat181.pdf, published 2011-05-11, ราชกิจจานุเบกษา เล่ม ๑๒๘ ตอนพิเศษ ๕๔ ง หน้า ๕๑ วันที่ ๑๑ พฤษภาคม ๒๕๕๔) prints \"ข้อ ๒ ประกาศนี้ให้ใช้บังคับตั้งแต่วันประกาศเป็นต้นไป\". Legal-approved effective date is 2011-03-29; HTML is official_rd_webpage_transcription and NOT a verbatim Gazette copy.",
+        "html_is_verbatim_gazette_copy": false
+      },
+      "passages": [
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_181.title_and_preamble",
+          "clause_key": "title_and_preamble",
+          "chunk_index": 1,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 181)",
+            "ชื่อเรื่องและบทอาศัยอำนาจ"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 181) > ชื่อเรื่องและบทอาศัยอำนาจ",
+          "exact_text": "ประกาศอธิบดีกรมสรรพากร\nเกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 181)\nเรื่อง กำหนดประเภท หลักเกณฑ์ วิธีการ และเงื่อนไขกรณีการให้บริการที่กระทำ\nในราชอาณาจักรและได้มีการใช้บริการนั้นในต่างประเทศ\nตามมาตรา 80/1 (2) แห่งประมวลรัษฎากร\n-------------------------------------\nอาศัยอำนาจตามความในมาตรา 80/1 (2) แห่งประมวลรัษฎากร ซึ่งแก้ไขเพิ่มเติมโดยพระราชบัญญัติแก้ไขเพิ่มเติมประมวลรัษฎากร (ฉบับที่ 30) พ.ศ. 2534 อธิบดีกรมสรรพากรกำหนดประเภท หลักเกณฑ์ วิธีการ และเงื่อนไขกรณีการให้บริการที่กระทำในราชอาณาจักรและได้มีการใช้บริการนั้นในต่างประเทศ ตามมาตรา 80/1 (2) แห่งประมวลรัษฎากร ดังต่อไปนี้",
+          "exact_text_utf8_bytes": 1512,
+          "exact_text_sha256": "83da8a6c0870ea1e57b27acfecc88b3847f812cc256b751b91f29824653af16b",
+          "effective_from": "2011-03-29",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 181) (ข้อ 1–2)",
+            "governing_lead_in": null,
+            "conditions_and_exceptions": [
+              "Issued under Revenue Code §80/1(2) amending DG VAT No. 105 ข้อ 2(1)."
+            ],
+            "linked_amendment_notes": []
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_181.clause_1",
+          "clause_key": "clause_1",
+          "chunk_index": 2,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 181)",
+            "ข้อ 1 (แก้ไขแทนที่ ข้อ 2(1) ของประกาศอธิบดีฯ ฉบับที่ 105)"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 181) > ข้อ 1 (แก้ไขแทนที่ ข้อ 2(1) ของประกาศอธิบดีฯ ฉบับที่ 105)",
+          "exact_text": "ข้อ 1 ให้ยกเลิกความใน (1) ของข้อ 2 ของประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) เรื่อง กำหนดประเภท หลักเกณฑ์ วิธีการ และเงื่อนไขกรณีการให้บริการที่กระทำในราชอาณาจักรและได้มีการใช้บริการนั้นในต่างประเทศ ตามมาตรา 80/1 (2) แห่งประมวลรัษฎากร ลงวันที่ 12 กรกฎาคม พ.ศ. 2543 ซึ่งแก้ไขเพิ่มเติมโดยประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 122) เรื่อง กำหนดประเภท หลักเกณฑ์ วิธีการ และเงื่อนไขกรณีการให้บริการที่กระทำในราชอาณาจักรและได้มีการใช้บริการนั้นในต่างประเทศ ตามมาตรา 80/1 (2) แห่งประมวลรัษฎากร ลงวันที่ 15 มกราคม พ.ศ. 2545 และให้ใช้ความต่อไปนี้แทน\n(1) การให้บริการที่กระทำในราชอาณาจักรแก่ผู้รับบริการในต่างประเทศ และได้มีการใช้บริการนั้น ในต่างประเทศ\nกรณีการให้บริการตามวรรคหนึ่งซึ่งมีการใช้บริการบางส่วนในราชอาณาจักรด้วย ให้ผู้ประกอบการจดทะเบียนเสียภาษีมูลค่าเพิ่มในอัตราร้อยละ 0 ตามมาตรา 80/1 แห่งประมวลรัษฎากร เฉพาะส่วนที่ได้มีการใช้บริการนั้นในต่างประเทศ\nการให้บริการตามวรรคหนึ่งและวรรคสอง หมายความว่า การกระทำใด ๆ อันอาจหาประโยชน์อันมีมูลค่าซึ่งมิใช่เป็นการขายสินค้า แต่ไม่รวมถึงการให้บริการจัดนำเที่ยวในต่างประเทศ",
+          "exact_text_utf8_bytes": 2942,
+          "exact_text_sha256": "a0a7539382ca7da19f6c9f63afa30cd84ad0491e1cb8af7e258e021335e1b039",
+          "effective_from": "2011-03-29",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 181) > ข้อ 1",
+            "governing_lead_in": "อาศัยอำนาจตามความในมาตรา 80/1 (2) แห่งประมวลรัษฎากร ซึ่งแก้ไขเพิ่มเติมโดยพระราชบัญญัติแก้ไขเพิ่มเติมประมวลรัษฎากร (ฉบับที่ 30) พ.ศ. 2534 อธิบดีกรมสรรพากรกำหนดประเภท หลักเกณฑ์ วิธีการ และเงื่อนไขกรณีการให้บริการที่กระทำในราชอาณาจักรและได้มีการใช้บริการนั้นในต่างประเทศ ตามมาตรา 80/1 (2) แห่งประมวลรัษฎากร ดังต่อไปนี้",
+            "conditions_and_exceptions": [
+              "Preserves complete substituting text of ข้อ 2(1) across all 3 paragraphs in a single clause chunk (fixing Batch 1 v1 mid-clause split).",
+              "Includes partial-use-in-Thailand allocation rule (0% only for the portion used abroad) and outbound tour exclusion.",
+              "Contains scope-limiting condition ('เฉพาะ...').",
+              "Contains express exclusion ('แต่ไม่รวมถึง')."
+            ],
+            "linked_amendment_notes": []
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_181.clause_2_and_issuance",
+          "clause_key": "clause_2_and_issuance",
+          "chunk_index": 3,
+          "statement_role": "statutory_text",
+          "raw_source_role": "commencement_and_issuance",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 181)",
+            "ข้อ 2 (วันใช้บังคับ) และวันประกาศ"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 181) > ข้อ 2 (วันใช้บังคับ) และวันประกาศ",
+          "exact_text": "ข้อ 2 ประกาศนี้ให้ใช้บังคับตั้งแต่วันที่ลงในประกาศนี้เป็นต้นไป\nประกาศ ณ วันที่ 29 มีนาคม พ.ศ. 2554\nสาธิต รังคสิริ\n(นายสาธิต รังคสิริ)\nอธิบดีกรมสรรพากร",
+          "exact_text_utf8_bytes": 400,
+          "exact_text_sha256": "28fb5943212a2cd0e593ae2da02a51280bef0ac77a1f423a702b0ae1698402fb",
+          "effective_from": "2011-03-29",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 181) (ข้อ 1–2)",
+            "governing_lead_in": null,
+            "conditions_and_exceptions": [
+              "HTML transcription rd_44671.html states 'ข้อ 2 ประกาศนี้ให้ใช้บังคับตั้งแต่วันที่ลงในประกาศนี้เป็นต้นไป' (Legal-approved effective date: 2011-03-29; signed 2011-03-29).",
+              "Official Royal Gazette PDF dgvat181.pdf (เล่ม ๑๒๘ ตอนพิเศษ ๕๔ ง หน้า ๕๑, published 2011-05-11) states 'ข้อ ๒ ประกาศนี้ให้ใช้บังคับตั้งแต่วันประกาศเป็นต้นไป' — HTML is official_rd_webpage_transcription, NEVER a verbatim Gazette copy."
+            ],
+            "linked_amendment_notes": []
+          }
+        }
+      ]
+    },
+    {
+      "work_id": "subreg.th.rd.dg_vat.105",
+      "instrument_name_th": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร",
+      "instrument_name_en": "Notification of the Director-General of the Revenue Department on Value Added Tax (No. 105) — Official RD Consolidated Text",
+      "source_classification": "official_rd_consolidated_text",
+      "gazette_scan_verified": false,
+      "is_consolidated_derived": true,
+      "draft_or_enacted_status": "CONSOLIDATED_DERIVED",
+      "version_id": "ver.th.rd.dg_vat.105.v2_proposed_ext1",
+      "supersedes_version_ids": [
+        "ver.th.rd.dg_vat.105.v1"
+      ],
+      "extraction_id": "ext.b02.slice2.subreg_th_rd_dg_vat_105.v2_ext1",
+      "artifact_id": "art.b02.slice2.subreg_th_rd_dg_vat_105.html",
+      "official_url": "https://www.rd.go.th/3288.html",
+      "official_file_sha256": "0b8fd8edbd4212374148942c771788d1ce13465ab9b3a189ef11cb136d1369bd",
+      "official_file_bytes": 46439,
+      "cleaned_extracted_text_sha256": "1b5ebd5e77e222a2b06e2ceb86520bddd2cd8fb3348b2a0c56024558a4f46fb7",
+      "cleaned_extracted_text_bytes": 13054,
+      "dates": {
+        "signed_date": "2000-07-12",
+        "gazette_publication_date": null,
+        "gazette_publication_status": "unverified",
+        "effective_from": "2000-08-01",
+        "effective_to": null,
+        "commencement_clause_summary": "rd_3288.html (original commencement 2000-08-01; inline notes for DG VAT 122 on Clauses 2(4) & 4 from 2002-01-01, and DG VAT 181 on Clause 2(1) from 2011-03-29)",
+        "raw_date_text": "ประกาศ ณ วันที่ 12 กรกฎาคม พ.ศ. 2543 (ฉบับเดิม) | ใช้บังคับ ฉบับเดิม 1 สิงหาคม พ.ศ. 2543 (ข้อ 2(4) และ ข้อ 4 แก้ไขโดย ฉบับที่ 122 ตั้งแต่ 1 มกราคม พ.ศ. 2545; ข้อ 2(1) แก้ไขโดย ฉบับที่ 181 ตั้งแต่ 29 มีนาคม พ.ศ. 2554)",
+        "royal_gazette_ref": null
+      },
+      "gazette_wording_comparison": null,
+      "passages": [
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_105.title_and_preamble",
+          "clause_key": "title_and_preamble",
+          "chunk_index": 1,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร",
+            "ชื่อเรื่องและบทอาศัยอำนาจ"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร > ชื่อเรื่องและบทอาศัยอำนาจ",
+          "exact_text": "ประกาศอธิบดีกรมสรรพากร\nเกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105)\nเรื่อง กำหนดประเภท หลักเกณฑ์ วิธีการ และเงื่อนไขกรณีการให้บริการที่ กระทำในราชอาณาจักรและได้มีการใช้บริการนั้นในต่างประเทศ ตาม มาตรา 80/1(2) แห่งประมวลรัษฎากร\n---------------------------------------------\nอาศัยอำนาจตามความในมาตรา 80/1(2) แห่งประมวลรัษฎากร ซึ่งแก้ไข เพิ่มเติมโดยพระราชบัญญัติแก้ไขเพิ่มเติมประมวลรัษฎากร (ฉบับที่ 30) พ.ศ.2534 อธิบดี กรมสรรพากรกำหนดประเภท หลักเกณฑ์ วิธีการ และเงื่อนไขกรณีการให้บริการที่กระทำ ในราชอาณาจักรและได้มีการใช้บริการนั้นในต่างประเทศ ดังต่อไปนี้",
+          "exact_text_utf8_bytes": 1435,
+          "exact_text_sha256": "4b7e7128c662985946766128a38fcff0d52d375a953411856067171c2a210939",
+          "effective_from": "2011-03-29",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร (ข้อ 1–4 ฉบับประมวล)",
+            "governing_lead_in": null,
+            "conditions_and_exceptions": [
+              "Official RD consolidated text incorporating amendments by DG VAT No. 122 (2002-01-01) and DG VAT No. 181 (2011-03-29)."
+            ],
+            "linked_amendment_notes": []
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_105.clause_1",
+          "clause_key": "clause_1",
+          "chunk_index": 2,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร",
+            "ข้อ 1 (ยกเลิกประกาศอธิบดีฯ ฉบับที่ 15 และฉบับที่ 86)"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร > ข้อ 1 (ยกเลิกประกาศอธิบดีฯ ฉบับที่ 15 และฉบับที่ 86)",
+          "exact_text": "ข้อ 1 ให้ยกเลิกประกาศอธิบดีกรมสรรพากรเกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 15) เรื่อง กำหนดประเภท หลักเกณฑ์ วิธีการ และเงื่อนไขกรณีการให้บริการที่กระทำ ในราชอาณาจักรและได้มีการใช้บริการนั้นในต่างประเทศ ตามมาตรา 80/1(2) แห่ง ประมวลรัษฎากร ลงวันที่ 27 ธันวาคม พ.ศ.2534 ซึ่งแก้ไขเพิ่มเติมโดยประกาศอธิบดี กรมสรรพากรเกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 86) เรื่อง กำหนดประเภท หลักเกณฑ์ วิธีการ และเงื่อนไขกรณีการให้บริการที่กระทำในราชอาณาจักรและได้มีการใช้บริการนั้น ในต่างประเทศ ตามมาตรา 80/1(2) แห่งประมวลรัษฎากร ลงวันที่ 12 กุมภาพันธ์ พ.ศ. 2542",
+          "exact_text_utf8_bytes": 1455,
+          "exact_text_sha256": "07b524cb7961273877b902e3eb3263bdab2f2a5dc523d81a60c55267a84d8f0c",
+          "effective_from": "2011-03-29",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร > ข้อ 1",
+            "governing_lead_in": "อาศัยอำนาจตามความในมาตรา 80/1(2) แห่งประมวลรัษฎากร ซึ่งแก้ไข เพิ่มเติมโดยพระราชบัญญัติแก้ไขเพิ่มเติมประมวลรัษฎากร (ฉบับที่ 30) พ.ศ.2534 อธิบดี กรมสรรพากรกำหนดประเภท หลักเกณฑ์ วิธีการ และเงื่อนไขกรณีการให้บริการที่กระทำ ในราชอาณาจักรและได้มีการใช้บริการนั้นในต่างประเทศ ดังต่อไปนี้",
+            "conditions_and_exceptions": [],
+            "linked_amendment_notes": []
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_105.clause_2_chapeau_and_item_1",
+          "clause_key": "clause_2_chapeau_and_item_1",
+          "chunk_index": 3,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร",
+            "ข้อ 2 วรรคนำ และ (1) (แก้ไขเพิ่มเติมโดย ฉบับที่ 181)"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร > ข้อ 2 วรรคนำ และ (1) (แก้ไขเพิ่มเติมโดย ฉบับที่ 181)",
+          "exact_text": "ข้อ 2 กำหนดให้การประกอบกิจการดังต่อไปนี้ เป็นการให้บริการที่กระทำในราชอาณาจักรและได้มีการใช้บริการนั้นในต่างประเทศ ตามมาตรา 80/1(2) แห่ง ประมวลรัษฎากร\n(1) การให้บริการที่กระทำในราชอาณาจักรแก่ผู้รับบริการในต่างประเทศ และได้มีการใช้บริการนั้น ในต่างประเทศ\nกรณีการให้บริการตามวรรคหนึ่งซึ่งมีการใช้บริการบางส่วนในราชอาณาจักรด้วย ให้ผู้ประกอบการจดทะเบียนเสียภาษีมูลค่าเพิ่มในอัตราร้อยละ 0 ตามมาตรา 80/1 แห่งประมวลรัษฎากร เฉพาะส่วนที่ได้มีการใช้บริการนั้นในต่างประเทศ\nการให้บริการตามวรรคหนึ่งและวรรคสอง หมายความว่า การกระทำใด ๆ อันอาจหาประโยชน์อันมีมูลค่าซึ่งมิใช่เป็นการขายสินค้า แต่ไม่รวมถึงการให้บริการจัดนำเที่ยวในต่างประเทศ\n(แก้ไขเพิ่มเติมโดยประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 181) ใช้บังคับตั้งแต่วันที่ 29 มีนาคม พ.ศ. 2554 เป็นต้นไป)",
+          "exact_text_utf8_bytes": 2142,
+          "exact_text_sha256": "ec013c334b697f60b8fff0296b9c9b0fd15731fff8971e75864d5ad74c11d276",
+          "effective_from": "2011-03-29",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": true,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร > ข้อ 2 > (1)",
+            "governing_lead_in": "อาศัยอำนาจตามความในมาตรา 80/1(2) แห่งประมวลรัษฎากร ซึ่งแก้ไข เพิ่มเติมโดยพระราชบัญญัติแก้ไขเพิ่มเติมประมวลรัษฎากร (ฉบับที่ 30) พ.ศ.2534 อธิบดี กรมสรรพากรกำหนดประเภท หลักเกณฑ์ วิธีการ และเงื่อนไขกรณีการให้บริการที่กระทำ ในราชอาณาจักรและได้มีการใช้บริการนั้นในต่างประเทศ ดังต่อไปนี้",
+            "conditions_and_exceptions": [
+              "ข้อ 3 (เงื่อนไขประกอบข้อ 2): การประกอบกิจการตามข้อ 2 ต้องมีหลักฐานแสดงการชำระราคาค่าบริการตามใบแจ้งหนี้ (Invoice) ในนามของผู้ประกอบการจดทะเบียน เว้นแต่กรณีให้บริการโดยไม่มีค่าตอบแทน",
+              "Inline amendment note for DG VAT No. 181 (effective 29 March B.E. 2554 / 2011-03-29) kept bound to ข้อ 2(1) — never orphaned.",
+              "Pre-2011 historical wording of ข้อ 2(1) is NOT established by this consolidated HTML page (Needs evidence).",
+              "Contains scope-limiting condition ('เฉพาะ...').",
+              "Contains express exclusion ('แต่ไม่รวมถึง')."
+            ],
+            "linked_amendment_notes": [
+              "(แก้ไขเพิ่มเติมโดยประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 181) ใช้บังคับตั้งแต่วันที่ 29 มีนาคม พ.ศ. 2554 เป็นต้นไป)"
+            ]
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_105.clause_2_item_2",
+          "clause_key": "clause_2_item_2",
+          "chunk_index": 4,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร",
+            "ข้อ 2(2) (ต่อเรือ/ซ่อมแซมอากาศยานหรือเรือเดินทะเล และ (ก)–(ค))"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร > ข้อ 2(2) (ต่อเรือ/ซ่อมแซมอากาศยานหรือเรือเดินทะเล และ (ก)–(ค))",
+          "exact_text": "(2) การให้บริการต่อเรือเดินทะเล การให้บริการซ่อมแซมอากาศยานหรือเรือเดินทะเลที่กระทำในราชอาณาจักร โดยผู้รับบริการต้องเป็นผู้ประกอบกิจการให้บริการขนส่งระหว่างประเทศโดยอากาศยานหรือเรือเดินทะเล ทั้งนี้ ไม่ว่าผู้รับบริการดังกล่าวจะเป็นนิติบุคคลที่จัดตั้งขึ้นตามกฎหมายไทยหรือนิติบุคคลที่จัดตั้งขึ้นตามกฎหมายของต่างประเทศ\nผู้รับบริการตามวรรคหนึ่ง ต้องประกอบกิจการให้บริการขนส่ง ระหว่างประเทศ ดังต่อไปนี้\n(ก) ให้บริการรับขนคนโดยสารหรือรับขนสินค้าระหว่างประเทศ โดยไม่ผ่านประเทศไทย\n(ข) ให้บริการรับขนคนโดยสารหรือรับขนสินค้าระหว่างประเทศ โดยผ่านประเทศไทยด้วย\n(ค) ให้บริการรับขนคนโดยสารหรือรับขนสินค้าระหว่างประเทศ และมีการรับขนคนโดยสารหรือรับขนสินค้าภายในประเทศไทยด้วย",
+          "exact_text_utf8_bytes": 1917,
+          "exact_text_sha256": "d6b7c3cb9175418598956ae06436bb49944a7ca2d9f23e9598322328f1aa7d4e",
+          "effective_from": "2011-03-29",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร > ข้อ 2 > (2)",
+            "governing_lead_in": "ข้อ 2 กำหนดให้การประกอบกิจการดังต่อไปนี้ เป็นการให้บริการที่กระทำในราชอาณาจักรและได้มีการใช้บริการนั้นในต่างประเทศ ตามมาตรา 80/1(2) แห่ง ประมวลรัษฎากร",
+            "conditions_and_exceptions": [
+              "ข้อ 3 (เงื่อนไขประกอบข้อ 2): การประกอบกิจการตามข้อ 2 ต้องมีหลักฐานแสดงการชำระราคาค่าบริการตามใบแจ้งหนี้ (Invoice) ในนามของผู้ประกอบการจดทะเบียน เว้นแต่กรณีให้บริการโดยไม่มีค่าตอบแทน",
+              "Contains qualifying proviso ('ทั้งนี้')."
+            ],
+            "linked_amendment_notes": []
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_105.clause_2_item_3",
+          "clause_key": "clause_2_item_3",
+          "chunk_index": 5,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร",
+            "ข้อ 2(3) (การให้บริการรับประกันวินาศภัยสำหรับทรัพย์สินในต่างประเทศหรือสินค้าส่งออก)"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร > ข้อ 2(3) (การให้บริการรับประกันวินาศภัยสำหรับทรัพย์สินในต่างประเทศหรือสินค้าส่งออก)",
+          "exact_text": "(3) การให้บริการรับประกันวินาศภัยตามกฎหมายว่าด้วยการประกันวินาศภัยโดยผู้ประกอบการจดทะเบียน สำหรับทรัพย์สินในต่างประเทศ หรือสำหรับสินค้า ที่ได้ส่งออกนอกราชอาณาจักร",
+          "exact_text_utf8_bytes": 472,
+          "exact_text_sha256": "105bce6f47b50694a13b8180dac52a544e1aa023b759fa8712c2155f097bde8c",
+          "effective_from": "2011-03-29",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร > ข้อ 2 > (3)",
+            "governing_lead_in": "ข้อ 2 กำหนดให้การประกอบกิจการดังต่อไปนี้ เป็นการให้บริการที่กระทำในราชอาณาจักรและได้มีการใช้บริการนั้นในต่างประเทศ ตามมาตรา 80/1(2) แห่ง ประมวลรัษฎากร",
+            "conditions_and_exceptions": [
+              "ข้อ 3 (เงื่อนไขประกอบข้อ 2): การประกอบกิจการตามข้อ 2 ต้องมีหลักฐานแสดงการชำระราคาค่าบริการตามใบแจ้งหนี้ (Invoice) ในนามของผู้ประกอบการจดทะเบียน เว้นแต่กรณีให้บริการโดยไม่มีค่าตอบแทน",
+              "Remediates Batch 1 v1 ORPHANED_SUBITEM_CHUNK_NO_CHAPEAU on psg.ce5947ca68bf26 by attaching governing ข้อ 2 chapeau and ข้อ 3 payment-evidence condition in separate retrieval_context while preserving exact verbatim span."
+            ],
+            "linked_amendment_notes": []
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_105.clause_2_item_4",
+          "clause_key": "clause_2_item_4",
+          "chunk_index": 6,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร",
+            "ข้อ 2(4) (การให้บริการในราชอาณาจักร/เขตปลอดอากรเพื่อผลิตสินค้าส่งออก — แก้ไขเพิ่มเติมโดย ฉบับที่ 122)"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร > ข้อ 2(4) (การให้บริการในราชอาณาจักร/เขตปลอดอากรเพื่อผลิตสินค้าส่งออก — แก้ไขเพิ่มเติมโดย ฉบับที่ 122)",
+          "exact_text": "(4) การให้บริการที่กระทำในราชอาณาจักรเพื่อใช้ผลิตสินค้าในเขตปลอดอากรเพื่อส่งออกและการให้บริการที่กระทำในเขตปลอดอากรเพื่อใช้ผลิตสินค้าเพื่อส่งออกโดยผู้ประกอบการจดทะเบียน\nการให้บริการตามวรรคหนึ่ง หมายความว่า การให้บริการที่กระทำต่อตัวสินค้าและมีการส่งออกสินค้านั้นหรือการให้บริการที่ก่อให้เกิดสินค้าที่มีรูปร่างเพื่อผู้รับบริการในเขตปลอดอากรนำไปใช้ผลิตสินค้าเพื่อส่งออก เช่น การรับจ้างแกะสลักบานประตู การรับจ้างทำน้ำยาเคลือบประตู หรือการให้บริการรับจ้างทำส่วนประกอบ อุปกรณ์ เพื่อผู้รับบริการในเขตปลอดอากรนำไปใช้ผลิตสินค้าเพื่อส่งออก\n(แก้ไขเพิ่มเติมโดยประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 122) ใช้บังคับ 1 มกราคม 2545 เป็นต้นไป)",
+          "exact_text_utf8_bytes": 1871,
+          "exact_text_sha256": "04691879418aa0a56cc3489cd9fc36101328319992ce57f52cc03338783f63e2",
+          "effective_from": "2011-03-29",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": true,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร > ข้อ 2 > (4)",
+            "governing_lead_in": "ข้อ 2 กำหนดให้การประกอบกิจการดังต่อไปนี้ เป็นการให้บริการที่กระทำในราชอาณาจักรและได้มีการใช้บริการนั้นในต่างประเทศ ตามมาตรา 80/1(2) แห่ง ประมวลรัษฎากร",
+            "conditions_and_exceptions": [
+              "ข้อ 3 (เงื่อนไขประกอบข้อ 2): การประกอบกิจการตามข้อ 2 ต้องมีหลักฐานแสดงการชำระราคาค่าบริการตามใบแจ้งหนี้ (Invoice) ในนามของผู้ประกอบการจดทะเบียน เว้นแต่กรณีให้บริการโดยไม่มีค่าตอบแทน",
+              "Subject also to ข้อ 4 customs / IEAT compliance procedures.",
+              "Inline amendment note for DG VAT No. 122 (effective 1 January B.E. 2545 / 2002-01-01) kept bound to ข้อ 2(4) — never orphaned."
+            ],
+            "linked_amendment_notes": [
+              "(แก้ไขเพิ่มเติมโดยประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 122) ใช้บังคับ 1 มกราคม 2545 เป็นต้นไป)"
+            ]
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_105.clause_3",
+          "clause_key": "clause_3",
+          "chunk_index": 7,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร",
+            "ข้อ 3 (หลักฐานแสดงการชำระราคาค่าบริการและข้อยกเว้นกรณีไม่มีค่าตอบแทน)"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร > ข้อ 3 (หลักฐานแสดงการชำระราคาค่าบริการและข้อยกเว้นกรณีไม่มีค่าตอบแทน)",
+          "exact_text": "ข้อ 3 การประกอบกิจการตามข้อ 2 ต้องมีหลักฐานแสดงการชำระราคา ค่าบริการตามใบแจ้งหนี้ (Invoice) ในนามของผู้ประกอบการจดทะเบียน เช่น หลักฐาน การเปิด L/C (Letter of Credit) หลักฐานการจัดทำ T/T (Telex Transfer) หรือ T/P (Term of Payment) เอกสารใบเสร็จรับเงิน หลักฐานการรับชำระเงิน ตาม L/C (Letter of Credit) หรือ Bank Statement เอกสารที่ระบุว่านำเงิน เข้าบัญชีธนาคารโดยใช้สมุดคู่ฝาก เอกสารการโอนเงินเข้าบัญชีธนาคารโดยไม่มีสมุดคู่ฝาก หลักฐานการรับชำระเงินตามบัตรเครดิต การใช้ E-money หรือ E-cash เว้นแต่ กรณีผู้ประกอบการจดทะเบียนให้บริการโดยไม่มีค่าตอบแทนก็ไม่จำต้องมีหลักฐานแสดงการชำระราคาค่าบริการ",
+          "exact_text_utf8_bytes": 1462,
+          "exact_text_sha256": "5afe6d6fff2f27486135ea8521c12e23223b25113b07dee386059b09cbbd6de7",
+          "effective_from": "2011-03-29",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร > ข้อ 3",
+            "governing_lead_in": "อาศัยอำนาจตามความในมาตรา 80/1(2) แห่งประมวลรัษฎากร ซึ่งแก้ไข เพิ่มเติมโดยพระราชบัญญัติแก้ไขเพิ่มเติมประมวลรัษฎากร (ฉบับที่ 30) พ.ศ.2534 อธิบดี กรมสรรพากรกำหนดประเภท หลักเกณฑ์ วิธีการ และเงื่อนไขกรณีการให้บริการที่กระทำ ในราชอาณาจักรและได้มีการใช้บริการนั้นในต่างประเทศ ดังต่อไปนี้",
+            "conditions_and_exceptions": [
+              "Contains explicit statutory exception clause ('เว้นแต่').",
+              "Imposes mandatory documentary/procedural compliance condition."
+            ],
+            "linked_amendment_notes": []
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_105.clause_4",
+          "clause_key": "clause_4",
+          "chunk_index": 8,
+          "statement_role": "statutory_text",
+          "raw_source_role": "statutory_text",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร",
+            "ข้อ 4 (หลักเกณฑ์ศุลกากร/กนอ. สำหรับกิจการตามข้อ 2(4) — แก้ไขเพิ่มเติมโดย ฉบับที่ 122)"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร > ข้อ 4 (หลักเกณฑ์ศุลกากร/กนอ. สำหรับกิจการตามข้อ 2(4) — แก้ไขเพิ่มเติมโดย ฉบับที่ 122)",
+          "exact_text": "ข้อ 4 การประกอบกิจการตามข้อ 2(4) กรณีการให้บริการที่กระทำใน ราชอาณาจักรที่ก่อให้เกิดสินค้าที่มีรูปร่างเพื่อผู้รับบริการในเขตปลอดอากรนำไปใช้ผลิตสินค้าเพื่อส่งออก ผู้ประกอบการจดทะเบียนจะต้องดำเนินการให้เป็นไปตามแบบ หลักเกณฑ์ วิธีการ และเงื่อนไขตามกฎหมายว่าด้วยศุลกากร และกรณีการให้บริการที่กระทำในเขตปลอดอากรที่ ก่อให้เกิดสินค้าที่มีรูปร่างเพื่อผู้รับบริการในเขตปลอดอากรนำไปใช้ผลิตสินค้าเพื่อส่งออก ผู้ประกอบการจดทะเบียนจะต้องดำเนินการให้เป็นไปตามแบบ หลักเกณฑ์ วิธีการ และเงื่อนไขตามกฎหมายว่าด้วยศุลกากรหรือตามกฎหมายว่าด้วยการนิคมอุตสาหกรรมแห่งประเทศไทย\n(แก้ไขเพิ่มเติมโดยประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 122) ใช้บังคับ 1 มกราคม 2545 เป็นต้นไป)",
+          "exact_text_utf8_bytes": 1920,
+          "exact_text_sha256": "22507a0127d657b7f61a795343ff8404d859ac695b2bb517ce38ac9924960473",
+          "effective_from": "2011-03-29",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": true,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร > ข้อ 4",
+            "governing_lead_in": "อาศัยอำนาจตามความในมาตรา 80/1(2) แห่งประมวลรัษฎากร ซึ่งแก้ไข เพิ่มเติมโดยพระราชบัญญัติแก้ไขเพิ่มเติมประมวลรัษฎากร (ฉบับที่ 30) พ.ศ.2534 อธิบดี กรมสรรพากรกำหนดประเภท หลักเกณฑ์ วิธีการ และเงื่อนไขกรณีการให้บริการที่กระทำ ในราชอาณาจักรและได้มีการใช้บริการนั้นในต่างประเทศ ดังต่อไปนี้",
+            "conditions_and_exceptions": [
+              "Inline amendment note for DG VAT No. 122 (effective 1 January B.E. 2545 / 2002-01-01) kept bound to ข้อ 4 — never orphaned.",
+              "Imposes mandatory documentary/procedural compliance condition."
+            ],
+            "linked_amendment_notes": [
+              "(แก้ไขเพิ่มเติมโดยประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 122) ใช้บังคับ 1 มกราคม 2545 เป็นต้นไป)"
+            ]
+          }
+        },
+        {
+          "passage_id": "psg.b02.ext1.subreg_th_rd_dg_vat_105.commencement_and_issuance",
+          "clause_key": "commencement_and_issuance",
+          "chunk_index": 9,
+          "statement_role": "statutory_text",
+          "raw_source_role": "commencement_and_issuance",
+          "structural_path": [
+            "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร",
+            "บทบัญญัติวันใช้บังคับเดิมและวันประกาศเดิม"
+          ],
+          "contextualized_header": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร > บทบัญญัติวันใช้บังคับเดิมและวันประกาศเดิม",
+          "exact_text": "ประกาศนี้ให้ใช้บังคับตั้งแต่วันที่ 1 สิงหาคม พ.ศ. 2543 เป็นต้นไป\nประกาศ ณ วันที่ 12 กรกฎาคม พ.ศ. 2543\nร้อยเอกสุชาติ เชาว์วิศิษฐ\nอธิบดีกรมสรรพากร",
+          "exact_text_utf8_bytes": 372,
+          "exact_text_sha256": "1ac39a6468ea6849c8a8d78dc53253f739eee564b746d0be953ec9fc992dba15",
+          "effective_from": "2011-03-29",
+          "effective_to": null,
+          "pre_amendment_wording_excluded": false,
+          "retrieval_context_annotations": {
+            "parent_provision_ref": "ประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 105) — ฉบับประมวลแก้ไขเพิ่มเติมโดยกรมสรรพากร (ข้อ 1–4 ฉบับประมวล)",
+            "governing_lead_in": null,
+            "conditions_and_exceptions": [
+              "Original commencement: 1 August B.E. 2543 (2000-08-01); Original issuance: 12 July B.E. 2543 (2000-07-12).",
+              "STRICTLY DISTINCT from later amendments DG VAT No. 122 (2002-01-01) and DG VAT No. 181 (2011-03-29)."
+            ],
+            "linked_amendment_notes": []
+          }
+        }
+      ]
+    }
+  ]
+}

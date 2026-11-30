@@ -14,6 +14,7 @@ const nextConfig: NextConfig = {
           "./data/knowledge-store-b01-rc2-staging/artifacts/**/*",
           "./data/knowledge-store-b01-rc2-staging/projections/rel.B01.rc8_*",
           "./data/knowledge-store-b01-rc2-staging/reports/B01_*",
+          "./data/knowledge-delta-b02-slice2-v1/**/*",
         ],
       }
     : undefined,

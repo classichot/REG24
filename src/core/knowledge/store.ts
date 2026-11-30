@@ -17,6 +17,14 @@ import * as os from "node:os";
 import * as zlib from "node:zlib";
 import { sha256Bytes } from "./identity";
 import {
+  buildOverlaidCanonicalState,
+  isDeltaOverlayApplicableToState,
+  loadVerifiedB02DeltaPackage,
+  resolveActiveB02DeltaPackageId,
+  type B02DeltaOverlayRuntimeInfo,
+  type LoadedB02DeltaPackage,
+} from "./b02-slice2-delta-overlay";
+import {
   FIXED_BATCH_ORDER,
   type Acceptance,
   type Artifact,
@@ -272,8 +280,20 @@ export class DurableKnowledgeStore {
   private releasePassagesCache = new Map<string, Passage[]>();
   private releaseAssertionsCache = new Map<string, Assertion[]>();
   private writeChain: Promise<void> = Promise.resolve();
+  private readonly explicitDeltaPackageId: string | null | undefined;
+  private readonly customDeltaDir: string | undefined;
+  private cachedDeltaBaseStateRef: CanonicalPersistedState | null = null;
+  private cachedDeltaKey: string | null = null;
+  private cachedOverlaidState: CanonicalPersistedState | null = null;
+  private cachedDeltaInfo: B02DeltaOverlayRuntimeInfo | null = null;
+  private cachedLoadedDelta: LoadedB02DeltaPackage | null = null;
 
-  constructor(customDataDir?: string) {
+  constructor(
+    customDataDir?: string,
+    options?: { deltaPackageId?: string | null; customDeltaDir?: string }
+  ) {
+    this.explicitDeltaPackageId = options?.deltaPackageId;
+    this.customDeltaDir = options?.customDeltaDir;
     const resolved = this.resolveWritableDataDir(customDataDir);
     this.dataDir = resolved.dir;
     this.topologyInfo = resolved.topology;
@@ -820,9 +840,67 @@ export class DurableKnowledgeStore {
     return JSON.parse(fs.readFileSync(targetPath, "utf8")) as T;
   }
 
+  private resolveDeltaOverlay(baseState: CanonicalPersistedState): {
+    effectiveState: CanonicalPersistedState;
+    info: B02DeltaOverlayRuntimeInfo | null;
+    loaded: LoadedB02DeltaPackage | null;
+  } {
+    const activeDeltaId = resolveActiveB02DeltaPackageId(this.explicitDeltaPackageId);
+    const cacheKey = `${activeDeltaId || "none"}::${this.customDeltaDir || ""}`;
+    if (
+      this.cachedDeltaBaseStateRef === baseState &&
+      this.cachedDeltaKey === cacheKey
+    ) {
+      return {
+        effectiveState: this.cachedOverlaidState || baseState,
+        info: this.cachedDeltaInfo,
+        loaded: this.cachedLoadedDelta,
+      };
+    }
+
+    this.cachedDeltaBaseStateRef = baseState;
+    this.cachedDeltaKey = cacheKey;
+    if (!activeDeltaId) {
+      this.cachedOverlaidState = null;
+      this.cachedDeltaInfo = null;
+      this.cachedLoadedDelta = null;
+      return { effectiveState: baseState, info: null, loaded: null };
+    }
+
+    const loaded = loadVerifiedB02DeltaPackage(activeDeltaId, this.customDeltaDir);
+    if (!isDeltaOverlayApplicableToState(baseState, loaded)) {
+      this.cachedOverlaidState = null;
+      this.cachedDeltaInfo = null;
+      this.cachedLoadedDelta = null;
+      return { effectiveState: baseState, info: null, loaded: null };
+    }
+
+    const overlaid = buildOverlaidCanonicalState(baseState, loaded);
+    this.cachedOverlaidState = overlaid.state;
+    this.cachedDeltaInfo = overlaid.info;
+    this.cachedLoadedDelta = loaded;
+    return {
+      effectiveState: overlaid.state,
+      info: overlaid.info,
+      loaded,
+    };
+  }
+
+  /** Returns the raw frozen base CanonicalPersistedState from disk without any runtime delta overlay. */
+  public getBaseStateWithoutDelta(): CanonicalPersistedState {
+    return this.loadFromDisk();
+  }
+
+  /** Returns active Batch 2 versioned delta overlay metadata when enabled and applicable, else null. */
+  public getActiveDeltaOverlayInfo(): B02DeltaOverlayRuntimeInfo | null {
+    const baseState = this.loadFromDisk();
+    return this.resolveDeltaOverlay(baseState).info;
+  }
+
   // Read helpers (reload latest disk state for cross-instance consistency)
   public getState(): CanonicalPersistedState {
-    return this.loadFromDisk();
+    const baseState = this.loadFromDisk();
+    return this.resolveDeltaOverlay(baseState).effectiveState;
   }
 
   public getCrosswalkTarget(legacyId: string): string | undefined {
@@ -885,12 +963,11 @@ export class DurableKnowledgeStore {
     return allowedReleases;
   }
 
-  public getPassagesForRelease(releaseId: string): Passage[] {
-    const st = this.getState();
-    const cacheKey = `${st.store_revision}:${releaseId}`;
-    const hit = this.releasePassagesCache.get(cacheKey);
-    if (hit) return hit;
-
+  private computePassagesForReleaseFromState(
+    st: CanonicalPersistedState,
+    releaseId: string,
+    excludedWorkIds?: ReadonlySet<string> | null
+  ): Passage[] {
     // Cumulative over ancestor chain, hiding earlier dependency stubs once authoritative passages arrive
     // AND hiding any prior version explicitly superseded by a newer verified version in `allowedReleases`
     // (preserves clean rollback when querying the older releaseId directly!).
@@ -910,7 +987,10 @@ export class DurableKnowledgeStore {
       }
     }
     const seenPassageIds = new Set<string>();
-    const res = raw.filter((p) => {
+    return raw.filter((p) => {
+      if (excludedWorkIds && excludedWorkIds.has(p.work_id)) {
+        return false;
+      }
       if (p.extraction_id.startsWith("ext.dep.") && upgradedWorkIds.has(p.work_id)) {
         return false;
       }
@@ -923,19 +1003,44 @@ export class DurableKnowledgeStore {
       seenPassageIds.add(p.passage_id);
       return true;
     });
+  }
+
+  /** Returns release passages strictly from frozen base state (without delta overlay). */
+  public getBasePassagesForRelease(releaseId: string): Passage[] {
+    const baseState = this.getBaseStateWithoutDelta();
+    return this.computePassagesForReleaseFromState(baseState, releaseId, null);
+  }
+
+  public getPassagesForRelease(releaseId: string): Passage[] {
+    const baseState = this.loadFromDisk();
+    const { effectiveState: st, info, loaded } = this.resolveDeltaOverlay(baseState);
+    const cacheKey = `${st.store_revision}:${info?.delta_package_id || "base"}:${releaseId}`;
+    const hit = this.releasePassagesCache.get(cacheKey);
+    if (hit) return hit;
+
+    const res = this.computePassagesForReleaseFromState(
+      st,
+      releaseId,
+      loaded?.excludedWorkIdSet || null
+    );
     this.releasePassagesCache.set(cacheKey, res);
     return res;
   }
 
   public getAcceptedAssertionsForRelease(releaseId: string): Assertion[] {
-    const st = this.getState();
-    const cacheKey = `${st.store_revision}:${releaseId}`;
+    const baseState = this.loadFromDisk();
+    const { effectiveState: st, info, loaded } = this.resolveDeltaOverlay(baseState);
+    const cacheKey = `${st.store_revision}:${info?.delta_package_id || "base"}:${releaseId}`;
     const hit = this.releaseAssertionsCache.get(cacheKey);
     if (hit) return hit;
 
+    const excludedWorks = loaded?.excludedWorkIdSet || null;
     const allowedReleases = this.resolveAllowedReleaseChain(st, releaseId);
     const raw = Object.values(st.assertions).filter(
-      (a) => a.state === "ACCEPTED" && allowedReleases.has(a.release_id)
+      (a) =>
+        a.state === "ACCEPTED" &&
+        allowedReleases.has(a.release_id) &&
+        (!excludedWorks || (!excludedWorks.has(a.subject) && !excludedWorks.has(a.object)))
     );
     const supersededAssertionIds = new Set<string>();
     for (const a of raw) {

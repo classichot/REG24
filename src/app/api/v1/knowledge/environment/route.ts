@@ -31,6 +31,7 @@ export async function GET(req: Request) {
     // serverless containers execute identically and matter-scoped attachments stay strictly isolated!
     await hydratePostgresSourcesIntoStore(store, actor);
     const state = store.getState();
+    const activeDeltaOverlay = store.getActiveDeltaOverlayInfo();
     const topology = store.getStorageTopology();
 
     // Honor explicit pinned release ID (`REG24_PINNED_RELEASE_ID` or `state.active_release_id`) — NO silent UAT fallback when pinned!
@@ -146,13 +147,21 @@ export async function GET(req: Request) {
             const rawUri = (process.env.REG24_NEO4J_READONLY_URI || "").trim();
             const hostMatch = /:\/\/([^:/]+)/.exec(rawUri);
             const targetInstanceId = hostMatch ? hostMatch[1].split(".")[0] : null;
+            const configuredBackend =
+              rawBackend === "graph_off" ||
+              rawBackend === "rc8_packaged_graph" ||
+              rawBackend === "live_neo4j_aura"
+                ? rawBackend
+                : "rc8_packaged_graph";
             return {
-              configured_backend:
-                rawBackend === "graph_off" ||
-                rawBackend === "rc8_packaged_graph" ||
-                rawBackend === "live_neo4j_aura"
-                  ? rawBackend
-                  : "rc8_packaged_graph",
+              configured_backend: configuredBackend,
+              graph_mode: activeDeltaOverlay
+                ? configuredBackend === "rc8_packaged_graph"
+                  ? activeDeltaOverlay.graph_mode
+                  : `${configuredBackend}+${activeDeltaOverlay.delta_package_id}`
+                : configuredBackend,
+              live_graph_cutover_enabled: false,
+              activated_proposed_relationships: [],
               silent_fallback_disabled: true,
               neo4j_readonly_configured: Boolean(
                 rawUri &&
@@ -173,10 +182,35 @@ export async function GET(req: Request) {
           release_state: relRec?.state || "READY_FOR_UAT",
           manifest_id: relRec?.manifest_id || null,
           manifest_hash: relRec?.manifest_hash || null,
+          frozen_rc8_corpus_fingerprint_sha256:
+            corpusIntegrity.frozen_rc8_corpus_fingerprint_sha256 ??
+            corpusIntegrity.eligible_corpus_fingerprint_sha256,
           eligible_corpus_fingerprint_sha256: corpusIntegrity.eligible_corpus_fingerprint_sha256,
           documents_fingerprint_sha256: corpusIntegrity.documents_fingerprint_sha256,
           passages_fingerprint_sha256: corpusIntegrity.passages_fingerprint_sha256,
           corpus_fingerprint_verified: corpusIntegrity.ok,
+          delta_overlay: activeDeltaOverlay
+            ? {
+                enabled: true,
+                delta_package_id: activeDeltaOverlay.delta_package_id,
+                delta_manifest_sha256: activeDeltaOverlay.delta_manifest_sha256,
+                delta_package_sha256: activeDeltaOverlay.delta_package_sha256,
+                base_release_id: activeDeltaOverlay.base_release_id,
+                base_manifest_hash: activeDeltaOverlay.base_manifest_hash,
+                graph_mode: activeDeltaOverlay.graph_mode,
+                live_graph_cutover_enabled: activeDeltaOverlay.live_graph_cutover_enabled,
+                approved_work_ids: activeDeltaOverlay.approved_work_ids,
+                approved_version_ids: activeDeltaOverlay.approved_version_ids,
+                excluded_work_ids: activeDeltaOverlay.excluded_work_ids,
+                activated_graph_relationships: activeDeltaOverlay.activated_graph_relationships,
+                delta_passage_count: activeDeltaOverlay.delta_passage_count,
+                decision_ref: activeDeltaOverlay.decision_ref,
+              }
+            : {
+                enabled: false,
+                delta_package_id: null,
+                delta_manifest_sha256: null,
+              },
           supersedes_release_id: relRec?.supersession_lineage?.supersedes_release_id || null,
           rollback_target_release_id: relRec?.rollback_target_release_id || null,
           store_topology_mode: topology.topology_mode,
