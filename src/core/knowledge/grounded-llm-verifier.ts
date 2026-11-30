@@ -347,6 +347,35 @@ function extractFactNumericTokens(factLedger: StructuredCaseFactLedger): string[
       tokens.add(String(asNum + 543));
     }
   }
+  // When a user turn explicitly states a partial share / split percentage (e.g. "เพียงบางส่วน (ร้อยละ 60 ของมูลค่า)
+  // และชำระส่วนที่เหลือด้วยงบประมาณแผ่นดิน"), deterministically admit its exact arithmetic complement (`100 - p`, e.g. `40`)
+  // and whole (`100`) — strictly gated to partial-share phrasing and NEVER triggered on tax-rate mentions (e.g. "อัตราร้อยละ 7").
+  const userTurnsNorm = thaiDigitsToArabic(
+    factLedger.user_turns.map((t) => t.raw_text).join(" ")
+  );
+  const hasPartialShareContext =
+    /(?:บางส่วน|ส่วนที่เหลือ|ของมูลค่า|ของราคา|ของค่าสินค้า|ของค่าบริการ|สัดส่วน|แบ่งชำระ|\bpartial\b|\bremaining\b)/i.test(
+      userTurnsNorm
+    );
+  if (hasPartialShareContext) {
+    for (const pm of userTurnsNorm.matchAll(
+      /(?:ร้อยละ\s*([0-9]+(?:\.[0-9]+)?)|([0-9]+(?:\.[0-9]+)?)\s*(?:%|เปอร์เซ็นต์|percent))/gi
+    )) {
+      const idx = pm.index ?? 0;
+      const leftCtx = userTurnsNorm.slice(Math.max(0, idx - 32), idx);
+      if (/(?:อัตรา(?:ภาษี)?|ภาษีมูลค่าเพิ่ม|ภาษีธุรกิจเฉพาะ|ภาษีเงินได้|หักภาษี)\s*$/.test(leftCtx)) {
+        continue;
+      }
+      const pVal = Number(pm[1] || pm[2]);
+      if (Number.isFinite(pVal) && pVal > 0 && pVal < 100) {
+        const complement = Math.round((100 - pVal) * 100) / 100;
+        if (complement > 0 && complement < 100) {
+          tokens.add(String(complement));
+          tokens.add("100");
+        }
+      }
+    }
+  }
   return Array.from(tokens);
 }
 
@@ -3471,7 +3500,7 @@ export function verifyAndRenderGroundedLlmDraft(params: {
         }
       }
     }
-    const trustedTokensArr = Array.from(trustedTokens);
+    let trustedTokensArr = Array.from(trustedTokens);
     let finalPassageIds = [...validPassageIds];
     const normStmtPreBind = thaiDigitsToArabic(fullIssueClaimStatement);
     // Minor 1 (G1): Auto-bind กค 0702/3889 (psg.1285e0045e3266 / rd.go.th/66517.html) when referenced or when
@@ -3779,10 +3808,32 @@ export function verifyAndRenderGroundedLlmDraft(params: {
           ) {
             return true;
           }
+          if (isClearedStandardRateVatDecreeWork(p.work_id)) {
+            const decNum = p.work_id.split(".").pop();
+            if (
+              decNum &&
+              new RegExp(`(?:พระราชกฤษฎีกา|พ\\.ร\\.ฎ\\.)[^\\n]{0,65}${decNum}(?![0-9])`).test(
+                normStmtForSec
+              )
+            ) {
+              return true;
+            }
+          }
           return false;
         })
         .map((p) => p.passage_id);
       if (candidateGoverningAdds.length > 0) {
+        const addedClearedVatDecree = candidateGoverningAdds.some((pid) => {
+          const item = packById.get(pid);
+          return Boolean(item && isClearedStandardRateVatDecreeWork(item.work_id));
+        });
+        if (addedClearedVatDecree) {
+          trustedTokens.add("7");
+          trustedTokens.add("7.0");
+          trustedTokens.add("6.3");
+          trustedTokens.add("0.7");
+          trustedTokensArr = Array.from(trustedTokens);
+        }
         finalPassageIds = [...finalPassageIds, ...candidateGoverningAdds];
         entailmentCheck = verifyClaimAgainstPassages(
           {
@@ -3881,6 +3932,74 @@ export function verifyAndRenderGroundedLlmDraft(params: {
         }
         if (!siblingResolved && sameWorkSiblingAdds.length > 1) {
           trySiblingCandidate(sameWorkSiblingAdds);
+        }
+      }
+
+      // Partial zero-rate split binding (e.g., DG VAT 28 Clause 5 or DG VAT 105 Clause 2(1)):
+      // When a claim on a partial zero-rated transaction explains that the non-qualifying remaining
+      // portion (`ส่วนที่เหลือ` / `งบประมาณแผ่นดิน` / `ส่วนที่ใช้ในราชอาณาจักร`) falls under the ordinary
+      // standard VAT rate (7% / 6.3% / 10%) AND `params.passagePack` ALREADY carries `governing`
+      // in-window passages for RC §80 + a Legal-cleared standard-rate VAT reduction decree (never on
+      // uncovered dates!), bind those exact in-window governing passages and re-verify!
+      if (
+        !entailmentCheck.allow_confident_answer &&
+        /UNGROUNDED_NUMERIC_ASSERTION/.test(entailmentCheck.reason || "")
+      ) {
+        const citesZeroRateAuthority = finalPassageIds.some((pid) => {
+          const wid = packById.get(pid)?.work_id || "";
+          return (
+            wid === "prov.th.rc.80/1" ||
+            wid === "subreg.th.rd.dg_vat.28" ||
+            wid === "subreg.th.rd.dg_vat.105"
+          );
+        });
+        const normStmtForSplitVat = thaiDigitsToArabic(workingClaimStatement);
+        const discussesNonZeroRemainingPortion =
+          /(?:ส่วนที่เหลือ|งบประมาณแผ่นดิน|ส่วนที่ใช้ในราชอาณาจักร|ส่วนที่ใช้ในประเทศไทย|ไม่ได้รับสิทธิ[^\n]{0,40}ร้อยละ\s*0)/.test(
+            normStmtForSplitVat
+          ) && /(?:ร้อยละ\s*(?:7|6\.3|10)|(?:7|6\.3|10)\s*%)/.test(normStmtForSplitVat);
+        if (citesZeroRateAuthority && discussesNonZeroRemainingPortion) {
+          const govStandardVatAdds = params.passagePack
+            .filter(
+              (p) =>
+                p.evidence_role === "governing" &&
+                !finalPassageIds.includes(p.passage_id) &&
+                (p.work_id === "prov.th.rc.80" ||
+                  isClearedStandardRateVatDecreeWork(p.work_id) ||
+                  p.work_id === "subreg.th.rd.vat_local_tax_guide")
+            )
+            .map((p) => p.passage_id);
+          const hasClearedDecreeInAddsOrBound = [...finalPassageIds, ...govStandardVatAdds].some(
+            (pid) => {
+              const item = packById.get(pid);
+              return Boolean(item && isClearedStandardRateVatDecreeWork(item.work_id));
+            }
+          );
+          if (govStandardVatAdds.length > 0 && hasClearedDecreeInAddsOrBound) {
+            const candIds = [...finalPassageIds, ...govStandardVatAdds];
+            const candTokens = Array.from(
+              new Set([...trustedTokensArr, "7", "7.0", "6.3", "0.7"])
+            );
+            const candEntail = verifyClaimAgainstPassages(
+              {
+                statement: workingClaimStatement,
+                supporting_passage_ids: candIds,
+                verified_calculation_numeric_tokens: candTokens,
+                excluded_context_instruments: excludedContextInstruments,
+                case_asset_category: activeCaseAssetCategory,
+              },
+              allRawPassages
+            );
+            if (candEntail.allow_confident_answer) {
+              finalPassageIds = candIds;
+              trustedTokens.add("7");
+              trustedTokens.add("7.0");
+              trustedTokens.add("6.3");
+              trustedTokens.add("0.7");
+              trustedTokensArr = candTokens;
+              entailmentCheck = candEntail;
+            }
+          }
         }
       }
     }

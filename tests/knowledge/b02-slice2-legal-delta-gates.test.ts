@@ -48,6 +48,7 @@ import { resolveAuthorizedEvidence } from "../../src/core/knowledge/evidence";
 import {
   buildGroundedLlmUserPrompt,
   buildGroundedPassagePack,
+  type GroundedLlmDraftResponse,
 } from "../../src/core/knowledge/grounded-llm-drafter";
 import { buildStructuredCaseFactLedger } from "../../src/core/knowledge/case-fact-ledger";
 import { inspectReleaseProjectionDiagnostics } from "../../src/core/knowledge/projections";
@@ -615,5 +616,208 @@ describe("REG24 Batch 2 — Slice 2 Legal Delta Gates (b02.slice2.v1)", () => {
     } finally {
       setDefaultKnowledgeStoreForTesting(null);
     }
+  });
+
+  it("9. Regression (SLICE2_SYNTH_02): retrieves, packs, and verifies BOTH DG VAT 28 clause_2 AND clause_5 for 60%/40% partial foreign-funded payment while blocking hallucinated numbers", async () => {
+    const state = deltaStore.getState();
+    const psg28Cl2 = state.passages["psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_2"];
+    const psg28Cl5 = state.passages["psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_5"];
+    const origCl2Sha = sha256(psg28Cl2.exact_text);
+    const origCl5Sha = sha256(psg28Cl5.exact_text);
+
+    // 1. Clause 2 retrieval_context links Clause 5 ('ในข้อ 2') without mutating verbatim exact_text
+    const ctxCl2 = resolveClauseRetrievalContextForPassage(state, psg28Cl2);
+    expect(sha256(psg28Cl2.exact_text)).toBe(origCl2Sha);
+    expect(sha256(psg28Cl5.exact_text)).toBe(origCl5Sha);
+    expect(ctxCl2.verbatim_span_preserved).toBe(true);
+    expect(
+      ctxCl2.dependent_conditions_or_exceptions.some(
+        (c) =>
+          c.includes("ข้อ 5") &&
+          c.includes("ตามหนังสือรับรองในข้อ 2 เท่านั้นที่ใช้อัตราภาษีมูลค่าเพิ่มร้อยละ 0")
+      )
+    ).toBe(true);
+
+    // 2. Real-corpus-DF delta lexical retrieval ranks DG VAT 28 clause_5 + clause_2 cleanly
+    //    WITHOUT unrelated SBT RD 342 polluting VAT retrieval top_hits
+    const synth02Prompt =
+      "ผู้ประกอบการจดทะเบียนภาษีมูลค่าเพิ่มขายอุปกรณ์ให้แก่กรมชลประทานตามโครงการเงินกู้จากต่างประเทศที่ได้รับความเห็นชอบจากกระทรวงการคลังตามมาตรา 80/1 (4) แห่งประมวลรัษฎากร ในวันที่ 15 พฤศจิกายน พ.ศ. 2568 โดยส่วนราชการชำระค่าสินค้าด้วยเงินกู้ต่างประเทศเพียงบางส่วน (ร้อยละ 60 ของมูลค่า) และชำระส่วนที่เหลือด้วยงบประมาณแผ่นดิน ตามประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28) ต้องมีหนังสือรับรองตามข้อ 2 ที่มีรายการบังคับอย่างไร และได้รับสิทธิใช้อัตราภาษีมูลค่าเพิ่มร้อยละ 0 ครอบคลุมมูลค่าทั้งหมดหรือเฉพาะส่วนใดตามข้อ 5";
+
+    const retrieval = retrieveAuthorizedKnowledge(deltaStore, {
+      question: synth02Prompt,
+      release_id: RELEASE_ID,
+      applicable_date: "2025-11-15",
+      actor: ACTOR,
+    });
+    const topHitIds = retrieval.top_hits.map((h) => h.passage.passage_id);
+    expect(topHitIds).toContain("psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_2");
+    expect(topHitIds).toContain("psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_5");
+    expect(
+      retrieval.top_hits.some((h) => h.passage.work_id === "subreg.th.rc.royal_decree.342")
+    ).toBe(false);
+
+    // 3. End-to-end grounded verification with a realistic 2-issue LLM draft mentioning BOTH
+    //    the user-stated 60% foreign-loan portion (0% under Clause 5) AND the complementary 40%
+    //    national-budget remaining portion (not covered by 100% / 0%): BOTH clause_2 & clause_5 pass!
+    let assembledPacket: NonNullable<RealAppEvidenceAssemblyCapture["actual_model_packet"]> = [];
+    const verifiedAns = await queryKnowledge(
+      {
+        question: synth02Prompt,
+        release_id: RELEASE_ID,
+        applicable_date: "2025-11-15",
+        answer_generation_mode: "llm_grounded",
+      },
+      ACTOR,
+      {
+        store: deltaStore,
+        onRealAppEvidenceAssembly: (cap) => {
+          assembledPacket = cap.actual_model_packet;
+        },
+        llmMockInvokerForTesting: async (): Promise<GroundedLlmDraftResponse> => ({
+          answer_status: "ANSWERED",
+          overall_summary_th:
+            "ต้องมีหนังสือรับรองที่มีรายการบังคับครบ 8 รายการตามข้อ 2 และได้รับสิทธิใช้อัตราภาษีมูลค่าเพิ่มร้อยละ 0 เฉพาะส่วนที่ได้รับชำระจากเงินกู้ต่างประเทศร้อยละ 60 ตามข้อ 5 เท่านั้น ไม่ครอบคลุมส่วนที่เหลือร้อยละ 40 ที่ชำระจากงบประมาณแผ่นดิน",
+          case_facts_used: [
+            {
+              fact_label_th: "การชำระค่าสินค้าบางส่วนด้วยเงินกู้ต่างประเทศ",
+              original_fact_th:
+                "ชำระค่าสินค้าด้วยเงินกู้ต่างประเทศเพียงบางส่วน (ร้อยละ 60 ของมูลค่า) และชำระส่วนที่เหลือด้วยงบประมาณแผ่นดิน",
+              source_turn: 1,
+              legal_significance_th: "ปรับใช้ข้อ 2 และข้อ 5 แห่งประกาศอธิบดีฯ VAT (ฉบับที่ 28)",
+            },
+          ],
+          issues: [
+            {
+              issue_id: "issue_1",
+              issue_title_th: "ข้อกำหนดหนังสือรับรองและรายการบังคับตามข้อ 2",
+              party_or_scope_th: "กรมชลประทานและผู้ประกอบการจดทะเบียน",
+              conclusion_th:
+                "กรมชลประทานต้องออกหนังสือรับรองการชำระค่าสินค้าจากเงินกู้ที่ได้รับความเห็นชอบจากกระทรวงการคลังทุกครั้งที่มีการซื้อสินค้า โดยมีรายการบังคับครบ (1)–(8) ตามข้อ 2 แห่งประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28)",
+              material_facts_relied_on: [
+                "ขายอุปกรณ์ให้กรมชลประทานตามโครงการเงินกู้ต่างประเทศที่กระทรวงการคลังเห็นชอบตามมาตรา 80/1 (4)",
+              ],
+              governing_passage_ids: [
+                "psg.e8012d09c20b8e",
+                "psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_1",
+                "psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_2",
+                "psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_3_and_4",
+              ],
+              asserted_authorities: [
+                { work_id: "prov.th.rc.80/1", section: "มาตรา 80/1 (4)" },
+                { work_id: "subreg.th.rd.dg_vat.28", section: "ข้อ 1–4" },
+              ],
+              contrast_mentions: [],
+              application_explanation_th:
+                "ตามมาตรา 80/1 (4) และข้อ 1–2 แห่งประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28) ส่วนราชการต้องออกหนังสือรับรองที่มีชื่อ ที่อยู่ เลขที่หนังสือ รายการและมูลค่าสินค้า วันเดือนปี ลายมือชื่อผู้มีอำนาจ และข้อความแสดงแหล่งที่มาของเงินกู้จากต่างประเทศ พร้อมจัดส่งสำเนาตามข้อ 3 และข้อ 4",
+              authority_distinction_note_th:
+                "มาตรา 80/1 (4) เป็นกฎหมายแม่บท และประกาศอธิบดีฯ VAT (ฉบับที่ 28) เป็นกฎหมายลำดับรองที่บังคับใช้โดยตรง",
+              proposed_calculation: null,
+              missing_facts_or_uncertainties_th: [],
+            },
+            {
+              issue_id: "issue_2",
+              issue_title_th: "ขอบเขตสิทธิอัตราภาษีมูลค่าเพิ่มร้อยละ 0 กรณีชำระบางส่วนตามข้อ 5",
+              party_or_scope_th: "ส่วนที่ชำระด้วยเงินกู้ต่างประเทศร้อยละ 60 และส่วนที่เหลือร้อยละ 40",
+              conclusion_th:
+                "ไม่ได้รับสิทธิครอบคลุมมูลค่าทั้งหมด (ร้อยละ 100) แต่ได้รับสิทธิใช้อัตราภาษีมูลค่าเพิ่มร้อยละ 0 เฉพาะส่วนที่ได้รับชำระจากเงินกู้จากต่างประเทศตามหนังสือรับรองในข้อ 2 (ร้อยละ 60 ของมูลค่า) เท่านั้นตามข้อ 5 แห่งประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28) ส่วนที่เหลือร้อยละ 40 ที่ชำระด้วยงบประมาณแผ่นดินไม่ได้รับสิทธิใช้อัตราร้อยละ 0",
+              material_facts_relied_on: [
+                "ชำระค่าสินค้าด้วยเงินกู้ต่างประเทศร้อยละ 60 และชำระส่วนที่เหลือด้วยงบประมาณแผ่นดิน",
+              ],
+              governing_passage_ids: [
+                "psg.e8012d09c20b8e",
+                "psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_2",
+                "psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_5",
+              ],
+              asserted_authorities: [
+                { work_id: "prov.th.rc.80/1", section: "มาตรา 80/1 (4)" },
+                { work_id: "subreg.th.rd.dg_vat.28", section: "ข้อ 2 และข้อ 5" },
+              ],
+              contrast_mentions: [],
+              application_explanation_th:
+                "ตามข้อ 5 แห่งประกาศอธิบดีกรมสรรพากร เกี่ยวกับภาษีมูลค่าเพิ่ม (ฉบับที่ 28) ในกรณีที่ส่วนราชการจ่ายเงินกู้ตามโครงการเงินกู้ตามข้อ 1 ชำระค่าสินค้าแต่เพียงบางส่วน เฉพาะส่วนของค่าสินค้าที่ได้รับชำระจากเงินกู้จากต่างประเทศตามหนังสือรับรองในข้อ 2 (ร้อยละ 60) เท่านั้นที่ใช้อัตราภาษีมูลค่าเพิ่มร้อยละ 0 ส่วนที่เหลือร้อยละ 40 ที่ชำระจากงบประมาณแผ่นดินไม่อยู่ในขอบเขตอัตราร้อยละ 0 ตามมาตรา 80/1 (4)",
+              authority_distinction_note_th:
+                "ข้อ 5 แห่งประกาศอธิบดีฯ VAT (ฉบับที่ 28) จำกัดขอบเขตอัตราร้อยละ 0 เฉพาะส่วนที่ชำระจากเงินกู้ต่างประเทศตามหนังสือรับรองในข้อ 2",
+              proposed_calculation: null,
+              missing_facts_or_uncertainties_th: [],
+            },
+          ],
+          assumptions_th: [],
+          clarification_questions_th: [],
+          evidence_gaps_th: [],
+        }),
+      }
+    );
+
+    const pktIds = assembledPacket.map((p) => p.passage_id);
+    expect(pktIds).toContain("psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_2");
+    expect(pktIds).toContain("psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_5");
+    expect(verifiedAns.status).toBe("ANSWERED");
+    expect(verifiedAns.claims).toHaveLength(2);
+    const publishedPids = new Set([
+      ...verifiedAns.evidence.map((e) => e.passage_id),
+      ...verifiedAns.claims.flatMap((c) => c.supporting_passage_ids),
+    ]);
+    expect(publishedPids.has("psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_2")).toBe(true);
+    expect(publishedPids.has("psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_5")).toBe(true);
+    expect(
+      verifiedAns.evidence
+        .filter((e) => e.work_id === "subreg.th.rd.dg_vat.28")
+        .every(
+          (e) =>
+            e.version_id === "ver.th.rd.dg_vat.28.v2_proposed_ext1" &&
+            e.locator.origin_uri === "https://www.rd.go.th/3404.html"
+        )
+    ).toBe(true);
+
+    // 4. Negative guard: an ungrounded hallucinated percentage (e.g. ร้อยละ 35) MUST still fail closed!
+    const hallucinatedAns = await queryKnowledge(
+      {
+        question: synth02Prompt,
+        release_id: RELEASE_ID,
+        applicable_date: "2025-11-15",
+        answer_generation_mode: "llm_grounded",
+      },
+      ACTOR,
+      {
+        store: deltaStore,
+        llmMockInvokerForTesting: async (): Promise<GroundedLlmDraftResponse> => ({
+          answer_status: "ANSWERED",
+          overall_summary_th: "ส่วนที่เหลือร้อยละ 35 ต้องเสียภาษี",
+          case_facts_used: [],
+          issues: [
+            {
+              issue_id: "issue_bad_pct",
+              issue_title_th: "ขอบเขตอัตราร้อยละ 0 ตามข้อ 5",
+              party_or_scope_th: "ผู้ขาย",
+              conclusion_th:
+                "เฉพาะส่วนร้อยละ 60 ได้รับสิทธิร้อยละ 0 ตามข้อ 5 ส่วนที่เหลือร้อยละ 35 ต้องเสียภาษี",
+              material_facts_relied_on: ["ชำระบางส่วนร้อยละ 60"],
+              governing_passage_ids: [
+                "psg.e8012d09c20b8e",
+                "psg.b02.ext1.subreg_th_rd_dg_vat_28.clause_5",
+              ],
+              asserted_authorities: [
+                { work_id: "prov.th.rc.80/1", section: "มาตรา 80/1 (4)" },
+                { work_id: "subreg.th.rd.dg_vat.28", section: "ข้อ 5" },
+              ],
+              contrast_mentions: [],
+              application_explanation_th:
+                "ตามข้อ 5 เฉพาะส่วนร้อยละ 60 ใช้อัตราร้อยละ 0 ส่วนที่เหลือร้อยละ 35 ไม่ได้รับสิทธิ",
+              authority_distinction_note_th: "ประกาศอธิบดีฯ VAT (ฉบับที่ 28)",
+              proposed_calculation: null,
+              missing_facts_or_uncertainties_th: [],
+            },
+          ],
+          assumptions_th: [],
+          clarification_questions_th: [],
+          evidence_gaps_th: [],
+        }),
+      }
+    );
+    expect(
+      (hallucinatedAns.coverage_warnings || []).some(
+        (w) => w.includes("issue_bad_pct") && w.includes("UNGROUNDED_NUMERIC_ASSERTION")
+      )
+    ).toBe(true);
   });
 });

@@ -550,7 +550,7 @@ function extractSiblingDependentConditions(
     ? thaiDigitsToArabic(selfKhoMatch[1]).replace(/\s+/g, " ").trim()
     : activeClauseMarker;
   if (effectiveClauseMarker && /^ข้อ\s*\d+/.test(effectiveClauseMarker)) {
-    const refRe = new RegExp(`ตาม\\s*${effectiveClauseMarker.replace(/\s+/g, "\\s*")}(?!\\d)`);
+    const refRe = new RegExp(`(?:ตาม|ใน)\\s*${effectiveClauseMarker.replace(/\s+/g, "\\s*")}(?!\\d)`);
     for (let j = targetIdx; j < orderedSiblings.length; j++) {
       const lines = String(orderedSiblings[j].exact_text || "")
         .split(/\r?\n/)

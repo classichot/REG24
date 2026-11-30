@@ -809,22 +809,25 @@ export function retrieveAuthorizedKnowledge(
       const deltaOverlayPsgs = candidatePool.filter((p) => isSlice2DeltaPassageId(p.passage_id));
       if (deltaOverlayPsgs.length > 0) {
         const scoreDeltaList = (
+          section: FieldedBm25IndexSection,
           qTerms: string[],
           docTerms: string[],
-          avgDl: number,
           fieldWeight: number
         ): number => {
           if (qTerms.length === 0 || docTerms.length === 0) return 0;
           const tfMap = new Map<string, number>();
           for (const dt of docTerms) tfMap.set(dt, (tfMap.get(dt) || 0) + 1);
           const dl = docTerms.length;
+          const avgDl = Math.max(1, section.avg_doc_length);
           let sum = 0;
           for (const qt of qTerms) {
             if (!qt || qt.length < 2) continue;
             const tf = tfMap.get(qt) || 0;
             if (tf <= 0) continue;
-            const idf = Math.log(1 + (totalDocs - 1 + 0.5) / (1 + 0.5));
-            const tfNorm = (tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * dl) / Math.max(1, avgDl)));
+            const post = section.postings[qt];
+            const df = Math.max(1, post && post.length > 0 ? post.length / 2 : 1);
+            const idf = Math.log(1 + (totalDocs - df + 0.5) / (df + 0.5));
+            const tfNorm = (tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * dl) / avgDl));
             sum += idf * tfNorm * fieldWeight;
           }
           return sum;
@@ -848,15 +851,15 @@ export function retrieveAuthorizedKnowledge(
             ...extractCompositeLegalTokens(dp.exact_text),
           ];
           const deltaBm25 =
-            scoreDeltaList(qExactIdTokens, docExactIds, fb.fields.exact_ids.avg_doc_length, 4.5) +
-            scoreDeltaList(qGeneralTokens, docTitle, fb.fields.title_heading.avg_doc_length, 2.8) +
+            scoreDeltaList(fb.fields.exact_ids, qExactIdTokens, docExactIds, 4.5) +
+            scoreDeltaList(fb.fields.title_heading, qGeneralTokens, docTitle, 2.8) +
             scoreDeltaList(
+              fb.fields.phrases_roles,
               [...qNegTokens, ...qExactIdTokens],
               docRoles,
-              fb.fields.phrases_roles.avg_doc_length,
               2.2
             ) +
-            scoreDeltaList(qGeneralTokens, docBody, fb.fields.body.avg_doc_length, 1.0);
+            scoreDeltaList(fb.fields.body, qGeneralTokens, docBody, 1.0);
           if (deltaBm25 > 0) {
             bm25Accum.set(dp.passage_id, (bm25Accum.get(dp.passage_id) || 0) + deltaBm25);
           }
