@@ -241,7 +241,6 @@ describe("REG24 Slice 2 — Principled Funding-Share Verification (Claude Scorec
       passage_id: p.passage_id,
       doc_id: p.work_id,
       verbatim_text: p.exact_text,
-      section_path: p.section_path,
     }));
 
     // 1) Direct numeric verifier check proving 35% and 35 เปอร์เซ็นต์ are explicitly seen & rejected
