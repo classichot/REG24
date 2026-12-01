@@ -25,6 +25,11 @@ import {
   type LoadedB02DeltaPackage,
 } from "./b02-slice2-delta-overlay";
 import {
+  buildB03Slice1StackedCanonicalOverlay,
+  type B03Slice1DeltaPackage,
+  type B03Slice1RuntimeOverlayInfo,
+} from "./b03-slice1-formation-delta";
+import {
   FIXED_BATCH_ORDER,
   type Acceptance,
   type Artifact,
@@ -287,13 +292,20 @@ export class DurableKnowledgeStore {
   private cachedOverlaidState: CanonicalPersistedState | null = null;
   private cachedDeltaInfo: B02DeltaOverlayRuntimeInfo | null = null;
   private cachedLoadedDelta: LoadedB02DeltaPackage | null = null;
+  private b03Slice1OverlayPkg: B03Slice1DeltaPackage | null = null;
+  private cachedB03OverlayInfo: B03Slice1RuntimeOverlayInfo | null = null;
 
   constructor(
     customDataDir?: string,
-    options?: { deltaPackageId?: string | null; customDeltaDir?: string }
+    options?: {
+      deltaPackageId?: string | null;
+      customDeltaDir?: string;
+      b03Slice1Overlay?: B03Slice1DeltaPackage | null;
+    }
   ) {
     this.explicitDeltaPackageId = options?.deltaPackageId;
     this.customDeltaDir = options?.customDeltaDir;
+    this.b03Slice1OverlayPkg = options?.b03Slice1Overlay ?? null;
     const resolved = this.resolveWritableDataDir(customDataDir);
     this.dataDir = resolved.dir;
     this.topologyInfo = resolved.topology;
@@ -844,9 +856,13 @@ export class DurableKnowledgeStore {
     effectiveState: CanonicalPersistedState;
     info: B02DeltaOverlayRuntimeInfo | null;
     loaded: LoadedB02DeltaPackage | null;
+    b03Info: B03Slice1RuntimeOverlayInfo | null;
   } {
     const activeDeltaId = resolveActiveB02DeltaPackageId(this.explicitDeltaPackageId);
-    const cacheKey = `${activeDeltaId || "none"}::${this.customDeltaDir || ""}`;
+    const b03Key = this.b03Slice1OverlayPkg
+      ? `${this.b03Slice1OverlayPkg.delta_package_id}@${this.b03Slice1OverlayPkg.package_fingerprint_sha256}`
+      : "no_b03";
+    const cacheKey = `${activeDeltaId || "none"}::${this.customDeltaDir || ""}::${b03Key}`;
     if (
       this.cachedDeltaBaseStateRef === baseState &&
       this.cachedDeltaKey === cacheKey
@@ -855,35 +871,69 @@ export class DurableKnowledgeStore {
         effectiveState: this.cachedOverlaidState || baseState,
         info: this.cachedDeltaInfo,
         loaded: this.cachedLoadedDelta,
+        b03Info: this.cachedB03OverlayInfo,
       };
     }
 
     this.cachedDeltaBaseStateRef = baseState;
     this.cachedDeltaKey = cacheKey;
-    if (!activeDeltaId) {
-      this.cachedOverlaidState = null;
-      this.cachedDeltaInfo = null;
-      this.cachedLoadedDelta = null;
-      return { effectiveState: baseState, info: null, loaded: null };
+
+    let currentState = baseState;
+    let b02Info: B02DeltaOverlayRuntimeInfo | null = null;
+    let b02Loaded: LoadedB02DeltaPackage | null = null;
+
+    if (activeDeltaId) {
+      const loaded = loadVerifiedB02DeltaPackage(activeDeltaId, this.customDeltaDir);
+      if (isDeltaOverlayApplicableToState(baseState, loaded)) {
+        const overlaid = buildOverlaidCanonicalState(baseState, loaded);
+        currentState = overlaid.state;
+        b02Info = overlaid.info;
+        b02Loaded = loaded;
+      }
     }
 
-    const loaded = loadVerifiedB02DeltaPackage(activeDeltaId, this.customDeltaDir);
-    if (!isDeltaOverlayApplicableToState(baseState, loaded)) {
-      this.cachedOverlaidState = null;
-      this.cachedDeltaInfo = null;
-      this.cachedLoadedDelta = null;
-      return { effectiveState: baseState, info: null, loaded: null };
+    let b03Info: B03Slice1RuntimeOverlayInfo | null = null;
+    if (this.b03Slice1OverlayPkg && this.b03Slice1OverlayPkg.active_answer_generation_enabled) {
+      const stacked = buildB03Slice1StackedCanonicalOverlay(currentState, this.b03Slice1OverlayPkg);
+      currentState = stacked.state;
+      b03Info = stacked.info;
     }
 
-    const overlaid = buildOverlaidCanonicalState(baseState, loaded);
-    this.cachedOverlaidState = overlaid.state;
-    this.cachedDeltaInfo = overlaid.info;
-    this.cachedLoadedDelta = loaded;
+    this.cachedOverlaidState = currentState === baseState ? null : currentState;
+    this.cachedDeltaInfo = b02Info;
+    this.cachedLoadedDelta = b02Loaded;
+    this.cachedB03OverlayInfo = b03Info;
     return {
-      effectiveState: overlaid.state,
-      info: overlaid.info,
-      loaded,
+      effectiveState: currentState,
+      info: b02Info,
+      loaded: b02Loaded,
+      b03Info,
     };
+  }
+
+  /**
+   * Offline test-only helper to toggle a stacked Batch 3 Slice 1 overlay ON/OFF on this
+   * isolated store instance without touching frozen B01-B02 files on disk.
+   */
+  public setB03Slice1OverlayForTesting(pkg: B03Slice1DeltaPackage | null): void {
+    this.b03Slice1OverlayPkg = pkg;
+    this.cachedDeltaBaseStateRef = null;
+    this.cachedDeltaKey = null;
+    this.cachedOverlaidState = null;
+    this.cachedB03OverlayInfo = null;
+    this.releasePassagesCache.clear();
+    this.releaseAssertionsCache.clear();
+  }
+
+  /** Returns active Batch 3 Slice 1 stacked overlay metadata when enabled, else null (default OFF). */
+  public getActiveB03Slice1OverlayInfo(): B03Slice1RuntimeOverlayInfo | null {
+    const baseState = this.loadFromDisk();
+    return this.resolveDeltaOverlay(baseState).b03Info;
+  }
+
+  /** Returns the active Batch 3 Slice 1 delta package attached to this store, or null (default OFF). */
+  public getActiveB03Slice1DeltaPackage(): B03Slice1DeltaPackage | null {
+    return this.b03Slice1OverlayPkg;
   }
 
   /** Returns the raw frozen base CanonicalPersistedState from disk without any runtime delta overlay. */
@@ -1013,8 +1063,8 @@ export class DurableKnowledgeStore {
 
   public getPassagesForRelease(releaseId: string): Passage[] {
     const baseState = this.loadFromDisk();
-    const { effectiveState: st, info, loaded } = this.resolveDeltaOverlay(baseState);
-    const cacheKey = `${st.store_revision}:${info?.delta_package_id || "base"}:${releaseId}`;
+    const { effectiveState: st, info, loaded, b03Info } = this.resolveDeltaOverlay(baseState);
+    const cacheKey = `${st.store_revision}:${info?.delta_package_id || "base"}:${b03Info?.package_fingerprint_sha256 || "no_b03"}:${releaseId}`;
     const hit = this.releasePassagesCache.get(cacheKey);
     if (hit) return hit;
 
@@ -1029,8 +1079,8 @@ export class DurableKnowledgeStore {
 
   public getAcceptedAssertionsForRelease(releaseId: string): Assertion[] {
     const baseState = this.loadFromDisk();
-    const { effectiveState: st, info, loaded } = this.resolveDeltaOverlay(baseState);
-    const cacheKey = `${st.store_revision}:${info?.delta_package_id || "base"}:${releaseId}`;
+    const { effectiveState: st, info, loaded, b03Info } = this.resolveDeltaOverlay(baseState);
+    const cacheKey = `${st.store_revision}:${info?.delta_package_id || "base"}:${b03Info?.package_fingerprint_sha256 || "no_b03"}:${releaseId}`;
     const hit = this.releaseAssertionsCache.get(cacheKey);
     if (hit) return hit;
 

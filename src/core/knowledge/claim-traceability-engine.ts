@@ -896,12 +896,39 @@ export function computeEligibleReleaseCorpusFingerprint(
   const manifestHash = relRec?.manifest_hash ?? null;
   const view = getUnifiedCitationLedgerView(store, relId);
 
+  // Exclude historical rolled-back B03 ledger snapshots (materialized solely for historical
+  // Save->Reopen self-containment) from the active release-corpus fingerprint when B03 Slice 1
+  // is not currently active in canonical state (`!state.works[docId]`).
+  const inactiveHistoricalB03DocIds = new Set<string>(
+    Object.values(view.documents)
+      .filter((d) => d.owner_batch_id === "B03" && !state.works[d.doc_id])
+      .map((d) => d.doc_id)
+  );
+  const activeCorpusDocuments =
+    inactiveHistoricalB03DocIds.size === 0
+      ? view.documents
+      : Object.fromEntries(
+          Object.entries(view.documents).filter(([id]) => !inactiveHistoricalB03DocIds.has(id))
+        );
+  const activeCorpusVersions =
+    inactiveHistoricalB03DocIds.size === 0
+      ? view.versions
+      : Object.fromEntries(
+          Object.entries(view.versions).filter(([, v]) => !inactiveHistoricalB03DocIds.has(v.doc_id))
+        );
+  const activeCorpusPassages =
+    inactiveHistoricalB03DocIds.size === 0
+      ? view.passages
+      : Object.fromEntries(
+          Object.entries(view.passages).filter(([, p]) => !inactiveHistoricalB03DocIds.has(p.doc_id))
+        );
+
   const liveHash = hashCanonicalViewCorpus({
     relId,
     manifestHash,
-    documents: view.documents,
-    versions: view.versions,
-    passages: view.passages,
+    documents: activeCorpusDocuments,
+    versions: activeCorpusVersions,
+    passages: activeCorpusPassages,
   });
   const projectionPassageCount = store.getPassagesForRelease(relId).length;
 

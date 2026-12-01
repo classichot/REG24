@@ -598,6 +598,124 @@ export interface ExecutionProvenanceMetadata {
   stage_trace?: Record<string, unknown> | null;
 }
 
+export interface FormationWorkbenchFounderFacts {
+  promoter_count?: number | null;
+  all_promoters_natural_persons?: boolean | null;
+  min_promoter_age_years?: number | null;
+  uses_power_of_attorney_for_signing?: boolean | null;
+  foreign_shareholding_percent?: number | null;
+  has_foreign_authorized_signatory_director?: boolean | null;
+  registered_capital_thb?: number | null;
+  par_value_thb?: number | null;
+  initial_paid_up_percent?: number | null;
+  is_regulated_activity?: boolean | null;
+  is_nonstandard_structure?: boolean | null;
+  head_office_existing_registered_entities_count?: number | null;
+  separate_route_notice_sent_before_moa_registration?: boolean | null;
+  requests_form_submission_or_credentials_or_approval_promise?: boolean | null;
+}
+
+export interface FormationWorkbenchContext {
+  company_type?:
+    | "thai_private_limited"
+    | "public_limited"
+    | "partnership"
+    | "foreign_branch"
+    | "other"
+    | null;
+  formation_stage?:
+    | "name_reservation"
+    | "memorandum_of_association"
+    | "formation_requirements"
+    | "statutory_meeting"
+    | "initial_directors_and_signing_authority"
+    | "share_subscription_and_payment"
+    | "registration_checklist_and_filing_routes"
+    | "full_end_to_end"
+    | null;
+  as_of_date?: string | null;
+  moa_registration_date?: string | null;
+  statutory_meeting_date?: string | null;
+  filing_route?: "combined" | "separate" | "unspecified" | null;
+  founder_facts?: FormationWorkbenchFounderFacts | null;
+}
+
+export interface FormationAuthorityGuidanceItem {
+  row_id: string;
+  canonical_doc_id: string;
+  authority_tier: "STATUTE" | "BINDING_REGISTRAR_RULE" | "PROCEDURAL_GUIDANCE" | "OFFICIAL_FORM";
+  workflow_step: string;
+  passage_id: string;
+  version_id: string;
+  official_url: string;
+  effective_date: string | null;
+  summary: string;
+}
+
+export interface FormationStructuredGuidance {
+  batch_id: "B03";
+  slice_id: "B03-S1";
+  delta_package_id: string;
+  retrieval_mode_used: "lexical_only" | "lexical_plus_graph";
+  vector_enabled: false;
+  guardrail_verdict:
+    | "IN_SCOPE_STANDARD_FORMATION"
+    | "MISSING_REQUIRED_FACTS_CLARIFY_FIRST"
+    | "INELIGIBLE_MANDATORY_REFUSAL"
+    | "OUT_OF_SCOPE_ROUTE_OUT"
+    | "REFUSE_EXECUTION_GUIDANCE_ONLY"
+    | "BLOCKED_PENDING_LEGAL_SIGN_OFF";
+  next_step: {
+    step_id: string;
+    title_th: string;
+    title_en: string;
+    summary_th: string;
+  };
+  checklist: Array<{
+    step_id: string;
+    category: "LEGAL_REQUIREMENT" | "DBD_FILING_INSTRUCTION" | "OFFICIAL_FORM";
+    item_th: string;
+    row_id: string;
+    passage_id: string;
+    version_id: string;
+    official_url: string;
+  }>;
+  /** Strictly separated Legal Requirements (STATUTE and BINDING_REGISTRAR_RULE only). */
+  legal_requirements: FormationAuthorityGuidanceItem[];
+  /** Strictly separated DBD Filing Instructions & Official Forms (PROCEDURAL_GUIDANCE and OFFICIAL_FORM only). */
+  dbd_filing_instructions_and_forms: FormationAuthorityGuidanceItem[];
+  official_links: Array<{
+    row_id: string;
+    label: string;
+    authority_tier: FormationAuthorityGuidanceItem["authority_tier"];
+    url: string;
+    passage_id: string;
+    version_id: string;
+  }>;
+  filing_route_comparison: {
+    selected_route: "combined" | "separate" | "unspecified";
+    combined_same_day_summary_th: string;
+    separate_route_summary_th: string;
+  };
+  guidance_only_boundary: {
+    can_submit_forms_to_dbd: false;
+    can_request_or_handle_credentials: false;
+    can_promise_registrar_approval: false;
+    notice_th: string;
+  };
+  held_blockers: Array<{
+    row_id: string;
+    reason_th: string;
+  }>;
+  gating_status: {
+    live_activation_enabled: boolean;
+    test_fixture_override_active: boolean;
+    admitted_row_count: number;
+    blocked_held_row_ids: string[];
+    blocked_unapproved_row_count: number;
+  };
+}
+
 export interface GroundedAnswer {
   release_id: string;
   knowledge_snapshot_at: string;
@@ -619,6 +737,7 @@ export interface GroundedAnswer {
   execution_provenance?: ExecutionProvenanceMetadata;
   tax_foundation_trace?: Record<string, unknown>;
   llm_audit_trace?: Record<string, unknown>;
+  formation_guidance?: FormationStructuredGuidance | null;
 }
 
 // ============================================================================
@@ -1017,6 +1136,8 @@ export interface QueryRequest {
   thinking_level?: "minimal" | "low" | "medium" | "high" | null;
   /** Route A staging-only controlled graph backend mode ("graph_off" | "rc8_packaged_graph" | "live_neo4j_aura"). */
   graph_backend_mode?: "graph_off" | "rc8_packaged_graph" | "live_neo4j_aura" | null;
+  /** Batch 3 Slice 1 structured Thai private limited company formation context (optional; omitted on all B01-B02 tax queries). */
+  formation_context?: FormationWorkbenchContext | null;
 }
 
 // ============================================================================

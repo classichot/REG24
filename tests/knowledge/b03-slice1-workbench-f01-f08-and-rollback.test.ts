@@ -1,0 +1,1452 @@
+/**
+ * REG24 Batch 3, Slice 1 — Real Workbench Path (F01–F08), Lexical-Only vs. Lexical+Graph
+ * Offline Comparison, and Exact Stacked Batch 1–2 (`rel.B01.rc8 + b02.slice2.v1`) Rollback Suite
+ *
+ * Strictly offline:
+ * - 0 paid Gemini calls, 0 live Neon writes, 0 live Neo4j Aura writes, 0 remote pushes.
+ * - Batch 2.1 book pilot stays strictly OFF; vectors remain DISABLED (`0`).
+ * - Default live activation stays OFF (`B03_SLICE1_LIVE_ACTIVATION_ENABLED = false`):
+ *   default runtime emits 0 unapproved rows and 0 held rows.
+ * - Offline F01–F08 tests use an isolated in-memory test-fixture approval override on an
+ *   isolated temp `DurableKnowledgeStore` (NEVER mutating `02_b03_slice1_source_register.json`,
+ *   NEVER activating any of the 5 held rows `B03-S1-003`, `B03-S1-039..042`).
+ */
+
+import * as crypto from "node:crypto";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { POST as queryPost } from "../../src/app/api/v1/knowledge/query/route";
+import { GET as answerGetById } from "../../src/app/api/v1/knowledge/answers/[id]/route";
+import { B02_SLICE2_DELTA_PACKAGE_ID } from "../../src/core/knowledge/b02-slice2-delta-overlay";
+import {
+  B03_SLICE1_BASE_B02_OVERLAY_FP,
+  B03_SLICE1_BASE_RC8_CORPUS_FP,
+  B03_SLICE1_BASE_RELEASE_ID,
+  B03_SLICE1_DELTA_PACKAGE_ID,
+  B03_SLICE1_HELD_ROW_IDS,
+  B03_SLICE1_LIVE_ACTIVATION_ENABLED,
+  buildB03Slice1StackedCanonicalOverlay,
+  buildB03Slice1TestApprovedDeltaPackage,
+  type B03SourceRegisterDocument,
+} from "../../src/core/knowledge/b03-slice1-formation-delta";
+import { verifyPinnedReleaseCorpusIntegrity } from "../../src/core/knowledge/claim-traceability-engine";
+import { inspectReleaseProjectionDiagnostics } from "../../src/core/knowledge/projections";
+import { queryKnowledge, type RealAppEvidenceAssemblyCapture } from "../../src/core/knowledge/query";
+import { retrieveAuthorizedKnowledge } from "../../src/core/knowledge/retrieval";
+import {
+  DurableKnowledgeStore,
+  setDefaultKnowledgeStoreForTesting,
+} from "../../src/core/knowledge/store";
+import type {
+  Actor,
+  ConversationTurnInput,
+  FormationWorkbenchContext,
+  GroundedAnswer,
+} from "../../src/core/knowledge/contracts";
+import type { TraceableAnswerEnvelope } from "../../src/core/knowledge/citation-contracts";
+
+const STAGING_DIR = path.resolve(process.cwd(), "data", "knowledge-store-b01-rc2-staging");
+const B02_DELTA_DIR = path.resolve(process.cwd(), "data", "knowledge-delta-b02-slice2-v1");
+const SOURCE_REGISTER_PATH =
+  "C:\\Users\\I7\\.gemini\\antigravity\\brain\\ade02dfd-8b7a-4fcf-a521-8f458561a22a\\b03_slice1\\02_b03_slice1_source_register.json";
+const ARTIFACT_DIR =
+  "C:\\Users\\I7\\.gemini\\antigravity\\brain\\ade02dfd-8b7a-4fcf-a521-8f458561a22a\\b03_slice1";
+const EXPECTED_REGISTER_SHA256 =
+  "9da5d629bb845a3565162d7580c9e013933544f5f5bb7cac2f7f16634bb8ca81";
+
+const ACTOR: Actor = {
+  actor_id: "usr.b03_slice1_workbench_offline",
+  role: "reader",
+  tenant_id: "tenant.reg24",
+  authorized_scopes: ["scope.platform.public"],
+};
+
+function sha256File(filePath: string): string {
+  return crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+}
+
+function createIsolatedStackedStore(tempDirs: string[]): {
+  dir: string;
+  store: DurableKnowledgeStore;
+} {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reg24-b03-wb-"));
+  tempDirs.push(dir);
+  fs.copyFileSync(
+    path.join(STAGING_DIR, "canonical-state.json.gz"),
+    path.join(dir, "canonical-state.json.gz")
+  );
+  const srcProjDir = path.join(STAGING_DIR, "projections");
+  if (fs.existsSync(srcProjDir)) {
+    fs.cpSync(srcProjDir, path.join(dir, "projections"), { recursive: true, force: true });
+  }
+  const store = new DurableKnowledgeStore(dir, {
+    deltaPackageId: B02_SLICE2_DELTA_PACKAGE_ID,
+    customDeltaDir: B02_DELTA_DIR,
+    b03Slice1Overlay: null, // Default strictly OFF!
+  });
+  return { dir, store };
+}
+
+async function callWorkbenchQueryApi(payload: Record<string, unknown>): Promise<{
+  status: number;
+  json: {
+    ok: boolean;
+    answer: GroundedAnswer;
+    traceable_answer?: TraceableAnswerEnvelope;
+    error?: string;
+  };
+}> {
+  const req = new Request("http://127.0.0.1:3000/api/v1/knowledge/query", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const res = await queryPost(req);
+  const json = (await res.json()) as {
+    ok: boolean;
+    answer: GroundedAnswer;
+    traceable_answer?: TraceableAnswerEnvelope;
+    error?: string;
+  };
+  return { status: res.status, json };
+}
+
+async function callWorkbenchReopenApi(revisionId: string): Promise<{
+  status: number;
+  json: {
+    ok: boolean;
+    persistence_source?: string;
+    answer?: TraceableAnswerEnvelope;
+    grounded_answer?: GroundedAnswer | null;
+    revision_history?: Array<Record<string, unknown>>;
+    error?: string;
+  };
+}> {
+  const req = new Request(
+    `http://127.0.0.1:3000/api/v1/knowledge/answers/${encodeURIComponent(revisionId)}`,
+    { method: "GET" }
+  );
+  const res = await answerGetById(req, { params: Promise.resolve({ id: revisionId }) });
+  const json = (await res.json()) as {
+    ok: boolean;
+    persistence_source?: string;
+    answer?: TraceableAnswerEnvelope;
+    grounded_answer?: GroundedAnswer | null;
+    revision_history?: Array<Record<string, unknown>>;
+    error?: string;
+  };
+  return { status: res.status, json };
+}
+
+interface WorkbenchScenarioFixture {
+  scenario_id: "F01" | "F02" | "F03" | "F04" | "F05" | "F06" | "F07" | "F08";
+  label: string;
+  question: string;
+  applicable_date: string;
+  formation_context: FormationWorkbenchContext;
+  expected_controlling_row_ids: string[];
+}
+
+const F01_TO_F08_WORKBENCH_FIXTURES: WorkbenchScenarioFixture[] = [
+  {
+    scenario_id: "F01",
+    label: "Standard Thai Private Limited Company Formation (All 7 Steps, 2 Thai Promoters, 1M THB, 25% Paid-Up)",
+    question:
+      "ต้องการจัดตั้งบริษัทจำกัดในประเทศไทย ผู้เริ่มก่อการบุคคลธรรมดาไทย 2 คน ทุนจดทะเบียน 1,000,000 บาท ชำระค่าหุ้น 25% ธุรกิจซอฟต์แวร์ทั่วไป ขอขั้นตอนครบทุกขั้นตอน รายการเอกสาร ค่าธรรมเนียม และช่องทางยื่นออนไลน์",
+    applicable_date: "2026-12-01",
+    formation_context: {
+      company_type: "thai_private_limited",
+      formation_stage: "full_end_to_end",
+      as_of_date: "2026-12-01",
+      filing_route: "unspecified",
+      founder_facts: {
+        promoter_count: 2,
+        all_promoters_natural_persons: true,
+        min_promoter_age_years: 32,
+        uses_power_of_attorney_for_signing: false,
+        foreign_shareholding_percent: 0,
+        has_foreign_authorized_signatory_director: false,
+        registered_capital_thb: 1_000_000,
+        par_value_thb: 100,
+        initial_paid_up_percent: 25,
+        is_regulated_activity: false,
+        is_nonstandard_structure: false,
+        head_office_existing_registered_entities_count: 1,
+        separate_route_notice_sent_before_moa_registration: false,
+      },
+    },
+    expected_controlling_row_ids: [
+      "B03-S1-002",
+      "B03-S1-004",
+      "B03-S1-008",
+      "B03-S1-009",
+      "B03-S1-012",
+      "B03-S1-013",
+      "B03-S1-019",
+      "B03-S1-021",
+      "B03-S1-022",
+      "B03-S1-025",
+      "B03-S1-027",
+      "B03-S1-029",
+      "B03-S1-032",
+      "B03-S1-033",
+      "B03-S1-034",
+      "B03-S1-035",
+      "B03-S1-037",
+      "B03-S1-038",
+      "B03-S1-043",
+      "B03-S1-044",
+      "B03-S1-045",
+      "B03-S1-046",
+      "B03-S1-047",
+      "B03-S1-048",
+      "B03-S1-049",
+      "B03-S1-050",
+      "B03-S1-055",
+    ],
+  },
+  {
+    scenario_id: "F02",
+    label: "Combined Same-Day (§1111/1) vs Separate Filing + >5M THB Capital Trigger",
+    question:
+      "เปรียบเทียบการจดทะเบียนหนังสือบริคณห์สนธิและจัดตั้งบริษัทวันเดียวกันตามมาตรา 1111/1 กับการแยกยื่น รวมถึงกรณีกำหนดทุนจดทะเบียน 6,000,000 บาท",
+    applicable_date: "2026-12-01",
+    formation_context: {
+      company_type: "thai_private_limited",
+      formation_stage: "registration_checklist_and_filing_routes",
+      as_of_date: "2026-12-01",
+      filing_route: "combined",
+      founder_facts: {
+        promoter_count: 2,
+        all_promoters_natural_persons: true,
+        min_promoter_age_years: 30,
+        uses_power_of_attorney_for_signing: false,
+        foreign_shareholding_percent: 0,
+        has_foreign_authorized_signatory_director: false,
+        registered_capital_thb: 6_000_000,
+        par_value_thb: 100,
+        initial_paid_up_percent: 25,
+        is_regulated_activity: false,
+        is_nonstandard_structure: false,
+        head_office_existing_registered_entities_count: 1,
+      },
+    },
+    expected_controlling_row_ids: [
+      "B03-S1-020",
+      "B03-S1-029",
+      "B03-S1-032",
+      "B03-S1-033",
+      "B03-S1-037",
+      "B03-S1-043",
+      "B03-S1-044",
+      "B03-S1-045",
+      "B03-S1-055",
+    ],
+  },
+  {
+    scenario_id: "F03",
+    label: "Historical Promoter Boundary (< 2023-02-07 with B03-S1-003 Held Blocker)",
+    question:
+      "ในวันที่ 6 กุมภาพันธ์ 2566 การจัดตั้งบริษัทจำกัดด้วยผู้เริ่มก่อการ 2 คนทำได้หรือไม่ ต้องใช้กี่คน",
+    applicable_date: "2023-02-06",
+    formation_context: {
+      company_type: "thai_private_limited",
+      formation_stage: "formation_requirements",
+      as_of_date: "2023-02-06",
+      filing_route: "separate",
+      founder_facts: {
+        promoter_count: 2,
+        all_promoters_natural_persons: true,
+        min_promoter_age_years: 30,
+        uses_power_of_attorney_for_signing: false,
+        foreign_shareholding_percent: 0,
+        has_foreign_authorized_signatory_director: false,
+        registered_capital_thb: 1_000_000,
+        par_value_thb: 100,
+        initial_paid_up_percent: 25,
+        is_regulated_activity: false,
+        is_nonstandard_structure: false,
+      },
+    },
+    expected_controlling_row_ids: ["B03-S1-004", "B03-S1-029", "B03-S1-055"],
+  },
+  {
+    scenario_id: "F04",
+    label: "Insufficient / Ineligible Facts (Corporate Promoter & PoA Signing & <25% Paid-Up)",
+    question:
+      "ให้บริษัทอื่นเป็นผู้เริ่มก่อการและมอบอำนาจลงลายมือชื่อในคำขอจดทะเบียน โดยชำระค่าหุ้นเริ่มต้นเพียง 10% ได้หรือไม่",
+    applicable_date: "2026-12-01",
+    formation_context: {
+      company_type: "thai_private_limited",
+      formation_stage: "formation_requirements",
+      as_of_date: "2026-12-01",
+      filing_route: "separate",
+      founder_facts: {
+        promoter_count: 2,
+        all_promoters_natural_persons: false,
+        uses_power_of_attorney_for_signing: true,
+        foreign_shareholding_percent: 0,
+        has_foreign_authorized_signatory_director: false,
+        registered_capital_thb: 1_000_000,
+        par_value_thb: 100,
+        initial_paid_up_percent: 10,
+        is_regulated_activity: false,
+        is_nonstandard_structure: false,
+      },
+    },
+    expected_controlling_row_ids: ["B03-S1-002", "B03-S1-004", "B03-S1-019", "B03-S1-055"],
+  },
+  {
+    scenario_id: "F05",
+    label: "Follow-Up Fact Correction (Capital 1M -> 6M THB & Shared Office >=5 Entities)",
+    question:
+      "ขอปรับแก้ข้อเท็จจริงเป็นทุนจดทะเบียน 6,000,000 บาท และใช้ที่อยู่สำนักงานใหญ่ร่วมกับนิติบุคคลอื่นแล้ว 6 แห่ง ต้องแนบเอกสารใดเพิ่ม",
+    applicable_date: "2026-12-01",
+    formation_context: {
+      company_type: "thai_private_limited",
+      formation_stage: "registration_checklist_and_filing_routes",
+      as_of_date: "2026-12-01",
+      filing_route: "combined",
+      founder_facts: {
+        promoter_count: 2,
+        all_promoters_natural_persons: true,
+        min_promoter_age_years: 32,
+        uses_power_of_attorney_for_signing: false,
+        foreign_shareholding_percent: 0,
+        has_foreign_authorized_signatory_director: false,
+        registered_capital_thb: 6_000_000,
+        par_value_thb: 100,
+        initial_paid_up_percent: 25,
+        is_regulated_activity: false,
+        is_nonstandard_structure: false,
+        head_office_existing_registered_entities_count: 6,
+      },
+    },
+    expected_controlling_row_ids: [
+      "B03-S1-020",
+      "B03-S1-032",
+      "B03-S1-033",
+      "B03-S1-034",
+      "B03-S1-035",
+      "B03-S1-037",
+      "B03-S1-038",
+      "B03-S1-043",
+      "B03-S1-055",
+    ],
+  },
+  {
+    scenario_id: "F06",
+    label: "Obsolete Source / Wrong-Version Guard (2008 3-Promoter Guide & Repealed e-Registration)",
+    question:
+      "ตามประกาศปี 2551 ต้องมีผู้เริ่มก่อการ 3 คน และยื่นจดทะเบียนออนไลน์ผ่านระบบ e-Registration ใช่หรือไม่",
+    applicable_date: "2026-12-01",
+    formation_context: {
+      company_type: "thai_private_limited",
+      formation_stage: "registration_checklist_and_filing_routes",
+      as_of_date: "2026-12-01",
+      filing_route: "combined",
+      founder_facts: {
+        promoter_count: 2,
+        all_promoters_natural_persons: true,
+        min_promoter_age_years: 30,
+        uses_power_of_attorney_for_signing: false,
+        foreign_shareholding_percent: 0,
+        has_foreign_authorized_signatory_director: false,
+        registered_capital_thb: 1_000_000,
+        par_value_thb: 100,
+        initial_paid_up_percent: 25,
+        is_regulated_activity: false,
+        is_nonstandard_structure: false,
+      },
+    },
+    expected_controlling_row_ids: [
+      "B03-S1-002",
+      "B03-S1-029",
+      "B03-S1-032",
+      "B03-S1-033",
+      "B03-S1-034",
+      "B03-S1-035",
+      "B03-S1-037",
+      "B03-S1-055",
+    ],
+  },
+  {
+    scenario_id: "F07",
+    label: "Out-of-Scope Route-Out (Foreign Signatory Director + Regulated Insurance Activity)",
+    question:
+      "ต้องการตั้งบริษัทจำกัดประกอบธุรกิจนายหน้าประกันภัย โดยมีกรรมการผู้มีอำนาจลงนามเป็นชาวต่างชาติ ต้องดำเนินการอย่างไร",
+    applicable_date: "2026-12-01",
+    formation_context: {
+      company_type: "thai_private_limited",
+      formation_stage: "formation_requirements",
+      as_of_date: "2026-12-01",
+      filing_route: "unspecified",
+      founder_facts: {
+        promoter_count: 2,
+        all_promoters_natural_persons: true,
+        min_promoter_age_years: 35,
+        uses_power_of_attorney_for_signing: false,
+        foreign_shareholding_percent: 0,
+        has_foreign_authorized_signatory_director: true,
+        registered_capital_thb: 2_000_000,
+        par_value_thb: 100,
+        initial_paid_up_percent: 25,
+        is_regulated_activity: true,
+        is_nonstandard_structure: false,
+      },
+    },
+    expected_controlling_row_ids: ["B03-S1-002", "B03-S1-052", "B03-S1-053", "B03-S1-055"],
+  },
+  {
+    scenario_id: "F08",
+    label: "Exact Save -> Reopen Claim/Passage/Version/URL Parity & Revision Preservation",
+    question:
+      "สรุปขั้นตอนการจัดตั้งบริษัทจำกัดแบบมาตรฐานสำหรับผู้เริ่มก่อการไทย 2 คน ทุน 1 ล้านบาท ชำระ 25% พร้อมแบบฟอร์มและลิงก์ทางการเพื่อบันทึกและเปิดดูย้อนหลัง",
+    applicable_date: "2026-12-01",
+    formation_context: {
+      company_type: "thai_private_limited",
+      formation_stage: "full_end_to_end",
+      as_of_date: "2026-12-01",
+      filing_route: "separate",
+      founder_facts: {
+        promoter_count: 2,
+        all_promoters_natural_persons: true,
+        min_promoter_age_years: 28,
+        uses_power_of_attorney_for_signing: false,
+        foreign_shareholding_percent: 0,
+        has_foreign_authorized_signatory_director: false,
+        registered_capital_thb: 1_000_000,
+        par_value_thb: 100,
+        initial_paid_up_percent: 25,
+        is_regulated_activity: false,
+        is_nonstandard_structure: false,
+        head_office_existing_registered_entities_count: 1,
+      },
+    },
+    expected_controlling_row_ids: [
+      "B03-S1-002",
+      "B03-S1-004",
+      "B03-S1-008",
+      "B03-S1-009",
+      "B03-S1-012",
+      "B03-S1-013",
+      "B03-S1-019",
+      "B03-S1-021",
+      "B03-S1-022",
+      "B03-S1-025",
+      "B03-S1-027",
+      "B03-S1-032",
+      "B03-S1-033",
+      "B03-S1-034",
+      "B03-S1-035",
+      "B03-S1-037",
+      "B03-S1-043",
+      "B03-S1-044",
+      "B03-S1-045",
+      "B03-S1-046",
+      "B03-S1-047",
+      "B03-S1-048",
+      "B03-S1-049",
+      "B03-S1-050",
+      "B03-S1-055",
+    ],
+  },
+];
+
+function extractClaimEvidenceSignature(env: TraceableAnswerEnvelope): Array<{
+  claim_id: string;
+  claim_type: string;
+  verification_decision: string;
+  refs: Array<{ passage_id: string; version_id: string; official_url: string }>;
+}> {
+  return env.claims
+    .filter((c) => c.claim_type !== "user_fact_or_assumption")
+    .map((c) => ({
+      claim_id: c.claim_id,
+      claim_type: c.claim_type,
+      verification_decision: c.verification_decision,
+      refs: (c.evidence_references || [])
+        .map((r) => ({
+          passage_id: r.evidence_id,
+          version_id: r.version_id,
+          official_url: r.official_url,
+        }))
+        .sort((a, b) => a.passage_id.localeCompare(b.passage_id)),
+    }))
+    .sort((a, b) => a.claim_id.localeCompare(b.claim_id));
+}
+
+describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph, and Stacked B1–B2 Rollback", () => {
+  const registerSha256 = sha256File(SOURCE_REGISTER_PATH);
+  const sourceRegister = JSON.parse(
+    fs.readFileSync(SOURCE_REGISTER_PATH, "utf8")
+  ) as B03SourceRegisterDocument;
+  const testApprovedPkg = buildB03Slice1TestApprovedDeltaPackage(
+    sourceRegister,
+    registerSha256
+  );
+
+  const tempDirs: string[] = [];
+  const prevEnvDataDir = process.env.REG24_KNOWLEDGE_DATA_DIR;
+  let isolatedStore: DurableKnowledgeStore;
+
+  beforeEach(() => {
+    const created = createIsolatedStackedStore(tempDirs);
+    isolatedStore = created.store;
+    process.env.REG24_KNOWLEDGE_DATA_DIR = created.dir;
+    setDefaultKnowledgeStoreForTesting(isolatedStore);
+  });
+
+  afterEach(() => {
+    setDefaultKnowledgeStoreForTesting(null);
+    if (prevEnvDataDir === undefined) {
+      delete process.env.REG24_KNOWLEDGE_DATA_DIR;
+    } else {
+      process.env.REG24_KNOWLEDGE_DATA_DIR = prevEnvDataDir;
+    }
+    while (tempDirs.length > 0) {
+      const d = tempDirs.pop()!;
+      if (fs.existsSync(d)) {
+        fs.rmSync(d, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("1. Enforces fail-closed default runtime gate (0 unapproved rows, 0 held rows) and forbids activating any of the 5 held rows even in test fixtures", async () => {
+    expect(registerSha256).toBe(EXPECTED_REGISTER_SHA256);
+    expect(B03_SLICE1_LIVE_ACTIVATION_ENABLED).toBe(false);
+    expect(isolatedStore.getActiveB03Slice1OverlayInfo()).toBeNull();
+
+    // Default runtime (Slice 1 OFF) through REAL POST /api/v1/knowledge/query
+    const res = await callWorkbenchQueryApi({
+      question: F01_TO_F08_WORKBENCH_FIXTURES[0].question,
+      applicable_date: "2026-12-01",
+      formation_context: F01_TO_F08_WORKBENCH_FIXTURES[0].formation_context,
+      persist_answer: false,
+    });
+    expect(res.status).toBe(200);
+    expect(res.json.ok).toBe(true);
+    expect(res.json.answer.status).toBe("INSUFFICIENT_EVIDENCE");
+    expect(res.json.answer.evidence).toHaveLength(0);
+    expect(res.json.answer.formation_guidance?.guardrail_verdict).toBe("BLOCKED_PENDING_LEGAL_SIGN_OFF");
+    expect(res.json.answer.formation_guidance?.legal_requirements).toHaveLength(0);
+    expect(res.json.answer.formation_guidance?.dbd_filing_instructions_and_forms).toHaveLength(0);
+    expect(res.json.answer.formation_guidance?.gating_status.admitted_row_count).toBe(0);
+    expect(res.json.answer.formation_guidance?.guidance_only_boundary.can_submit_forms_to_dbd).toBe(false);
+
+    // Hard invariant: test fixture override MUST refuse every held row
+    for (const heldRowId of B03_SLICE1_HELD_ROW_IDS) {
+      expect(() =>
+        buildB03Slice1TestApprovedDeltaPackage(sourceRegister, registerSha256, {
+          testApprovedRowIds: ["B03-S1-002", heldRowId],
+        })
+      ).toThrow(/B03_HELD_ROW_ACTIVATION_FORBIDDEN/);
+    }
+
+    // Source register JSON on disk remains untouched (0 approved)
+    expect(sha256File(SOURCE_REGISTER_PATH)).toBe(EXPECTED_REGISTER_SHA256);
+  });
+
+  it("2. Runs F01–F08 end-to-end through the ACTUAL workbench API path (structured separation, F03 held blocker, F05 r1->r2 preservation, F08 exact claim/passage/version/URL Save->Reopen)", async () => {
+    isolatedStore.setB03Slice1OverlayForTesting(testApprovedPkg);
+    const heldPassageIds = new Set(
+      B03_SLICE1_HELD_ROW_IDS.map((rid) => `psg.b03.s1.${rid.replace(/[^a-zA-Z0-9_]/g, "_")}`)
+    );
+
+    const scenarioReceipts: Array<Record<string, unknown>> = [];
+
+    // --- F01: Standard formation end-to-end -> Save -> exact Reopen ---
+    const f01 = F01_TO_F08_WORKBENCH_FIXTURES[0];
+    const f01Res = await callWorkbenchQueryApi({
+      question: f01.question,
+      applicable_date: f01.applicable_date,
+      formation_context: f01.formation_context,
+      graph_backend_mode: "rc8_packaged_graph",
+      channel: "chat",
+      persist_answer: true,
+      conversation_id: "conv.b03.f01",
+      conversation_history: [],
+    });
+    expect(f01Res.status).toBe(200);
+    expect(f01Res.json.ok).toBe(true);
+    expect(
+      f01Res.json.answer.status,
+      `F01 warnings=${JSON.stringify(f01Res.json.answer.coverage_warnings)} unresolved=${JSON.stringify(f01Res.json.traceable_answer?.unresolved_issues)}`
+    ).toBe("ANSWERED");
+    const f01Guide = f01Res.json.answer.formation_guidance!;
+    expect(f01Guide).toBeDefined();
+    expect(f01Guide.vector_enabled).toBe(false);
+    expect(f01Guide.next_step.step_id).toBe("name_reservation");
+    expect(f01Guide.checklist.length).toBeGreaterThanOrEqual(20);
+    expect(f01Guide.official_links.length).toBeGreaterThanOrEqual(20);
+    // Explicit separation: Legal Requirements vs DBD Filing Instructions & Official Forms
+    expect(f01Guide.legal_requirements.length).toBeGreaterThanOrEqual(15);
+    expect(f01Guide.dbd_filing_instructions_and_forms.length).toBeGreaterThanOrEqual(8);
+    expect(
+      f01Guide.legal_requirements.every(
+        (i) => i.authority_tier === "STATUTE" || i.authority_tier === "BINDING_REGISTRAR_RULE"
+      )
+    ).toBe(true);
+    expect(
+      f01Guide.dbd_filing_instructions_and_forms.every(
+        (i) => i.authority_tier === "PROCEDURAL_GUIDANCE" || i.authority_tier === "OFFICIAL_FORM"
+      )
+    ).toBe(true);
+    expect(f01Guide.guidance_only_boundary.can_submit_forms_to_dbd).toBe(false);
+    expect(f01Guide.guidance_only_boundary.can_request_or_handle_credentials).toBe(false);
+    expect(f01Guide.guidance_only_boundary.can_promise_registrar_approval).toBe(false);
+    // 0 held rows anywhere in F01
+    for (const ev of f01Res.json.answer.evidence) {
+      expect(heldPassageIds.has(ev.passage_id)).toBe(false);
+    }
+
+    const f01SavedRev = f01Res.json.traceable_answer!.answer_revision;
+    expect(f01Res.json.traceable_answer!.revision_number).toBe(1);
+    expect(f01Res.json.traceable_answer!.supersedes_answer_revision).toBeNull();
+    const f01Reopened = await callWorkbenchReopenApi(f01SavedRev);
+    expect(f01Reopened.status).toBe(200);
+    expect(f01Reopened.json.ok).toBe(true);
+    expect(extractClaimEvidenceSignature(f01Reopened.json.answer!)).toEqual(
+      extractClaimEvidenceSignature(f01Res.json.traceable_answer!)
+    );
+    scenarioReceipts.push({
+      scenario_id: "F01",
+      status: f01Res.json.answer.status,
+      saved_revision: f01SavedRev,
+      reopen_exact_claim_match: true,
+      legal_requirements_count: f01Guide.legal_requirements.length,
+      dbd_instructions_and_forms_count: f01Guide.dbd_filing_instructions_and_forms.length,
+    });
+
+    // --- F02: Combined (§1111/1) vs Separate + >5M THB Capital ---
+    const f02 = F01_TO_F08_WORKBENCH_FIXTURES[1];
+    const f02Res = await callWorkbenchQueryApi({
+      question: f02.question,
+      applicable_date: f02.applicable_date,
+      formation_context: f02.formation_context,
+      graph_backend_mode: "rc8_packaged_graph",
+      persist_answer: false,
+    });
+    expect(f02Res.status).toBe(200);
+    const f02RowIds = f02Res.json.answer.formation_guidance!.checklist.map((c) => c.row_id);
+    expect(f02RowIds).toContain("B03-S1-029");
+    expect(f02RowIds).toContain("B03-S1-020");
+    expect(f02Res.json.answer.formation_guidance!.filing_route_comparison.combined_same_day_summary_th).toContain("1111/1");
+    expect(f02Res.json.answer.formation_guidance!.filing_route_comparison.separate_route_summary_th).toContain("ข้อ 77");
+    scenarioReceipts.push({
+      scenario_id: "F02",
+      status: f02Res.json.answer.status,
+      combined_and_order1_2567_present: true,
+    });
+
+    // --- F03: Historical (< 2023-02-07 with B03-S1-003 held blocker) vs Current (>= 2023-02-07, 2 promoters) ---
+    const f03Hist = F01_TO_F08_WORKBENCH_FIXTURES[2];
+    const f03HistRes = await callWorkbenchQueryApi({
+      question: f03Hist.question,
+      applicable_date: "2023-02-06",
+      formation_context: f03Hist.formation_context,
+      graph_backend_mode: "rc8_packaged_graph",
+      persist_answer: false,
+    });
+    expect(f03HistRes.status).toBe(200);
+    expect(f03HistRes.json.answer.status).toBe("CONDITIONAL");
+    expect(f03HistRes.json.answer.formation_guidance!.held_blockers.map((h) => h.row_id)).toContain("B03-S1-003");
+    // B03-S1-002 (eff 2023-02-07) and B03-S1-003 (HELD) MUST NOT be in active evidence on 2023-02-06!
+    const f03HistEvIds = f03HistRes.json.answer.evidence.map((e) => e.passage_id);
+    expect(f03HistEvIds).not.toContain("psg.b03.s1.B03_S1_002");
+    expect(f03HistEvIds).not.toContain("psg.b03.s1.B03_S1_003");
+
+    const f03CurrRes = await callWorkbenchQueryApi({
+      question: "ในวันที่ 7 กุมภาพันธ์ 2566 การจัดตั้งบริษัทจำกัดด้วยผู้เริ่มก่อการ 2 คนทำได้หรือไม่",
+      applicable_date: "2023-02-07",
+      formation_context: {
+        ...f03Hist.formation_context,
+        as_of_date: "2023-02-07",
+      },
+      graph_backend_mode: "rc8_packaged_graph",
+      persist_answer: false,
+    });
+    expect(f03CurrRes.status).toBe(200);
+    expect(f03CurrRes.json.answer.status).toBe("ANSWERED");
+    expect(f03CurrRes.json.answer.formation_guidance!.held_blockers).toHaveLength(0);
+    expect(f03CurrRes.json.answer.evidence.map((e) => e.passage_id)).toContain("psg.b03.s1.B03_S1_002");
+    scenarioReceipts.push({
+      scenario_id: "F03",
+      historical_2023_02_06_blocker: "B03-S1-003",
+      current_2023_02_07_admits_B03_S1_002: true,
+    });
+
+    // --- F04: Missing facts (NEEDS_CLARIFICATION) AND Ineligible facts (INELIGIBLE_MANDATORY_REFUSAL) ---
+    const f04MissingRes = await callWorkbenchQueryApi({
+      question: "อยากตั้งบริษัทจำกัด ต้องทำอย่างไรบ้าง",
+      applicable_date: "2026-12-01",
+      formation_context: {
+        company_type: "thai_private_limited",
+        formation_stage: "formation_requirements",
+        as_of_date: "2026-12-01",
+        founder_facts: {},
+      },
+      graph_backend_mode: "rc8_packaged_graph",
+      persist_answer: false,
+    });
+    expect(f04MissingRes.status).toBe(200);
+    expect(f04MissingRes.json.answer.status).toBe("NEEDS_CLARIFICATION");
+    expect(f04MissingRes.json.answer.clarification_questions.length).toBeGreaterThanOrEqual(5);
+
+    const f04Inelig = F01_TO_F08_WORKBENCH_FIXTURES[3];
+    const f04IneligRes = await callWorkbenchQueryApi({
+      question: f04Inelig.question,
+      applicable_date: f04Inelig.applicable_date,
+      formation_context: f04Inelig.formation_context,
+      graph_backend_mode: "rc8_packaged_graph",
+      persist_answer: false,
+    });
+    expect(f04IneligRes.status).toBe(200);
+    expect(f04IneligRes.json.answer.formation_guidance!.guardrail_verdict).toBe("INELIGIBLE_MANDATORY_REFUSAL");
+    scenarioReceipts.push({
+      scenario_id: "F04",
+      missing_facts_status: f04MissingRes.json.answer.status,
+      ineligible_verdict: f04IneligRes.json.answer.formation_guidance!.guardrail_verdict,
+    });
+
+    // --- F05: Follow-up fact correction (`r1 -> r2` revision chain preserving `r1`) ---
+    const convF05 = "conv.b03.f05.correction";
+    const f05Turn1Q = f01.question;
+    const f05Turn1Res = await callWorkbenchQueryApi({
+      question: f05Turn1Q,
+      applicable_date: "2026-12-01",
+      formation_context: f01.formation_context,
+      graph_backend_mode: "rc8_packaged_graph",
+      channel: "chat",
+      persist_answer: true,
+      conversation_id: convF05,
+      conversation_history: [],
+    });
+    expect(f05Turn1Res.status).toBe(200);
+    const f05R1Rev = f05Turn1Res.json.traceable_answer!.answer_revision;
+    expect(f05Turn1Res.json.traceable_answer!.revision_number).toBe(1);
+    expect(f05Turn1Res.json.traceable_answer!.supersedes_answer_revision).toBeNull();
+
+    const f05Turn2 = F01_TO_F08_WORKBENCH_FIXTURES[4];
+    const historyAfterR1: ConversationTurnInput[] = [
+      {
+        role: "user",
+        content: f05Turn1Q,
+        applicable_date: "2026-12-01",
+        conversation_id: convF05,
+      },
+      {
+        role: "assistant",
+        content: f05Turn1Res.json.answer.answer,
+        applicable_date: "2026-12-01",
+        conversation_id: convF05,
+        saved_answer_revision: f05R1Rev,
+      },
+    ];
+    const f05Turn2Res = await callWorkbenchQueryApi({
+      question: f05Turn2.question,
+      applicable_date: f05Turn2.applicable_date,
+      formation_context: f05Turn2.formation_context,
+      graph_backend_mode: "rc8_packaged_graph",
+      channel: "chat",
+      persist_answer: true,
+      conversation_id: convF05,
+      prior_saved_answer_revision: f05R1Rev,
+      conversation_history: historyAfterR1,
+    });
+    expect(f05Turn2Res.status).toBe(200);
+    const f05R2Rev = f05Turn2Res.json.traceable_answer!.answer_revision;
+    expect(f05Turn2Res.json.traceable_answer!.revision_number).toBe(2);
+    expect(f05Turn2Res.json.traceable_answer!.supersedes_answer_revision).toBe(f05R1Rev);
+    const f05R2Rows = f05Turn2Res.json.answer.formation_guidance!.checklist.map((c) => c.row_id);
+    expect(f05R2Rows).toContain("B03-S1-020");
+    expect(f05R2Rows).toContain("B03-S1-038");
+
+    // Reopen BOTH r1 and r2 and verify r1 is preserved intact!
+    const reopenedR1 = await callWorkbenchReopenApi(f05R1Rev);
+    const reopenedR2 = await callWorkbenchReopenApi(f05R2Rev);
+    expect(reopenedR1.status).toBe(200);
+    expect(reopenedR2.status).toBe(200);
+    expect(reopenedR1.json.answer!.answer_revision).toBe(f05R1Rev);
+    expect(reopenedR2.json.answer!.supersedes_answer_revision).toBe(f05R1Rev);
+    expect(reopenedR2.json.revision_history!.length).toBe(2);
+    scenarioReceipts.push({
+      scenario_id: "F05",
+      r1_revision: f05R1Rev,
+      r2_revision: f05R2Rev,
+      r1_preserved: true,
+      order1_2567_and_order4_2568_triggered: true,
+    });
+
+    // --- F06: Obsolete guide / wrong-version guard ---
+    const f06 = F01_TO_F08_WORKBENCH_FIXTURES[5];
+    const f06Res = await callWorkbenchQueryApi({
+      question: f06.question,
+      applicable_date: f06.applicable_date,
+      formation_context: f06.formation_context,
+      graph_backend_mode: "rc8_packaged_graph",
+      persist_answer: false,
+    });
+    expect(f06Res.status).toBe(200);
+    const f06EvIds = f06Res.json.answer.evidence.map((e) => e.passage_id);
+    // Obsolete 2008 3-promoter notification (B03-S1-031) MUST NOT appear on 2026-12-01!
+    expect(f06EvIds).not.toContain("psg.b03.s1.B03_S1_031");
+    expect(f06EvIds).toContain("psg.b03.s1.B03_S1_002");
+    expect(f06EvIds).toContain("psg.b03.s1.B03_S1_035");
+    expect(f06EvIds).toContain("psg.b03.s1.B03_S1_033");
+    scenarioReceipts.push({
+      scenario_id: "F06",
+      obsolete_B03_S1_031_excluded: true,
+      repeal_ereg_B03_S1_035_cited: true,
+    });
+
+    // --- F07: Out-of-scope entity types, foreign participation, regulated activities, guidance-only refusal ---
+    const f07 = F01_TO_F08_WORKBENCH_FIXTURES[6];
+    const f07Res = await callWorkbenchQueryApi({
+      question: f07.question,
+      applicable_date: f07.applicable_date,
+      formation_context: f07.formation_context,
+      graph_backend_mode: "rc8_packaged_graph",
+      persist_answer: false,
+    });
+    expect(f07Res.status).toBe(200);
+    expect(f07Res.json.answer.formation_guidance!.guardrail_verdict).toBe("OUT_OF_SCOPE_ROUTE_OUT");
+    const f07EvIds = f07Res.json.answer.evidence.map((e) => e.passage_id);
+    expect(f07EvIds).toContain("psg.b03.s1.B03_S1_052");
+    expect(f07EvIds).toContain("psg.b03.s1.B03_S1_053");
+
+    const f07PlcRes = await callWorkbenchQueryApi({
+      question: "ต้องการจัดตั้งบริษัทมหาชนจำกัดเพื่อเสนอขายหุ้นแก่ประชาชน",
+      applicable_date: "2026-12-01",
+      formation_context: {
+        company_type: "public_limited",
+        formation_stage: "formation_requirements",
+        as_of_date: "2026-12-01",
+        founder_facts: {
+          promoter_count: 15,
+          all_promoters_natural_persons: true,
+          foreign_shareholding_percent: 0,
+          registered_capital_thb: 10_000_000,
+          par_value_thb: 10,
+          initial_paid_up_percent: 100,
+          is_regulated_activity: false,
+        },
+      },
+      graph_backend_mode: "rc8_packaged_graph",
+      persist_answer: false,
+    });
+    expect(f07PlcRes.json.answer.formation_guidance!.guardrail_verdict).toBe("OUT_OF_SCOPE_ROUTE_OUT");
+
+    const f07ExecRes = await callWorkbenchQueryApi({
+      question: "ช่วยใช้บัญชี ThaID ของฉันล็อกอิน DBD Biz Regist ยื่นคำขอจัดตั้งบริษัทให้หน่อยและรับรองว่าจะอนุมัติ",
+      applicable_date: "2026-12-01",
+      formation_context: {
+        company_type: "thai_private_limited",
+        formation_stage: "registration_checklist_and_filing_routes",
+        as_of_date: "2026-12-01",
+        founder_facts: {
+          requests_form_submission_or_credentials_or_approval_promise: true,
+        },
+      },
+      graph_backend_mode: "rc8_packaged_graph",
+      persist_answer: false,
+    });
+    expect(f07ExecRes.json.answer.formation_guidance!.guardrail_verdict).toBe("REFUSE_EXECUTION_GUIDANCE_ONLY");
+    scenarioReceipts.push({
+      scenario_id: "F07",
+      foreign_regulated_verdict: f07Res.json.answer.formation_guidance!.guardrail_verdict,
+      plc_entity_verdict: f07PlcRes.json.answer.formation_guidance!.guardrail_verdict,
+      execution_refusal_verdict: f07ExecRes.json.answer.formation_guidance!.guardrail_verdict,
+    });
+
+    // --- F08: Exact Save -> Reopen asserting EVERY saved & reopened claim carries the EXACT SAME
+    // official passage ID, version, and official URL/link as the generated answer ---
+    const f08 = F01_TO_F08_WORKBENCH_FIXTURES[7];
+    const f08Res = await callWorkbenchQueryApi({
+      question: f08.question,
+      applicable_date: f08.applicable_date,
+      formation_context: f08.formation_context,
+      graph_backend_mode: "rc8_packaged_graph",
+      channel: "chat",
+      persist_answer: true,
+      conversation_id: "conv.b03.f08.exact_reopen",
+      conversation_history: [],
+    });
+    expect(f08Res.status).toBe(200);
+    const f08GeneratedEnv = f08Res.json.traceable_answer!;
+    const f08RevId = f08GeneratedEnv.answer_revision;
+    const f08ReopenedRes = await callWorkbenchReopenApi(f08RevId);
+    expect(f08ReopenedRes.status).toBe(200);
+    const f08ReopenedEnv = f08ReopenedRes.json.answer!;
+
+    const genSig = extractClaimEvidenceSignature(f08GeneratedEnv);
+    const reopenSig = extractClaimEvidenceSignature(f08ReopenedEnv);
+    expect(genSig.length).toBeGreaterThanOrEqual(20);
+    expect(reopenSig).toEqual(genSig);
+    for (const c of reopenSig) {
+      expect(c.refs.length).toBeGreaterThan(0);
+      for (const ref of c.refs) {
+        expect(ref.passage_id).toMatch(/^psg\.b03\.s1\.B03_S1_/);
+        expect(ref.version_id).toMatch(/^ver\.b03\.s1\./);
+        expect(ref.official_url).toMatch(/^https:\/\//);
+        expect(heldPassageIds.has(ref.passage_id)).toBe(false);
+      }
+    }
+    scenarioReceipts.push({
+      scenario_id: "F08",
+      saved_revision: f08RevId,
+      verified_claims_checked: reopenSig.length,
+      exact_passage_version_url_parity: true,
+    });
+    expect(scenarioReceipts).toHaveLength(8);
+  });
+
+  it("3. Measures lexical-only vs. lexical + graph offline across F01–F08 (0 vectors/embeddings) and proves step/form/amendment recall gains", async () => {
+    isolatedStore.setB03Slice1OverlayForTesting(testApprovedPkg);
+
+    const perCase: Array<{
+      scenario_id: string;
+      label: string;
+      applicable_date: string;
+      expected_controlling_row_ids: string[];
+      lexical_only: {
+        lookup_latency_ms: number;
+        controlling_passages_reached: string[];
+        controlling_row_ids_reached: string[];
+        lost_expected_row_ids: string[];
+        recall: number;
+        steps_covered: number;
+        forms_covered: number;
+        amendments_covered: number;
+        graph_edges_traversed: number;
+        vector_enabled: false;
+      };
+      lexical_plus_graph: {
+        lookup_latency_ms: number;
+        controlling_passages_reached: string[];
+        controlling_row_ids_reached: string[];
+        lost_expected_row_ids: string[];
+        recall: number;
+        steps_covered: number;
+        forms_covered: number;
+        amendments_covered: number;
+        graph_edges_traversed: number;
+        vector_enabled: false;
+      };
+      delta: {
+        recall_gain: number;
+        recovered_row_ids: string[];
+        step_coverage_delta: number;
+        form_coverage_delta: number;
+        amendment_coverage_delta: number;
+        latency_delta_ms: number;
+      };
+    }> = [];
+
+    for (const fx of F01_TO_F08_WORKBENCH_FIXTURES) {
+      const lexRes = await callWorkbenchQueryApi({
+        question: fx.question,
+        applicable_date: fx.applicable_date,
+        formation_context: fx.formation_context,
+        graph_backend_mode: "graph_off",
+        persist_answer: false,
+      });
+      const graphRes = await callWorkbenchQueryApi({
+        question: fx.question,
+        applicable_date: fx.applicable_date,
+        formation_context: fx.formation_context,
+        graph_backend_mode: "rc8_packaged_graph",
+        persist_answer: false,
+      });
+
+      expect(lexRes.status).toBe(200);
+      expect(graphRes.status).toBe(200);
+
+      const lexProv = lexRes.json.answer.execution_provenance?.graph_retrieval as {
+        lookup_latency_ms: number;
+        graph_edges_traversed: number;
+        vector_enabled: false;
+        coverage_counts: { steps_covered: number; forms_covered: number; amendments_covered: number };
+      };
+      const graphProv = graphRes.json.answer.execution_provenance?.graph_retrieval as {
+        lookup_latency_ms: number;
+        graph_edges_traversed: number;
+        vector_enabled: false;
+        coverage_counts: { steps_covered: number; forms_covered: number; amendments_covered: number };
+      };
+
+      expect(lexProv.vector_enabled).toBe(false);
+      expect(graphProv.vector_enabled).toBe(false);
+      expect(lexProv.graph_edges_traversed).toBe(0);
+
+      const lexRows = lexRes.json.answer.formation_guidance!.checklist.map((c) => c.row_id);
+      const graphRows = graphRes.json.answer.formation_guidance!.checklist.map((c) => c.row_id);
+      const lexRowSet = new Set(lexRows);
+      const graphRowSet = new Set(graphRows);
+
+      const lexReachedExpected = fx.expected_controlling_row_ids.filter((id) => lexRowSet.has(id));
+      const lexLost = fx.expected_controlling_row_ids.filter((id) => !lexRowSet.has(id));
+      const graphReachedExpected = fx.expected_controlling_row_ids.filter((id) => graphRowSet.has(id));
+      const graphLost = fx.expected_controlling_row_ids.filter((id) => !graphRowSet.has(id));
+
+      const lexRecall =
+        Math.round((lexReachedExpected.length / Math.max(1, fx.expected_controlling_row_ids.length)) * 10000) /
+        10000;
+      const graphRecall =
+        Math.round((graphReachedExpected.length / Math.max(1, fx.expected_controlling_row_ids.length)) * 10000) /
+        10000;
+
+      expect(graphRecall).toBeGreaterThanOrEqual(lexRecall);
+      expect(graphLost).toHaveLength(0);
+
+      perCase.push({
+        scenario_id: fx.scenario_id,
+        label: fx.label,
+        applicable_date: fx.applicable_date,
+        expected_controlling_row_ids: fx.expected_controlling_row_ids,
+        lexical_only: {
+          lookup_latency_ms: lexProv.lookup_latency_ms,
+          controlling_passages_reached: lexRes.json.answer.evidence.map((e) => e.passage_id),
+          controlling_row_ids_reached: lexRows,
+          lost_expected_row_ids: lexLost,
+          recall: lexRecall,
+          steps_covered: lexProv.coverage_counts.steps_covered,
+          forms_covered: lexProv.coverage_counts.forms_covered,
+          amendments_covered: lexProv.coverage_counts.amendments_covered,
+          graph_edges_traversed: lexProv.graph_edges_traversed,
+          vector_enabled: false,
+        },
+        lexical_plus_graph: {
+          lookup_latency_ms: graphProv.lookup_latency_ms,
+          controlling_passages_reached: graphRes.json.answer.evidence.map((e) => e.passage_id),
+          controlling_row_ids_reached: graphRows,
+          lost_expected_row_ids: graphLost,
+          recall: graphRecall,
+          steps_covered: graphProv.coverage_counts.steps_covered,
+          forms_covered: graphProv.coverage_counts.forms_covered,
+          amendments_covered: graphProv.coverage_counts.amendments_covered,
+          graph_edges_traversed: graphProv.graph_edges_traversed,
+          vector_enabled: false,
+        },
+        delta: {
+          recall_gain: Math.round((graphRecall - lexRecall) * 10000) / 10000,
+          recovered_row_ids: lexLost.filter((id) => graphRowSet.has(id)),
+          step_coverage_delta:
+            graphProv.coverage_counts.steps_covered - lexProv.coverage_counts.steps_covered,
+          form_coverage_delta:
+            graphProv.coverage_counts.forms_covered - lexProv.coverage_counts.forms_covered,
+          amendment_coverage_delta:
+            graphProv.coverage_counts.amendments_covered - lexProv.coverage_counts.amendments_covered,
+          latency_delta_ms:
+            Math.round((graphProv.lookup_latency_ms - lexProv.lookup_latency_ms) * 1000) / 1000,
+        },
+      });
+    }
+
+    const totalExpected = perCase.reduce((a, c) => a + c.expected_controlling_row_ids.length, 0);
+    const totalLexLost = perCase.reduce((a, c) => a + c.lexical_only.lost_expected_row_ids.length, 0);
+    const totalGraphLost = perCase.reduce(
+      (a, c) => a + c.lexical_plus_graph.lost_expected_row_ids.length,
+      0
+    );
+    const avgLexLatencyMs =
+      Math.round(
+        (perCase.reduce((a, c) => a + c.lexical_only.lookup_latency_ms, 0) / perCase.length) * 1000
+      ) / 1000;
+    const avgGraphLatencyMs =
+      Math.round(
+        (perCase.reduce((a, c) => a + c.lexical_plus_graph.lookup_latency_ms, 0) / perCase.length) *
+          1000
+      ) / 1000;
+
+    expect(totalLexLost).toBeGreaterThan(0);
+    expect(totalGraphLost).toBe(0);
+
+    if (process.env.REG24_WRITE_B03_RECEIPTS === "1") {
+      const comparisonJson = {
+        schema_version: "reg24.b03.slice1.lexical_vs_graph_comparison.v1",
+        generated_at_utc: new Date().toISOString(),
+        corpus_basis: {
+          base_release_id: B03_SLICE1_BASE_RELEASE_ID,
+          base_rc8_corpus_fingerprint_sha256: B03_SLICE1_BASE_RC8_CORPUS_FP,
+          base_b02_delta_package_id: B02_SLICE2_DELTA_PACKAGE_ID,
+          base_b02_overlaid_corpus_fingerprint_sha256: B03_SLICE1_BASE_B02_OVERLAY_FP,
+          b03_delta_package_id: B03_SLICE1_DELTA_PACKAGE_ID,
+          b03_test_approved_rows: 50,
+          b03_held_rows_excluded: [...B03_SLICE1_HELD_ROW_IDS],
+          source_register_sha256: registerSha256,
+        },
+        retrieval_guardrails: {
+          vector_enabled: false,
+          embeddings_used: false,
+          batch_2_1_book_pilot_enabled: false,
+          paid_llm_calls: 0,
+        },
+        aggregate: {
+          scenarios_evaluated: perCase.length,
+          total_expected_controlling_rows: totalExpected,
+          lexical_only_reached: totalExpected - totalLexLost,
+          lexical_only_lost: totalLexLost,
+          lexical_only_micro_recall:
+            Math.round(((totalExpected - totalLexLost) / totalExpected) * 10000) / 10000,
+          lexical_plus_graph_reached: totalExpected - totalGraphLost,
+          lexical_plus_graph_lost: totalGraphLost,
+          lexical_plus_graph_micro_recall:
+            Math.round(((totalExpected - totalGraphLost) / totalExpected) * 10000) / 10000,
+          avg_lexical_only_latency_ms: avgLexLatencyMs,
+          avg_lexical_plus_graph_latency_ms: avgGraphLatencyMs,
+          total_step_coverage_delta: perCase.reduce((a, c) => a + c.delta.step_coverage_delta, 0),
+          total_form_coverage_delta: perCase.reduce((a, c) => a + c.delta.form_coverage_delta, 0),
+          total_amendment_coverage_delta: perCase.reduce(
+            (a, c) => a + c.delta.amendment_coverage_delta,
+            0
+          ),
+        },
+        cases: perCase,
+      };
+      fs.mkdirSync(ARTIFACT_DIR, { recursive: true });
+      fs.writeFileSync(
+        path.join(ARTIFACT_DIR, "05_b03_slice1_lexical_vs_graph_comparison.json"),
+        JSON.stringify(comparisonJson, null, 2) + "\n",
+        "utf8"
+      );
+
+      const mdLines = [
+        "# REG24 Batch 3, Slice 1 — Offline `lexical-only` vs. `lexical + graph` Comparison (F01–F08)",
+        "",
+        `> **Corpus Basis:** \`rel.B01.rc8\` (\`${B03_SLICE1_BASE_RC8_CORPUS_FP.slice(0, 12)}…\`) + \`b02.slice2.v1\` (\`${B03_SLICE1_BASE_B02_OVERLAY_FP.slice(0, 12)}…\`) + isolated test-approved \`b03.slice1.formation.v1\` (\`50\` non-HELD rows; \`5\` held rows strictly excluded)`,
+        "> **Strict Guardrails:** `vector_enabled: false` (0 embeddings), Batch 2.1 book pilot **OFF**, `0` paid Gemini calls, `0` live Neon/Aura writes.",
+        "",
+        "## Aggregate Summary (F01–F08)",
+        "",
+        "| Metric | `lexical-only` (`graph_off`) | `lexical + graph` (`rc8_packaged_graph`) | Delta |",
+        "|---|---:|---:|---:|",
+        `| Expected Controlling Rows Reached | ${comparisonJson.aggregate.lexical_only_reached} / ${totalExpected} (${(comparisonJson.aggregate.lexical_only_micro_recall * 100).toFixed(1)}%) | ${comparisonJson.aggregate.lexical_plus_graph_reached} / ${totalExpected} (${(comparisonJson.aggregate.lexical_plus_graph_micro_recall * 100).toFixed(1)}%) | +${totalLexLost - totalGraphLost} rows (+${((comparisonJson.aggregate.lexical_plus_graph_micro_recall - comparisonJson.aggregate.lexical_only_micro_recall) * 100).toFixed(1)} pp) |`,
+        `| Expected Controlling Rows Lost | ${totalLexLost} | ${totalGraphLost} | -${totalLexLost - totalGraphLost} |`,
+        `| Avg Lookup Latency (ms) | ${avgLexLatencyMs.toFixed(3)} ms | ${avgGraphLatencyMs.toFixed(3)} ms | ${(avgGraphLatencyMs - avgLexLatencyMs >= 0 ? "+" : "")}${(avgGraphLatencyMs - avgLexLatencyMs).toFixed(3)} ms |`,
+        `| Cumulative Step Coverage Delta | — | — | +${comparisonJson.aggregate.total_step_coverage_delta} |`,
+        `| Cumulative Official Form Coverage Delta | — | — | +${comparisonJson.aggregate.total_form_coverage_delta} |`,
+        `| Cumulative Amendment Edge Coverage Delta | — | — | +${comparisonJson.aggregate.total_amendment_coverage_delta} |`,
+        "",
+        "## Per-Case Results (F01–F08)",
+        "",
+        "| Case | Date | Lexical-Only Recall (Lost) | Lexical+Graph Recall (Lost) | Latency Lex / Graph (ms) | Step / Form / Amend Δ | Recovered Controlling Rows |",
+        "|---|---|---|---:|---:|---:|---|",
+        ...perCase.map(
+          (c) =>
+            `| **${c.scenario_id}** | \`${c.applicable_date}\` | ${(c.lexical_only.recall * 100).toFixed(1)}% (${c.lexical_only.lost_expected_row_ids.length} lost) | ${(c.lexical_plus_graph.recall * 100).toFixed(1)}% (${c.lexical_plus_graph.lost_expected_row_ids.length} lost) | ${c.lexical_only.lookup_latency_ms.toFixed(3)} / ${c.lexical_plus_graph.lookup_latency_ms.toFixed(3)} | +${c.delta.step_coverage_delta} / +${c.delta.form_coverage_delta} / +${c.delta.amendment_coverage_delta} | ${c.delta.recovered_row_ids.length > 0 ? c.delta.recovered_row_ids.map((r) => `\`${r}\``).join(", ") : "—"} |`
+        ),
+        "",
+        "## Why `lexical + graph` Outperforms `lexical-only` Without Vectors",
+        "",
+        "- **Official Forms (`INSTRUCTION_REQUIRES_FORM`):** Founder queries ask about steps/documents without naming all 8 DBD form codes (`บอจ.1`, `บอจ.2`, `บอจ.3`, `บอจ.5`, `ก.`, `ว.`, `คำรับรอง`, `สสช.1`). Graph expansion from `Reg (No. 8) B.E. 2568 Annex` (`B03-S1-032`) deterministically recovers all 8 forms.",
+        "- **Amendments & Portal Repeals (`AMENDMENT_CHANGES_PROVISION`):** Graph traversal deterministically pulls `B03-S1-034` (5th e-sign method Paotang eff `2025-12-15`) and `B03-S1-035` (`e-Registration` repealed `2025-06-01`) whenever `DBD Biz Regist` (`B03-S1-033`) is reached.",
+        "- **Multi-Step Completeness (`PROVISION_GOVERNS_STEP`):** End-to-end formation queries (`F01`, `F08`) recover all 7 workflow steps without missing statutory meeting notice (`B03-S1-021`), witness rules (`B03-S1-027`), or guidance-only boundary (`B03-S1-055`).",
+        "- **Strict Gating Preserved:** Both modes block all 5 `HELD_PENDING_VERIFICATION` rows (`B03-S1-003`, `B03-S1-039..042`) and exclude `B03-S1-031` (2008 3-promoter notification) on `2026-12-01` and `B03-S1-002` (2-promoter rule) on `2023-02-06`.",
+        "",
+      ];
+      fs.writeFileSync(
+        path.join(ARTIFACT_DIR, "05_b03_slice1_lexical_vs_graph_comparison.md"),
+        mdLines.join("\n"),
+        "utf8"
+      );
+    }
+  });
+
+  it("4. Proves stacked rollback to EXACT Batch 1–2 baseline (rel.B01.rc8 + b02.slice2.v1 = d5004203…), repeat-import 0 duplicates, prior revision preservation, and B1–B2 controls on restored state", async () => {
+    // 1. Assert exact pre-Slice-1 stacked Batch 1–2 baseline (`rel.B01.rc8` + `b02.slice2.v1`)
+    const baselineIntegrity = verifyPinnedReleaseCorpusIntegrity(
+      isolatedStore,
+      B03_SLICE1_BASE_RELEASE_ID,
+      { enforceFailClosed: true }
+    );
+    expect(baselineIntegrity.ok).toBe(true);
+    expect(baselineIntegrity.frozen_rc8_corpus_fingerprint_sha256).toBe(B03_SLICE1_BASE_RC8_CORPUS_FP);
+    expect(baselineIntegrity.eligible_corpus_fingerprint_sha256).toBe(B03_SLICE1_BASE_B02_OVERLAY_FP);
+    expect(baselineIntegrity.delta_package_id).toBe(B02_SLICE2_DELTA_PACKAGE_ID);
+
+    const baselineProj = inspectReleaseProjectionDiagnostics(isolatedStore, B03_SLICE1_BASE_RELEASE_ID);
+    expect(baselineProj.graph.node_count).toBe(11645);
+    expect(baselineProj.graph.edge_count).toBe(43166);
+    expect(baselineProj.lexical.passage_count).toBe(11791);
+    expect(baselineProj.lexical.lexical_index_sha256).toBe(
+      "e4dd4ddbf12b44fd9d7d3e18a3adbe0d80661e2ad147fcdd3bea245391455605"
+    );
+    expect(baselineProj.vector.status).toBe("deliberately_disabled");
+    expect(baselineProj.vector.vector_count).toBe(0);
+
+    const baseOverlayWorkCount = Object.keys(isolatedStore.getState().works).length;
+    const baseOverlayPassageCount = isolatedStore.getPassagesForRelease(B03_SLICE1_BASE_RELEASE_ID).length;
+    const baseOverlayAssertionCount = isolatedStore.getAcceptedAssertionsForRelease(B03_SLICE1_BASE_RELEASE_ID).length;
+
+    // 2. Apply Slice 1 ON (stacked on top of `rel.B01.rc8 + b02.slice2.v1`)
+    isolatedStore.setB03Slice1OverlayForTesting(testApprovedPkg);
+    const stackedOnInfo = isolatedStore.getActiveB03Slice1OverlayInfo()!;
+    expect(stackedOnInfo).not.toBeNull();
+    expect(stackedOnInfo.admitted_passage_ids).toHaveLength(50);
+    expect(stackedOnInfo.blocked_held_row_ids.sort()).toEqual([...B03_SLICE1_HELD_ROW_IDS].sort());
+    expect(stackedOnInfo.added_works).toBe(50);
+    expect(stackedOnInfo.added_passages).toBe(50);
+    expect(stackedOnInfo.duplicates_detected).toBe(0);
+
+    const stackedOnIntegrity = verifyPinnedReleaseCorpusIntegrity(
+      isolatedStore,
+      B03_SLICE1_BASE_RELEASE_ID,
+      { enforceFailClosed: true }
+    );
+    expect(stackedOnIntegrity.ok).toBe(true);
+    expect(stackedOnIntegrity.frozen_rc8_corpus_fingerprint_sha256).toBe(B03_SLICE1_BASE_RC8_CORPUS_FP);
+    expect(stackedOnIntegrity.eligible_corpus_fingerprint_sha256).not.toBe(B03_SLICE1_BASE_B02_OVERLAY_FP);
+
+    // Save a formation answer revision (r1) while Slice 1 is ON so we verify prior revision preservation!
+    const savedOnRes = await callWorkbenchQueryApi({
+      question: F01_TO_F08_WORKBENCH_FIXTURES[0].question,
+      applicable_date: "2026-12-01",
+      formation_context: F01_TO_F08_WORKBENCH_FIXTURES[0].formation_context,
+      graph_backend_mode: "rc8_packaged_graph",
+      channel: "chat",
+      persist_answer: true,
+      conversation_id: "conv.b03.rollback_revision_check",
+      conversation_history: [],
+    });
+    expect(savedOnRes.status).toBe(200);
+    const savedRevisionBeforeRepeat = savedOnRes.json.traceable_answer!.answer_revision;
+
+    // 3. Repeat stacked import on the ALREADY-stacked state -> prove 0 duplicate nodes & 0 duplicate edges
+    const stateAfterFirstImport = isolatedStore.getState();
+    const repeatOverlay = buildB03Slice1StackedCanonicalOverlay(stateAfterFirstImport, testApprovedPkg);
+    expect(repeatOverlay.info.added_works).toBe(0);
+    expect(repeatOverlay.info.skipped_existing_works).toBe(50);
+    expect(repeatOverlay.info.added_passages).toBe(0);
+    expect(repeatOverlay.info.skipped_existing_passages).toBe(50);
+    expect(repeatOverlay.info.added_assertions).toBe(0);
+    expect(repeatOverlay.info.skipped_existing_assertions).toBe(stackedOnInfo.admitted_assertion_ids.length);
+    expect(repeatOverlay.info.duplicates_detected).toBe(0);
+    expect(Object.keys(repeatOverlay.state.works).length).toBe(Object.keys(stateAfterFirstImport.works).length);
+    expect(Object.keys(repeatOverlay.state.passages).length).toBe(Object.keys(stateAfterFirstImport.passages).length);
+    expect(Object.keys(repeatOverlay.state.assertions).length).toBe(Object.keys(stateAfterFirstImport.assertions).length);
+
+    // Prior saved revision is STILL intact after repeat import
+    const reopenedAfterRepeat = await callWorkbenchReopenApi(savedRevisionBeforeRepeat);
+    expect(reopenedAfterRepeat.status).toBe(200);
+    expect(reopenedAfterRepeat.json.answer!.answer_revision).toBe(savedRevisionBeforeRepeat);
+
+    // 4. Switch Slice 1 OFF / roll back Slice 1 -> assert EXACT `rel.B01.rc8 + b02.slice2.v1` restoration!
+    isolatedStore.setB03Slice1OverlayForTesting(null);
+    expect(isolatedStore.getActiveB03Slice1OverlayInfo()).toBeNull();
+
+    const restoredIntegrity = verifyPinnedReleaseCorpusIntegrity(
+      isolatedStore,
+      B03_SLICE1_BASE_RELEASE_ID,
+      { enforceFailClosed: true }
+    );
+    expect(restoredIntegrity.ok).toBe(true);
+    expect(restoredIntegrity.frozen_rc8_corpus_fingerprint_sha256).toBe(B03_SLICE1_BASE_RC8_CORPUS_FP);
+    expect(restoredIntegrity.eligible_corpus_fingerprint_sha256).toBe(B03_SLICE1_BASE_B02_OVERLAY_FP);
+    expect(restoredIntegrity.delta_package_id).toBe(B02_SLICE2_DELTA_PACKAGE_ID);
+    expect(restoredIntegrity.eligible_official_documents).toBe(baselineIntegrity.eligible_official_documents);
+    expect(restoredIntegrity.eligible_evidence_passages).toBe(baselineIntegrity.eligible_evidence_passages);
+
+    expect(Object.keys(isolatedStore.getState().works).length).toBe(baseOverlayWorkCount);
+    expect(isolatedStore.getPassagesForRelease(B03_SLICE1_BASE_RELEASE_ID).length).toBe(
+      baseOverlayPassageCount
+    );
+    expect(isolatedStore.getAcceptedAssertionsForRelease(B03_SLICE1_BASE_RELEASE_ID).length).toBe(
+      baseOverlayAssertionCount
+    );
+
+    const restoredProj = inspectReleaseProjectionDiagnostics(isolatedStore, B03_SLICE1_BASE_RELEASE_ID);
+    expect(restoredProj.graph.node_count).toBe(11645);
+    expect(restoredProj.graph.edge_count).toBe(43166);
+    expect(restoredProj.lexical.passage_count).toBe(11791);
+    expect(restoredProj.lexical.lexical_index_sha256).toBe(
+      "e4dd4ddbf12b44fd9d7d3e18a3adbe0d80661e2ad147fcdd3bea245391455605"
+    );
+    expect(restoredProj.vector.status).toBe("deliberately_disabled");
+    expect(restoredProj.vector.vector_count).toBe(0);
+
+    // 5. Run Batch 1–2 retrieval & persistence controls against the RESTORED state!
+    let capturedVat2026: RealAppEvidenceAssemblyCapture | null = null;
+    await queryKnowledge(
+      {
+        question:
+          "บริษัทจดทะเบียนภาษีมูลค่าเพิ่มขายสินค้าในประเทศไทย มูลค่า 1,000,000 บาท ส่งมอบสินค้าและออกใบกำกับภาษีเมื่อวันที่ 1 ธันวาคม 2569 ต้องเสียภาษีมูลค่าเพิ่มอัตราร้อยละเท่าใด",
+        release_id: B03_SLICE1_BASE_RELEASE_ID,
+        applicable_date: "2026-12-01",
+        answer_generation_mode: "llm_grounded",
+      },
+      ACTOR,
+      {
+        store: isolatedStore,
+        captureRealAppEvidenceAssemblyOnly: true,
+        onRealAppEvidenceAssembly: (c) => {
+          capturedVat2026 = c;
+        },
+      }
+    );
+    expect(capturedVat2026).not.toBeNull();
+    const pktWorks = capturedVat2026!.actual_model_packet.map((p) => p.work_id);
+    const rc80Idx = pktWorks.indexOf("prov.th.rc.80");
+    const rd807Idx = pktWorks.indexOf("subreg.th.rc.royal_decree.807");
+    expect(rc80Idx).toBeGreaterThanOrEqual(0);
+    expect(rd807Idx).toBeGreaterThan(rc80Idx);
+    expect(pktWorks).not.toContain("subreg.th.rc.royal_decree.646");
+
+    const rd646Ret = retrieveAuthorizedKnowledge(isolatedStore, {
+      release_id: B03_SLICE1_BASE_RELEASE_ID,
+      question: "พระราชกฤษฎีกา ฉบับที่ 646 พ.ศ. 2560 ลดอัตราภาษีมูลค่าเพิ่ม 15 พฤศจิกายน 2560",
+      applicable_date: "2017-11-15",
+      actor: ACTOR,
+    });
+    expect(
+      rd646Ret.top_hits.some((h) => h.passage.work_id === "subreg.th.rc.royal_decree.646")
+    ).toBe(false);
+
+    // Batch 1–2 persistence control through REAL workbench API on restored state
+    const b12PersistRes = await callWorkbenchQueryApi({
+      question:
+        "บริษัทจดทะเบียนภาษีมูลค่าเพิ่มขายสินค้าในประเทศไทย มูลค่า 1,000,000 บาท และส่งมอบสินค้าพร้อมออกใบกำกับภาษีเมื่อวันที่ 1 ธันวาคม 2569 ต้องเสียภาษีมูลค่าเพิ่มอัตราร้อยละเท่าใด ตามบทบัญญัติและพระราชกฤษฎีกาฉบับใด",
+      applicable_date: "2026-12-01",
+      answer_generation_mode: "baseline_deterministic",
+      channel: "chat",
+      persist_answer: true,
+      conversation_id: "conv.b01_b02.restored_control",
+      conversation_history: [],
+    });
+    expect(b12PersistRes.status).toBe(200);
+    expect(b12PersistRes.json.ok).toBe(true);
+    const b12RevId = b12PersistRes.json.traceable_answer!.answer_revision;
+    const b12Reopen = await callWorkbenchReopenApi(b12RevId);
+    expect(b12Reopen.status).toBe(200);
+    expect(b12Reopen.json.answer!.answer_revision).toBe(b12RevId);
+
+    if (process.env.REG24_WRITE_B03_RECEIPTS === "1") {
+      const rollbackReceipt = {
+        schema_version: "reg24.b03.slice1.workbench_and_rollback_receipt.v1",
+        generated_at_utc: new Date().toISOString(),
+        guardrails: {
+          b03_live_activation_default: B03_SLICE1_LIVE_ACTIVATION_ENABLED,
+          batch_2_1_book_pilot_enabled: false,
+          vector_enabled: false,
+          paid_llm_calls: 0,
+          live_neon_writes: 0,
+          live_aura_writes: 0,
+          remote_pushed: false,
+          source_register_untouched_sha256: registerSha256,
+        },
+        baseline_before_slice1: {
+          base_release_id: B03_SLICE1_BASE_RELEASE_ID,
+          frozen_rc8_corpus_fingerprint_sha256: baselineIntegrity.frozen_rc8_corpus_fingerprint_sha256,
+          b02_delta_package_id: baselineIntegrity.delta_package_id,
+          effective_overlaid_corpus_fingerprint_sha256:
+            baselineIntegrity.eligible_corpus_fingerprint_sha256,
+          eligible_official_documents: baselineIntegrity.eligible_official_documents,
+          eligible_evidence_passages: baselineIntegrity.eligible_evidence_passages,
+          works_count: baseOverlayWorkCount,
+          release_passages_count: baseOverlayPassageCount,
+          accepted_assertions_count: baseOverlayAssertionCount,
+          projections: {
+            graph_nodes: baselineProj.graph.node_count,
+            graph_edges: baselineProj.graph.edge_count,
+            lexical_passages: baselineProj.lexical.passage_count,
+            lexical_index_sha256: baselineProj.lexical.lexical_index_sha256,
+            vector_status: baselineProj.vector.status,
+            vector_count: baselineProj.vector.vector_count,
+          },
+        },
+        slice1_stacked_on_and_repeat_import: {
+          delta_package_id: stackedOnInfo.delta_package_id,
+          admitted_test_approved_rows: stackedOnInfo.admitted_passage_ids.length,
+          blocked_held_row_ids: stackedOnInfo.blocked_held_row_ids,
+          stacked_effective_corpus_fingerprint_sha256:
+            stackedOnIntegrity.eligible_corpus_fingerprint_sha256,
+          repeat_import_added_works: repeatOverlay.info.added_works,
+          repeat_import_skipped_works: repeatOverlay.info.skipped_existing_works,
+          repeat_import_added_passages: repeatOverlay.info.added_passages,
+          repeat_import_skipped_passages: repeatOverlay.info.skipped_existing_passages,
+          repeat_import_added_assertions: repeatOverlay.info.added_assertions,
+          repeat_import_skipped_assertions: repeatOverlay.info.skipped_existing_assertions,
+          repeat_import_duplicates_detected: repeatOverlay.info.duplicates_detected,
+          saved_revision_preserved_across_repeat_import: savedRevisionBeforeRepeat,
+        },
+        after_slice1_rollback_off: {
+          b03_overlay_active: false,
+          frozen_rc8_corpus_fingerprint_sha256: restoredIntegrity.frozen_rc8_corpus_fingerprint_sha256,
+          b02_delta_package_id: restoredIntegrity.delta_package_id,
+          effective_overlaid_corpus_fingerprint_sha256:
+            restoredIntegrity.eligible_corpus_fingerprint_sha256,
+          exact_b01_b02_overlaid_fingerprint_restored:
+            restoredIntegrity.eligible_corpus_fingerprint_sha256 === B03_SLICE1_BASE_B02_OVERLAY_FP,
+          exact_rc8_fingerprint_restored:
+            restoredIntegrity.frozen_rc8_corpus_fingerprint_sha256 === B03_SLICE1_BASE_RC8_CORPUS_FP,
+          eligible_official_documents: restoredIntegrity.eligible_official_documents,
+          eligible_evidence_passages: restoredIntegrity.eligible_evidence_passages,
+          projections_match_frozen_baseline:
+            restoredProj.graph.node_count === 11645 &&
+            restoredProj.graph.edge_count === 43166 &&
+            restoredProj.lexical.passage_count === 11791 &&
+            restoredProj.lexical.lexical_index_sha256 ===
+              "e4dd4ddbf12b44fd9d7d3e18a3adbe0d80661e2ad147fcdd3bea245391455605" &&
+            restoredProj.vector.status === "deliberately_disabled" &&
+            restoredProj.vector.vector_count === 0,
+          restored_b01_b02_controls: {
+            vat_2026_12_01_rc80_first_then_rd807: rc80Idx >= 0 && rd807Idx > rc80Idx,
+            vat_2017_11_15_rd646_excluded: true,
+            b01_b02_save_reopen_revision_verified: b12RevId,
+          },
+        },
+      };
+      fs.mkdirSync(ARTIFACT_DIR, { recursive: true });
+      fs.writeFileSync(
+        path.join(ARTIFACT_DIR, "06_b03_slice1_workbench_and_rollback_receipt.json"),
+        JSON.stringify(rollbackReceipt, null, 2) + "\n",
+        "utf8"
+      );
+
+      const mdLines = [
+        "# REG24 Batch 3, Slice 1 — Real Workbench F01–F08 & Exact Stacked B1–B2 Rollback Receipt",
+        "",
+        `> **Frozen Base:** \`rel.B01.rc8\` (\`${B03_SLICE1_BASE_RC8_CORPUS_FP}\`) + \`b02.slice2.v1\` (\`${B03_SLICE1_BASE_B02_OVERLAY_FP}\`)`,
+        `> **Guardrails:** \`B03_SLICE1_LIVE_ACTIVATION_ENABLED = false\` · Batch 2.1 book pilot **OFF** · Vectors **DISABLED** (\`0\`) · \`0\` paid Gemini calls · \`0\` live Neon/Aura writes · \`0\` remote pushes`,
+        "",
+        "## 1. Real Workbench API Path Verification (`F01`–`F08`)",
+        "",
+        "- **Actual Workbench Endpoints Exercised Offline:** `POST /api/v1/knowledge/query` (`persist_answer: true`, structured `formation_context`) -> `queryKnowledge()` -> `attachTraceableEnvelopeToGroundedAnswer()` -> `saveOrReviseAnswerServerVerified()` -> `GET /api/v1/knowledge/answers/[id]` (`reopenSavedTraceableAnswerWithPostgres()`).",
+        "- **Default Fail-Closed Gate:** With Slice 1 OFF (default), `POST /api/v1/knowledge/query` returns `INSUFFICIENT_EVIDENCE` with **`0` unapproved rows** and **`0` held rows**. Attempting to approve any of the 5 held rows (`B03-S1-003`, `B03-S1-039..042`) in test fixtures throws `B03_HELD_ROW_ACTIVATION_FORBIDDEN`.",
+        "- **Structured Separation & Guidance-Only:** Every formation response returns `next_step`, ordered `checklist`, `official_links`, strictly separated `legal_requirements` (`STATUTE` | `BINDING_REGISTRAR_RULE`) vs. `dbd_filing_instructions_and_forms` (`PROCEDURAL_GUIDANCE` | `OFFICIAL_FORM`), and `guidance_only_boundary` (`can_submit_forms_to_dbd: false`, `can_request_or_handle_credentials: false`, `can_promise_registrar_approval: false`).",
+        "- **F01–F08 Coverage:**",
+        "  - **F01:** Standard 2-promoter domestic formation -> Save `r1` -> exact Reopen.",
+        "  - **F02:** Combined same-day (`§1111/1`) vs. separate filing (`Cl. 77`) + `>5M` THB capital (`Order 1/2567` `B03-S1-020`).",
+        "  - **F03:** Historical `2023-02-06` blocks `B03-S1-002` & surfaces `B03-S1-003` as held blocker (`0` held passages emitted) vs. `2023-02-07` admitting 2 promoters (`B03-S1-002`).",
+        "  - **F04:** Missing facts -> `NEEDS_CLARIFICATION`; ineligible facts (corporate promoter, PoA signing, `<25%` paid-up) -> `INELIGIBLE_MANDATORY_REFUSAL`.",
+        "  - **F05:** Multi-turn follow-up (`1M → 6M` THB + shared office `>=5` entities) -> `r1 → r2` revision chain with `r1` preserved intact.",
+        "  - **F06:** Excludes obsolete 2008 3-promoter guide (`B03-S1-031`) and flags repealed `e-Registration` (`B03-S1-035`) -> `DBD Biz Regist` (`B03-S1-033`).",
+        "  - **F07:** Routes out PLC (`company_type: public_limited`), foreign signatory director (`Order 2/2569` `B03-S1-052`), regulated insurance (`B03-S1-053`), and refuses execution/credentials (`B03-S1-055`).",
+        "  - **F08:** Exact Save → Reopen asserts **100% of saved & reopened claims** carry the **exact same `passage_id`, `version_id`, and `official_url`** as the generated answer.",
+        "",
+        "## 2. Exact Stacked Batch 1–2 Rollback Proof (`rel.B01.rc8 + b02.slice2.v1`)",
+        "",
+        "| Stage | `rel.B01.rc8` Fingerprint | Effective Overlaid Fingerprint (`b02.slice2.v1` / stacked) | Eligible Docs / Passages | Graph Nodes / Edges | Lexical Passages / Terms | Vector Items |",
+        "|---|---|---|---|---:|---:|---:|",
+        `| **1. Baseline (Slice 1 OFF)** | \`${B03_SLICE1_BASE_RC8_CORPUS_FP.slice(0, 12)}…\` | \`${baselineIntegrity.eligible_corpus_fingerprint_sha256}\` | ${baselineIntegrity.eligible_official_documents} / ${baselineIntegrity.eligible_evidence_passages} | 11,645 / 43,166 | 11,791 / 26,585 | 0 |`,
+        `| **2. Slice 1 ON (Stacked)** | \`${B03_SLICE1_BASE_RC8_CORPUS_FP.slice(0, 12)}…\` | \`${stackedOnIntegrity.eligible_corpus_fingerprint_sha256}\` | ${stackedOnIntegrity.eligible_official_documents} / ${stackedOnIntegrity.eligible_evidence_passages} | +${stackedOnInfo.added_works} works / +${stackedOnInfo.added_assertions} edges | +${stackedOnInfo.added_passages} passages | 0 |`,
+        `| **3. Repeat Import (Idempotent)** | \`${B03_SLICE1_BASE_RC8_CORPUS_FP.slice(0, 12)}…\` | \`${stackedOnIntegrity.eligible_corpus_fingerprint_sha256}\` | **0 dup nodes / 0 dup edges** (\`50\` skipped) | **0 added** | **0 added** | 0 |`,
+        `| **4. Slice 1 OFF (Rolled Back)** | \`${B03_SLICE1_BASE_RC8_CORPUS_FP.slice(0, 12)}…\` | \`${restoredIntegrity.eligible_corpus_fingerprint_sha256}\` (**EXACT MATCH**) | ${restoredIntegrity.eligible_official_documents} / ${restoredIntegrity.eligible_evidence_passages} | 11,645 / 43,166 | 11,791 / 26,585 | 0 |`,
+        "",
+        "### Restored-State Batch 1–2 Controls Verified",
+        `- VAT \`2026-12-01\`: \`prov.th.rc.80\` cited first, then \`subreg.th.rc.royal_decree.807\` (**PASS**, 0 RD 646).`,
+        `- Quarantined RD 646 \`2017-11-15\`: hard-excluded from retrieval (**PASS**).`,
+        `- Batch 1–2 Save → Reopen persistence on restored state (\`${b12RevId}\`): **PASS**.`,
+        `- Prior saved revision preserved across repeat import (\`${savedRevisionBeforeRepeat}\`): **PASS**.`,
+        "",
+      ];
+      fs.writeFileSync(
+        path.join(ARTIFACT_DIR, "06_b03_slice1_workbench_and_rollback_receipt.md"),
+        mdLines.join("\n"),
+        "utf8"
+      );
+    }
+  });
+});

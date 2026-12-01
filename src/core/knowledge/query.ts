@@ -52,6 +52,7 @@ import {
   DG_VAT_105_CLAUSE_2_1_EFFECTIVE_FROM,
   evaluateSlice2ClauseTemporalEligibility,
 } from "./b02-slice2-delta-overlay";
+import { answerB03FormationWorkbenchQuery } from "./b03-slice1-formation-workbench";
 import {
   orderSiblingPassages,
   resolveClauseRetrievalContextForPassage,
@@ -742,6 +743,25 @@ export async function queryKnowledge(
   options?.stageTracer?.endStage("postgres_hydration");
 
   const { effectiveReq, followUpAssumptions } = resolveMultiTurnFollowUpRequest(req);
+
+  // Batch 3 Slice 1: Route explicit Thai private limited company formation workbench requests
+  // cleanly without touching any Batch 1–2 tax/VAT/funding flow. Fail-closed when B03 Slice 1
+  // live activation is OFF (emits 0 unapproved rows and 0 held rows).
+  const activeFormationCtx = effectiveReq.formation_context ?? req.formation_context ?? null;
+  if (activeFormationCtx) {
+    return answerB03FormationWorkbenchQuery(
+      store,
+      {
+        ...effectiveReq,
+        formation_context: activeFormationCtx,
+      },
+      actor,
+      {
+        channel: options?.channel,
+        persistAnswerAtomically: options?.persistAnswerAtomically,
+      }
+    );
+  }
 
   const state = store.getState();
   const fallbackCandidateRel = Object.values(state.releases)
