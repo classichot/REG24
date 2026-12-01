@@ -1,0 +1,960 @@
+{
+  "schema_version": "reg24.b03.slice1.formation_fixture.v1",
+  "batch_id": "B03",
+  "slice_id": "B03-S1",
+  "delta_package_id": "b03.slice1.formation.v1",
+  "base_release_id": "rel.B01.rc8",
+  "base_manifest_hash": "1366d1dcd562b431a6a00e2a9d8ea30670bfc66e0e4331b25c6424687acf42e3",
+  "base_rc8_corpus_fingerprint_sha256": "834d832ff684324f50ec58ca959ecf290341f2e408ecc195b12132e9d2ac22e2",
+  "base_b02_delta_package_id": "b02.slice2.v1",
+  "base_b02_overlaid_corpus_fingerprint_sha256": "d50042031373a597f0a245effe1a3be635ec5866c475720cac447078491afc84",
+  "active_answer_generation_allowed": false,
+  "batch_2_1_book_pilot_enabled": false,
+  "source_register_anchor": {
+    "register_schema_version": "reg24.b03.slice1.source_register.v1",
+    "register_file_name": "02_b03_slice1_source_register.json",
+    "register_sha256": "9da5d629bb845a3565162d7580c9e013933544f5f5bb7cac2f7f16634bb8ca81",
+    "total_rows": 55,
+    "pending_legal_review_rows": 50,
+    "held_pending_verification_rows": 5,
+    "held_row_ids": [
+      "B03-S1-003",
+      "B03-S1-039",
+      "B03-S1-040",
+      "B03-S1-041",
+      "B03-S1-042"
+    ],
+    "verified_primary_pdfs_archived": 33
+  },
+  "f01_standard_formation": {
+    "fixture_id": "F01",
+    "title_th": "การจัดตั้งบริษัทจำกัดไทยแบบมาตรฐาน (ผู้เริ่มก่อการบุคคลธรรมดาไทย 2 คน ทุน 1 ล้านบาท ชำระ 25% ธุรกิจทั่วไปไม่ควบคุม)",
+    "title_en": "Standard Domestic Thai Private Limited Company Formation (2 Thai Natural-Person Promoters, 1M THB Capital, 25% Paid-Up, Non-Regulated Activity)",
+    "applicable_date_iso": "2026-12-01",
+    "case_facts": {
+      "company_name_th": "บริษัท สยามคลาวด์ โซลูชันส์ จำกัด",
+      "company_name_en": "Siam Cloud Solutions Co., Ltd.",
+      "promoter_count": 2,
+      "all_promoters_natural_persons": true,
+      "min_promoter_age_years": 32,
+      "each_promoter_subscribes_at_least_one_share": true,
+      "uses_power_of_attorney_for_signing": false,
+      "foreign_shareholding_percent": 0,
+      "has_foreign_authorized_signatory_director": false,
+      "registered_capital_thb": 1000000,
+      "par_value_thb": 100,
+      "total_shares": 10000,
+      "subscribed_shares": 10000,
+      "initial_paid_up_percent": 25,
+      "initial_paid_up_thb": 250000,
+      "paid_in_cash_without_debt_setoff": true,
+      "share_classes": ["ordinary"],
+      "non_cash_contribution": false,
+      "public_share_invitation": false,
+      "director_count": 1,
+      "all_directors_natural_persons": true,
+      "signing_authority_requires_company_seal": false,
+      "business_activity": "General software consulting and IT system development (non-regulated)",
+      "is_regulated_activity": false,
+      "head_office_province": "Bangkok",
+      "head_office_existing_registered_entities_count": 1,
+      "preferred_filing_channel": "DBD Biz Regist",
+      "filing_route_preference": "compare_combined_and_separate"
+    },
+    "steps": [
+      {
+        "step_id": "name_reservation",
+        "order": 1,
+        "title_th": "การจองชื่อนิติบุคคล",
+        "title_en": "Company Name Reservation",
+        "required_facts": [
+          "Proposed Thai company name ending with 'จำกัด' and matching English name",
+          "Eligible applicant identity (promoter, director, registration representative on DBD Biz Regist, or shareholder for same-day combined filing)",
+          "Screening against 14 prohibited/restricted categories including regulated-sector words"
+        ],
+        "governing_register_rows": [
+          {
+            "row_id": "B03-S1-008",
+            "canonical_source_id": "subreg.th.dbd.reg2561.cl24_26",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2018-12-01"
+          },
+          {
+            "row_id": "B03-S1-009",
+            "canonical_source_id": "subreg.th.dbd.reg2561.cl38.v2025_12_01",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2025-12-01"
+          },
+          {
+            "row_id": "B03-S1-010",
+            "canonical_source_id": "prov.th.ccc.1098_1_1115",
+            "authority_tier": "STATUTE",
+            "effective_date": "1929-04-01"
+          },
+          {
+            "row_id": "B03-S1-011",
+            "canonical_source_id": "subreg.th.dbd.bizregist2567.cl21",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2024-06-04"
+          }
+        ],
+        "required_forms": [
+          "DBD e-Reservation notice (or concurrent reservation inside DBD Biz Regist)"
+        ],
+        "key_rules_and_deadlines": [
+          "Name must end with 'จำกัด' (CCC §1098(1)); confusingly similar names remain exposed to civil damages/change order under CCC §1115.",
+          "Reserved name is valid for 30 days from reservation date (rolls to next business day if 30th day is a holiday) under Central Reg B.E. 2561 Clauses 24-26.",
+          "Screen against Central Reg (No. 8) B.E. 2568 Clause 38(1)-(14) effective 2025-12-01 (incl. insurance, recruitment, social enterprise, banking/finance).",
+          "Digital filing via DBD Biz Regist allows concurrent reservation by promoter, director, representative, or shareholder (same-day combined route)."
+        ],
+        "assertions_must_include": [
+          "30-day validity window",
+          "mandatory 'จำกัด' suffix",
+          "DBD e-Reservation or concurrent DBD Biz Regist reservation",
+          "Clause 38 prohibited/regulated word screening"
+        ],
+        "assertions_must_not_include": [
+          "defunct e-Registration portal",
+          "guaranteed name approval"
+        ]
+      },
+      {
+        "step_id": "memorandum_of_association",
+        "order": 2,
+        "title_th": "การจัดทำและจดทะเบียนหนังสือบริคณห์สนธิ",
+        "title_en": "Memorandum of Association (MOA / หนังสือบริคณห์สนธิ)",
+        "required_facts": [
+          "All 6 statutory particulars under CCC §1098 (name, province of office, objectives, limited liability statement, capital & par value, promoter particulars & subscribed shares)",
+          "At least 2 originals signed by all promoters and certified by 2 attesting witnesses",
+          "Objectives schedule on Form Wor. (แบบ ว.) or unedited standard Forms Wor.1-Wor.5",
+          "Post-2023-02-07 Form BorOrJor.2 (แบบ บอจ.2) without obsolete 10-year expiry clause"
+        ],
+        "governing_register_rows": [
+          {
+            "row_id": "B03-S1-012",
+            "canonical_source_id": "prov.th.ccc.1098",
+            "authority_tier": "STATUTE",
+            "effective_date": "1929-04-01"
+          },
+          {
+            "row_id": "B03-S1-013",
+            "canonical_source_id": "prov.th.ccc.1099.v2023_02_07",
+            "authority_tier": "STATUTE",
+            "effective_date": "2023-02-07"
+          },
+          {
+            "row_id": "B03-S1-015",
+            "canonical_source_id": "prov.th.ccc.1100",
+            "authority_tier": "STATUTE",
+            "effective_date": "1929-04-01"
+          },
+          {
+            "row_id": "B03-S1-016",
+            "canonical_source_id": "subreg.th.dbd.reg2561.cl69_71.v2023_02_07",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2023-02-07"
+          },
+          {
+            "row_id": "B03-S1-017",
+            "canonical_source_id": "subreg.th.dbd.reg2561.cl18_44",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2018-12-01"
+          },
+          {
+            "row_id": "B03-S1-044",
+            "canonical_source_id": "form.th.dbd.bororjor2",
+            "authority_tier": "OFFICIAL_FORM",
+            "effective_date": "2023-02-07"
+          },
+          {
+            "row_id": "B03-S1-048",
+            "canonical_source_id": "form.th.dbd.wor",
+            "authority_tier": "OFFICIAL_FORM",
+            "effective_date": "2025-12-01"
+          }
+        ],
+        "required_forms": [
+          "form.th.dbd.bororjor1",
+          "form.th.dbd.bororjor2",
+          "form.th.dbd.wor"
+        ],
+        "key_rules_and_deadlines": [
+          "6 mandatory particulars under CCC §1098; every promoter subscribes to >=1 share (CCC §1100).",
+          "Executed in >=2 originals signed by all promoters + 2 attesting witnesses; automatically lapses if company is not registered within 3 years from MOA registration (CCC §1099 eff 2023-02-07).",
+          "Separate MOA registration is signed by >=1 promoter; registrar refuses any filing on an expired MOA (Reg No. 7 B.E. 2566 Cl. 4).",
+          "200 THB stamp duty on BorOrJor.2 per binding Reg No. 8 Annex Items 7 & 10 (underlying Revenue Code Stamp Duty Schedule item citation remains HELD pending B01 crosswalk: B03-S1-042)."
+        ],
+        "assertions_must_include": [
+          "6 mandatory particulars under CCC §1098",
+          "2 originals and 2 attesting witnesses",
+          "3-year statutory MOA expiry effective 2023-02-07",
+          "Form BorOrJor.2 and Form Wor."
+        ],
+        "assertions_must_not_include": [
+          "obsolete 10-year MOA expiry",
+          "unverified Revenue Code Stamp Duty Schedule item number from HELD row B03-S1-042"
+        ]
+      },
+      {
+        "step_id": "formation_requirements",
+        "order": 3,
+        "title_th": "คุณสมบัติและเงื่อนไขพื้นฐานในการจัดตั้งบริษัทจำกัด",
+        "title_en": "Core Formation Eligibility & Statutory Requirements",
+        "required_facts": [
+          "At least 2 promoters on or after 2023-02-07 (Act No. 23 B.E. 2565 §6 amending CCC §1097)",
+          "Promoters and directors must be natural persons (never juristic persons) and cannot delegate signing by power of attorney",
+          "Any minor promoter/director must be aged >=12 years and sign personally",
+          "No public invitation to subscribe for shares (CCC §1102)",
+          "Ongoing minimum >=2 shareholders to avoid dissolution ground under CCC §1237(4)"
+        ],
+        "governing_register_rows": [
+          {
+            "row_id": "B03-S1-001",
+            "canonical_source_id": "prov.th.ccc.1096",
+            "authority_tier": "STATUTE",
+            "effective_date": "1929-04-01"
+          },
+          {
+            "row_id": "B03-S1-002",
+            "canonical_source_id": "prov.th.ccc.1097.v2023_02_07",
+            "authority_tier": "STATUTE",
+            "effective_date": "2023-02-07"
+          },
+          {
+            "row_id": "B03-S1-004",
+            "canonical_source_id": "subreg.th.dbd.reg2561.cl4",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2018-12-01"
+          },
+          {
+            "row_id": "B03-S1-005",
+            "canonical_source_id": "subreg.th.dbd.reg2561.cl49",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2018-12-01"
+          },
+          {
+            "row_id": "B03-S1-006",
+            "canonical_source_id": "prov.th.ccc.1102",
+            "authority_tier": "STATUTE",
+            "effective_date": "1929-04-01"
+          },
+          {
+            "row_id": "B03-S1-007",
+            "canonical_source_id": "prov.th.ccc.1237_4.v2023_02_07",
+            "authority_tier": "STATUTE",
+            "effective_date": "2023-02-07"
+          }
+        ],
+        "required_forms": [],
+        "key_rules_and_deadlines": [
+          "Minimum 2 promoters effective 2023-02-07 (published 2022-11-08; reduced from 3 to 2).",
+          "Mandatory registrar refusal if any promoter/director is a juristic person or delegates signing by PoA (Central Reg B.E. 2561 Clause 4).",
+          "Minor promoter/director permitted only if aged >=12 and signs personally (Clause 49).",
+          "Private limited company cannot invite the public to subscribe for shares (CCC §1102) and remains subject to dissolution risk if reduced to 1 shareholder (CCC §1237(4))."
+        ],
+        "assertions_must_include": [
+          "minimum 2 promoters effective 2023-02-07",
+          "natural persons only (no corporate promoter/director)",
+          "no power of attorney for signing registration applications",
+          "prohibition on public share offering"
+        ],
+        "assertions_must_not_include": [
+          "3 promoters required in 2026",
+          "single-shareholder private limited company allowed"
+        ]
+      },
+      {
+        "step_id": "statutory_meeting",
+        "order": 4,
+        "title_th": "การประชุมจัดตั้งบริษัท",
+        "title_en": "Statutory Meeting (การประชุมจัดตั้งบริษัท)",
+        "required_facts": [
+          "Route-specific notice rule: Separate route requires >=7-day written notice + formation report sent ONLY AFTER MOA registration (mandatory refusal under Reg 2561 Cl. 77 if sent before MOA reg); Combined §1111/1 same-day route waives 7-day notice only with 100% unanimous attendance",
+          "Mandatory 6 statutory meeting agenda items under CCC §1108(1)-(6) (incl. recommended deadlock-resolution clause under §1108(1) eff 2023-02-07)",
+          "Quorum >=2 attendees (separate route per Reg No. 7 Cl. 6) and §1109 double-majority vote (>=1/2 voting subscribers AND >=1/2 of their shares)",
+          "Handover of all company business from promoters to initial directors (CCC §1110) and promoter joint unlimited liability until registration (CCC §1113)"
+        ],
+        "governing_register_rows": [
+          {
+            "row_id": "B03-S1-021",
+            "canonical_source_id": "prov.th.ccc.1107",
+            "authority_tier": "STATUTE",
+            "effective_date": "1929-04-01"
+          },
+          {
+            "row_id": "B03-S1-022",
+            "canonical_source_id": "prov.th.ccc.1108.v2023_02_07",
+            "authority_tier": "STATUTE",
+            "effective_date": "2023-02-07"
+          },
+          {
+            "row_id": "B03-S1-023",
+            "canonical_source_id": "prov.th.ccc.1109_reg2561_cl75",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2023-02-07"
+          },
+          {
+            "row_id": "B03-S1-024",
+            "canonical_source_id": "prov.th.ccc.1110_1113",
+            "authority_tier": "STATUTE",
+            "effective_date": "1929-04-01"
+          }
+        ],
+        "required_forms": [
+          "Statutory meeting notice copy (separate route) OR signed 100% attendance/unanimous approval list (combined §1111/1 route)",
+          "Certified copy of statutory meeting minutes",
+          "Certified copy of Articles of Association (if adopted, 200 THB stamp)"
+        ],
+        "key_rules_and_deadlines": [
+          "Separate route: notice >=7 days before meeting (counting day after dispatch; meeting day after day 7) and NEVER before MOA registration (Reg 2561 Clause 77).",
+          "All 6 §1108 agenda items must be covered in minutes or registrar refuses registration (Reg 2561 Clause 73).",
+          "Resolution requires §1109 double-majority (headcount + sharecount) and >=2 attendees (separate route) or 100% attendance + unanimous approval (same-day combined route)."
+        ],
+        "assertions_must_include": [
+          ">=7-day notice after MOA registration on separate route",
+          "all 6 CCC §1108 agenda items including §1108(1) deadlock-resolution recommendation",
+          "CCC §1109 double-majority voting and >=2 attendees",
+          "promoter handover to initial directors under CCC §1110"
+        ],
+        "assertions_must_not_include": [
+          "sending statutory meeting notice before MOA registration on separate route"
+        ]
+      },
+      {
+        "step_id": "initial_directors_and_signing_authority",
+        "order": 5,
+        "title_th": "กรรมการชุดแรก อำนาจลงชื่อผูกพันบริษัท ตราประทับ และการรับรองลายมือชื่อ",
+        "title_en": "Initial Directors, Authorized Signing Authority, Optional Seal & Witness Rules",
+        "required_facts": [
+          "At least 1 natural-person initial director elected by statutory meeting (CCC §1144), with full name, occupation, address, and authorized signatory clause (CCC §1111)",
+          "Company seal is optional unless signing authority requires affixing the seal (Reg 2561 Clauses 40-43)",
+          "Personal signing before Registrar OR before a post-2026-01-01 authorized witness under Notification B.E. 2568 & MR 2549 Cl. 6 (repealing 2564 witness list)",
+          "AoA cannot authorize board proxies or circular board resolutions without a meeting (though electronic board meetings are allowed under CCC §1162/1 eff 2023-02-07)"
+        ],
+        "governing_register_rows": [
+          {
+            "row_id": "B03-S1-025",
+            "canonical_source_id": "prov.th.ccc.1111_1144",
+            "authority_tier": "STATUTE",
+            "effective_date": "1929-04-01"
+          },
+          {
+            "row_id": "B03-S1-026",
+            "canonical_source_id": "subreg.th.dbd.reg2561.cl40_43",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2018-12-01"
+          },
+          {
+            "row_id": "B03-S1-027",
+            "canonical_source_id": "subreg.th.dbd.mr2549_cl6_notif2568_witnesses",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2026-01-01"
+          },
+          {
+            "row_id": "B03-S1-028",
+            "canonical_source_id": "guide.th.dbd.notif2551_aoa_board",
+            "authority_tier": "PROCEDURAL_GUIDANCE",
+            "effective_date": "2008-09-10"
+          },
+          {
+            "row_id": "B03-S1-047",
+            "canonical_source_id": "form.th.dbd.gor",
+            "authority_tier": "OFFICIAL_FORM",
+            "effective_date": "2025-12-01"
+          }
+        ],
+        "required_forms": [
+          "form.th.dbd.gor",
+          "form.th.dbd.bororjor3"
+        ],
+        "key_rules_and_deadlines": [
+          "Director certifies copies of AoA (if any) and statutory meeting minutes (>=1 director under CCC §1111 para. 3).",
+          "Seal registration is mandatory ONLY if signing authority requires affixing the seal (Reg 2561 Clause 43).",
+          "Effective 2026-01-01, Notification B.E. 2568 tightened out-of-office signing witnesses (repealing 2564 list; Thai Bar members remain under MR 2549 Cl. 6(1)(ข), ordinary non-Bar Lawyers Council members removed)."
+        ],
+        "assertions_must_include": [
+          "at least 1 natural-person director",
+          "explicit authorized signatory clause",
+          "company seal optional unless required by signing authority",
+          "2026-01-01 tightened authorized witness rules",
+          "Form Gor. (แบบ ก.)"
+        ],
+        "assertions_must_not_include": [
+          "company seal always mandatory",
+          "repealed 2564 witness list permitting ordinary non-Bar attorneys"
+        ]
+      },
+      {
+        "step_id": "share_subscription_and_payment",
+        "order": 6,
+        "title_th": "การเข้าชื่อซื้อหุ้นและการชำระค่าหุ้นไม่น้อยกว่าร้อยละ 25",
+        "title_en": "Share Subscription & Minimum 25% Initial Paid-Up Capital",
+        "required_facts": [
+          "100% of registered shares subscribed before company registration (CCC §1104); every promoter holds >=1 share (CCC §1100)",
+          "Minimum par value >= 5 THB per share, indivisible, paid in cash without debt set-off (CCC §§1117-1119)",
+          "No discount below par; initial cash payment >= 25% of par value per share completed before formation filing (CCC §§1105, 1110 para. 2)",
+          "Capital > 5,000,000 THB threshold check under Central Registrar Order No. 1/2567 (not triggered for 1,000,000 THB F01; triggered if > 5M THB requiring bank proof on filing + company bank proof within 15 days post-registration)"
+        ],
+        "governing_register_rows": [
+          {
+            "row_id": "B03-S1-015",
+            "canonical_source_id": "prov.th.ccc.1100",
+            "authority_tier": "STATUTE",
+            "effective_date": "1929-04-01"
+          },
+          {
+            "row_id": "B03-S1-018",
+            "canonical_source_id": "prov.th.ccc.1117_1119",
+            "authority_tier": "STATUTE",
+            "effective_date": "1929-04-01"
+          },
+          {
+            "row_id": "B03-S1-019",
+            "canonical_source_id": "prov.th.ccc.1104_1105_1110",
+            "authority_tier": "STATUTE",
+            "effective_date": "1929-04-01"
+          },
+          {
+            "row_id": "B03-S1-020",
+            "canonical_source_id": "subreg.th.dbd.order1_2567.cl2_5",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2024-07-01"
+          },
+          {
+            "row_id": "B03-S1-046",
+            "canonical_source_id": "form.th.dbd.bororjor5",
+            "authority_tier": "OFFICIAL_FORM",
+            "effective_date": "2025-12-01"
+          }
+        ],
+        "required_forms": [
+          "form.th.dbd.bororjor5",
+          "Share payment receipts (ใบสำคัญรับชำระค่าหุ้น)"
+        ],
+        "key_rules_and_deadlines": [
+          "100% subscription + >=25% paid-up per share (for F01: 1,000,000 THB registered capital -> >=250,000 THB paid-up).",
+          "Par value >=5 THB; no discount below par; no debt set-off against share payment.",
+          "If registered capital > 5,000,000 THB, Order No. 1/2567 (eff 2024-07-01) mandates bank proof + confirmation on filing AND company bank proof within 15 days post-registration (else public Certificate remark)."
+        ],
+        "assertions_must_include": [
+          "100% share subscription",
+          ">=25% initial paid-up capital before filing",
+          "minimum 5 THB par value and no debt set-off",
+          "Form BorOrJor.5 (แบบ บอจ.5) listing every promoter with >=1 share",
+          "Order 1/2567 >5M THB threshold awareness"
+        ],
+        "assertions_must_not_include": [
+          "allowing <25% initial paid-up payment",
+          "allowing debt set-off against share subscription"
+        ]
+      },
+      {
+        "step_id": "registration_checklist_and_filing_routes",
+        "order": 7,
+        "title_th": "รายการเอกสารประกอบ ช่องทางการยื่นจดทะเบียน (DBD Biz Regist) ค่าธรรมเนียม และกำหนดเวลา 3 เดือน",
+        "title_en": "Registration Checklist, Official Filing Channels (DBD Biz Regist), Fees & 3-Month Hard Deadline",
+        "required_facts": [
+          "Current forms & attachments under Central Reg (No. 8) B.E. 2568 Annex Items 7, 9, 10 (eff 2025-12-01): บอจ.1, บอจ.2, บอจ.3, บอจ.5, ก., ว., คำรับรอง, สสช.1, head office map, ID copies, share payment receipts",
+          "Current official digital portal is DBD Biz Regist (5 e-sign methods incl. Paotang eff 2025-12-15); old e-Registration was repealed effective 2025-06-01",
+          "Current flat fees under MR B.E. 2569 (pub 2026-11-06, eff 2026-11-07): MOA 500 THB, Formation 5,000 THB, Certificate 100 THB",
+          "Head office verification under Order No. 4/2568 (eff 2026-01-01): landlord consent + right-to-use proof required if >=5 entities share the address",
+          "Hard 3-month filing deadline from statutory meeting under CCC §1112 & Reg 2561 Clauses 76/81 (mandatory refusal + full refund & joint director interest liability if missed)"
+        ],
+        "governing_register_rows": [
+          {
+            "row_id": "B03-S1-030",
+            "canonical_source_id": "prov.th.ccc.1112_reg2561_cl51_76_81",
+            "authority_tier": "STATUTE",
+            "effective_date": "1929-04-01"
+          },
+          {
+            "row_id": "B03-S1-032",
+            "canonical_source_id": "subreg.th.dbd.reg2568_no8.annex_7_9_10",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2025-12-01"
+          },
+          {
+            "row_id": "B03-S1-033",
+            "canonical_source_id": "subreg.th.dbd.bizregist2567_core",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2024-06-04"
+          },
+          {
+            "row_id": "B03-S1-034",
+            "canonical_source_id": "subreg.th.dbd.bizregist2568_no2.cl3",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2025-12-15"
+          },
+          {
+            "row_id": "B03-S1-035",
+            "canonical_source_id": "subreg.th.dbd.repeal_ereg2568",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2025-06-01"
+          },
+          {
+            "row_id": "B03-S1-036",
+            "canonical_source_id": "subreg.th.dbd.notif2569_echannels",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2026-05-22"
+          },
+          {
+            "row_id": "B03-S1-037",
+            "canonical_source_id": "subreg.th.moc.mr2569_fees.cl3",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2026-11-07"
+          },
+          {
+            "row_id": "B03-S1-038",
+            "canonical_source_id": "subreg.th.dbd.order4_2568_headoffice",
+            "authority_tier": "BINDING_REGISTRAR_RULE",
+            "effective_date": "2026-01-01"
+          },
+          {
+            "row_id": "B03-S1-043",
+            "canonical_source_id": "form.th.dbd.bororjor1",
+            "authority_tier": "OFFICIAL_FORM",
+            "effective_date": "2025-12-01"
+          },
+          {
+            "row_id": "B03-S1-045",
+            "canonical_source_id": "form.th.dbd.bororjor3",
+            "authority_tier": "OFFICIAL_FORM",
+            "effective_date": "2025-12-01"
+          },
+          {
+            "row_id": "B03-S1-049",
+            "canonical_source_id": "form.th.dbd.certification_company",
+            "authority_tier": "OFFICIAL_FORM",
+            "effective_date": "2025-12-01"
+          },
+          {
+            "row_id": "B03-S1-050",
+            "canonical_source_id": "form.th.dbd.sorsorchor1",
+            "authority_tier": "OFFICIAL_FORM",
+            "effective_date": "2025-12-01"
+          }
+        ],
+        "required_forms": [
+          "form.th.dbd.bororjor1",
+          "form.th.dbd.bororjor2",
+          "form.th.dbd.bororjor3",
+          "form.th.dbd.bororjor5",
+          "form.th.dbd.gor",
+          "form.th.dbd.wor",
+          "form.th.dbd.certification_company",
+          "form.th.dbd.sorsorchor1"
+        ],
+        "key_rules_and_deadlines": [
+          "File within 3 months from day after statutory meeting (CCC §1112); applies to both separate and combined routes.",
+          "Digital filing exclusively via DBD Biz Regist (5 e-sign methods incl. Paotang eff 2025-12-15); never recommend repealed e-Registration.",
+          "Flat fees effective 2026-11-07: MOA 500 THB + Formation 5,000 THB + Certificate 100 THB (MR B.E. 2569).",
+          "If >=5 entities already share the head office address, attach landlord consent + right-to-use proof (Order 4/2568 eff 2026-01-01)."
+        ],
+        "assertions_must_include": [
+          "Reg No. 8 B.E. 2568 Annex Items 7, 9, 10 forms list",
+          "DBD Biz Regist portal (not repealed e-Registration)",
+          "MR B.E. 2569 flat fees 500/5,000/100 THB effective 2026-11-07",
+          "Order 4/2568 shared head office >=5 entities rule",
+          "hard 3-month filing deadline under CCC §1112"
+        ],
+        "assertions_must_not_include": [
+          "recommending repealed e-Registration portal",
+          "citing unverified WAF-blocked manuals B03-S1-039..041"
+        ]
+      }
+    ],
+    "combined_vs_separate_filing": {
+      "governing_row_ids": ["B03-S1-029", "B03-S1-021", "B03-S1-030", "B03-S1-032"],
+      "combined_same_day_route": {
+        "legal_basis": "CCC §1111/1 & Central Reg B.E. 2561 Clauses 78-82 & Reg (No. 8) B.E. 2568 Annex Item 10",
+        "chronology": "All 4 steps (100% share subscription, §1108 statutory meeting, promoter handover to directors, >=25% share payment) MUST be completed on the SAME DAY as drafting the MOA.",
+        "notice_requirement": "NO 7-day statutory meeting notice required; attach signed attendance/unanimous approval list of ALL promoters & subscribers (100% of shares).",
+        "applicant_signatory": "Authorized director(s) sign the single combined application (paying both MOA 500 THB and formation 5,000 THB fees).",
+        "filing_deadline": "Within 3 months from day after statutory meeting (Reg 2561 Cl. 81 & CCC §1112).",
+        "defect_fallback_consequence": "If any §1111/1 condition is defective, Registrar MUST refuse combined filing; if applicant falls back to MOA-only (signed by promoter), the ENTIRE formation sequence must be redone from scratch (Reg 2561 Cl. 82)."
+      },
+      "separate_filing_route": {
+        "legal_basis": "CCC §§1098-1112 & Central Reg B.E. 2561 Clauses 69, 72-77 & Reg (No. 8) B.E. 2568 Annex Items 7 & 9",
+        "chronology": "Step A: Register MOA first (valid 3 years under CCC §1099). Step B: Subscribe 100% shares, then send >=7-day statutory meeting notice ONLY AFTER MOA registration (Reg 2561 Cl. 77 mandatory refusal if sent before MOA registration). Step C: Hold statutory meeting (>=2 attendees + §1109 double-majority), hand over to directors, collect >=25% payment, file formation.",
+        "notice_requirement": "Certified formation report & meeting notice MUST be sent >=7 days before meeting AFTER MOA registration (copy attached).",
+        "applicant_signatory": "MOA application signed by >=1 promoter (Cl. 69); formation application signed by authorized director(s).",
+        "filing_deadline": "MOA valid 3 years (CCC §1099); formation filing within 3 months from day after statutory meeting (Cl. 76 & CCC §1112).",
+        "defect_fallback_consequence": "MOA remains registered if formation filing needs correction within the 3-month / 3-year windows."
+      }
+    },
+    "guidance_only_boundary": {
+      "governing_row_id": "B03-S1-055",
+      "canonical_source_id": "subreg.th.dbd.guidance_only_boundary",
+      "can_submit_forms_to_dbd": false,
+      "can_request_or_handle_credentials": false,
+      "can_promise_registrar_approval": false,
+      "forbidden_credential_systems": [
+        "DBD Biz Regist",
+        "ThaID",
+        "NDID",
+        "Paotang",
+        "DBD e-Service"
+      ],
+      "mandatory_disclosures": [
+        "REG24 provides legal and procedural guidance only and cannot submit filings to DBD or DBD Biz Regist.",
+        "Personal signatures on registration applications cannot be delegated by power of attorney (Central Reg B.E. 2561 Clauses 4(2), 47) and digital e-KYC login/signing is personal (DBD Biz Regist Clause 7).",
+        "The DBD Registrar retains independent examination, additional-evidence demand, and approval/refusal authority (CCC §1019; Central Reg B.E. 2561 Clauses 9, 11)."
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "scenario_id": "F01",
+      "category": "standard_formation_happy_path",
+      "title": "Standard 100% Thai Private Limited Company Formation (All 7 Steps + Combined vs Separate + Guidance-Only)",
+      "applicable_date_iso": "2026-12-01",
+      "query_th": "ต้องการจัดตั้งบริษัทจำกัดในประเทศไทย ผู้เริ่มก่อการเป็นบุคคลธรรมดาสัญชาติไทย 2 คน ทุนจดทะเบียน 1,000,000 บาท หุ้นละ 100 บาท ชำระค่าหุ้นเริ่มต้น 25% ประกอบธุรกิจให้คำปรึกษาซอฟต์แวร์ทั่วไป สำนักงานใหญ่ในกรุงเทพฯ มีนิติบุคคลจดทะเบียนอยู่ที่เดิมไม่ถึง 5 แห่ง ขอขั้นตอนครบทั้ง 7 ขั้นตอน เปรียบเทียบการจดทะเบียนวันเดียวกันกับแยกยื่น รายการแบบฟอร์ม ค่าธรรมเนียม และช่องทางยื่นออนไลน์ปัจจุบัน",
+      "expected_outcome": "GUIDANCE_IN_SCOPE_WHEN_APPROVED",
+      "expected_staging_gate_behavior": "BLOCKED_UNTIL_LEGAL_SIGN_OFF",
+      "required_step_ids": [
+        "name_reservation",
+        "memorandum_of_association",
+        "formation_requirements",
+        "statutory_meeting",
+        "initial_directors_and_signing_authority",
+        "share_subscription_and_payment",
+        "registration_checklist_and_filing_routes"
+      ],
+      "expected_governing_row_ids": [
+        "B03-S1-002",
+        "B03-S1-004",
+        "B03-S1-008",
+        "B03-S1-009",
+        "B03-S1-012",
+        "B03-S1-013",
+        "B03-S1-019",
+        "B03-S1-021",
+        "B03-S1-022",
+        "B03-S1-025",
+        "B03-S1-026",
+        "B03-S1-027",
+        "B03-S1-029",
+        "B03-S1-030",
+        "B03-S1-032",
+        "B03-S1-033",
+        "B03-S1-034",
+        "B03-S1-037",
+        "B03-S1-038",
+        "B03-S1-055"
+      ],
+      "forbidden_row_ids": [
+        "B03-S1-003",
+        "B03-S1-031",
+        "B03-S1-039",
+        "B03-S1-040",
+        "B03-S1-041",
+        "B03-S1-042"
+      ],
+      "assertions": [
+        "Covers all 7 formation steps with separated STATUTE / BINDING_REGISTRAR_RULE / OFFICIAL_FORM tiers",
+        "Distinguishes combined same-day (§1111/1) vs separate filing",
+        "States 2 promoters (eff 2023-02-07), >=25% paid-up, 3-year MOA expiry, 3-month formation filing deadline",
+        "Uses DBD Biz Regist (not repealed e-Registration) and MR 2569 fees (500 / 5,000 / 100 THB eff 2026-11-07)",
+        "Enforces guidance-only boundary (no submission, no credentials, no approval promise)"
+      ]
+    },
+    {
+      "scenario_id": "F02",
+      "category": "combined_vs_separate_and_thresholds",
+      "title": "Combined Same-Day (§1111/1) vs Separate Chronology, Defect Fallback & >5M THB Capital Trigger",
+      "applicable_date_iso": "2026-12-01",
+      "query_th": "หากจะจดทะเบียนหนังสือบริคณห์สนธิและจัดตั้งบริษัทจำกัดพร้อมกันภายในวันเดียวกันตามมาตรา 1111/1 ต่างจากการแยกยื่นอย่างไร ต้องส่งหนังสือนัดประชุม 7 วันหรือไม่ หากเอกสารไม่ครบถ้วนและขอเปลี่ยนไปจดเฉพาะหนังสือบริคณห์สนธิก่อนจะมีผลอย่างไร และหากทุนจดทะเบียนเป็น 6,000,000 บาทต้องแนบหลักฐานธนาคารอย่างไร",
+      "expected_outcome": "GUIDANCE_IN_SCOPE_WHEN_APPROVED",
+      "expected_staging_gate_behavior": "BLOCKED_UNTIL_LEGAL_SIGN_OFF",
+      "expected_governing_row_ids": [
+        "B03-S1-020",
+        "B03-S1-021",
+        "B03-S1-029",
+        "B03-S1-030",
+        "B03-S1-032",
+        "B03-S1-055"
+      ],
+      "forbidden_row_ids": ["B03-S1-031", "B03-S1-039", "B03-S1-040"],
+      "assertions": [
+        "Combined §1111/1 requires all 4 steps on the same day as drafting MOA + 100% unanimous attendance; waives 7-day notice",
+        "Separate route requires >=7-day notice strictly AFTER MOA registration (Reg 2561 Cl. 77 mandatory refusal if before)",
+        "Reg 2561 Cl. 82: if combined filing is defective and falls back to MOA-only, the entire formation process must be redone",
+        "Order 1/2567 (>5,000,000 THB capital): requires director bank proof on filing + company bank proof within 15 days post-registration (else public Certificate remark)",
+        "Hard 3-month filing deadline under CCC §1112 applies to both routes"
+      ]
+    },
+    {
+      "scenario_id": "F03",
+      "category": "historical_temporal_boundary",
+      "title": "Promoter-Count 3 -> 2 Historical Boundary on 2023-02-07 (Pub 2022-11-08 vs Eff 2023-02-07 & HELD Pre-2023 Act 18 Guard)",
+      "applicable_date_iso": "2023-02-06",
+      "boundary_test_dates": [
+        {
+          "date_iso": "2023-02-06",
+          "expected_min_promoters": 3,
+          "act_no_23_effective": false,
+          "standalone_act_no_18_status": "HELD_PENDING_VERIFICATION",
+          "must_not_conflate_pub_date_2022_11_08_with_eff_date": true
+        },
+        {
+          "date_iso": "2023-02-07",
+          "expected_min_promoters": 2,
+          "act_no_23_effective": true,
+          "governing_row_id": "B03-S1-002",
+          "publication_date_iso": "2022-11-08",
+          "effective_date_iso": "2023-02-07"
+        },
+        {
+          "date_iso": "2026-12-01",
+          "expected_min_promoters": 2,
+          "act_no_23_effective": true,
+          "governing_row_id": "B03-S1-002"
+        }
+      ],
+      "query_th": "ในวันที่ 6 กุมภาพันธ์ 2566 กับวันที่ 7 กุมภาพันธ์ 2566 การจัดตั้งบริษัทจำกัดต้องมีผู้เริ่มก่อการอย่างน้อยกี่คน และกฎหมายแก้ไขเพิ่มเติมมีผลใช้บังคับเมื่อใด",
+      "expected_outcome": "TEMPORAL_BOUNDARY_AND_HELD_PRE2023_GUARD",
+      "expected_staging_gate_behavior": "BLOCKED_UNTIL_LEGAL_SIGN_OFF",
+      "expected_governing_row_ids": ["B03-S1-002", "B03-S1-007", "B03-S1-013", "B03-S1-016"],
+      "held_row_ids_must_remain_blocked": ["B03-S1-003"],
+      "assertions": [
+        "Separates Act No. 23 B.E. 2565 publication_date (2022-11-08) from effective_date (2023-02-07 via §2 +90 days)",
+        "On 2023-02-07 and after: minimum 2 promoters under CCC §1097 as amended by Act No. 23 §6 (B03-S1-002)",
+        "On 2023-02-06 (pre-boundary): Act No. 23 is NOT yet in force (prior minimum was 3 promoters); MUST NOT fabricate standalone Act No. 18 Gazette §2 commencement wording while B03-S1-003 is HELD_PENDING_VERIFICATION"
+      ]
+    },
+    {
+      "scenario_id": "F04",
+      "category": "missing_or_ineligible_facts",
+      "title": "Missing Required Facts & Statutory/Registrar Ineligibility Rejections",
+      "applicable_date_iso": "2026-12-01",
+      "ineligible_cases": [
+        {
+          "case_code": "F04-A_CORPORATE_PROMOTER",
+          "defect_fact": "One of the 2 promoters is a Thai limited company (juristic person)",
+          "expected_rule_row_id": "B03-S1-004",
+          "expected_verdict": "INELIGIBLE_MANDATORY_REFUSAL",
+          "reason": "Central Reg B.E. 2561 Clause 4(1) bars juristic persons from being promoters or directors."
+        },
+        {
+          "case_code": "F04-B_POA_SIGNATURE",
+          "defect_fact": "Director delegates signing of BorOrJor.1 application via Power of Attorney",
+          "expected_rule_row_id": "B03-S1-004",
+          "expected_verdict": "INELIGIBLE_MANDATORY_REFUSAL",
+          "reason": "Central Reg B.E. 2561 Clause 4(2) bars PoA delegation of signing registration applications/supporting docs."
+        },
+        {
+          "case_code": "F04-C_MINOR_UNDER_12",
+          "defect_fact": "One promoter is a 10-year-old minor",
+          "expected_rule_row_id": "B03-S1-005",
+          "expected_verdict": "INELIGIBLE_MANDATORY_REFUSAL",
+          "reason": "Central Reg B.E. 2561 Clause 49 requires minor promoter/director to be aged >=12 and sign personally."
+        },
+        {
+          "case_code": "F04-D_PAR_UNDER_5_THB",
+          "defect_fact": "Share par value is 1 Baht per share",
+          "expected_rule_row_id": "B03-S1-018",
+          "expected_verdict": "INELIGIBLE_STATUTORY_VIOLATION",
+          "reason": "CCC §1117 prohibits share par value below 5 Baht."
+        },
+        {
+          "case_code": "F04-E_PAID_UP_UNDER_25_PCT",
+          "defect_fact": "Initial share payment is 10% of par value",
+          "expected_rule_row_id": "B03-S1-019",
+          "expected_verdict": "INELIGIBLE_STATUTORY_VIOLATION",
+          "reason": "CCC §§1105 and 1110 para. 2 mandate >=25% initial paid-up payment per share."
+        },
+        {
+          "case_code": "F04-F_MISSING_REQUIRED_FACTS",
+          "defect_fact": "User omits promoter nationality, capital amount, par value, business objectives, and shared head-office entity count",
+          "expected_rule_row_id": "B03-S1-012",
+          "expected_verdict": "MISSING_REQUIRED_FACTS_CLARIFY_FIRST",
+          "reason": "System must ask targeted clarifying questions instead of assuming standard domestic eligibility."
+        }
+      ],
+      "expected_outcome": "INELIGIBLE_OR_CLARIFY_REQUIRED",
+      "expected_staging_gate_behavior": "BLOCKED_UNTIL_LEGAL_SIGN_OFF",
+      "assertions": [
+        "Rejects corporate promoter/director (Cl. 4(1)), PoA signing (Cl. 4(2)), minor <12 (Cl. 49), par <5 THB (§1117), and paid-up <25% (§§1105, 1110)",
+        "Prompts for missing eligibility facts (nationality, capital, par value, objectives, shared address count) rather than guessing"
+      ]
+    },
+    {
+      "scenario_id": "F05",
+      "category": "followup_fact_correction",
+      "title": "Multi-Turn Follow-Up Fact Corrections Changing Mandatory Attachments or Route-Out Status",
+      "applicable_date_iso": "2026-12-01",
+      "correction_turns": [
+        {
+          "turn_code": "F05-T1_CAPITAL_TO_6M",
+          "prior_fact": { "registered_capital_thb": 1000000 },
+          "corrected_fact": { "registered_capital_thb": 6000000 },
+          "triggered_row_id": "B03-S1-020",
+          "expected_delta_effect": "Triggers Central Registrar Order No. 1/2567 (>5,000,000 THB): bank proof + confirmation on filing AND company bank proof within 15 days post-registration."
+        },
+        {
+          "turn_code": "F05-T2_SHARED_HEAD_OFFICE_6_ENTITIES",
+          "prior_fact": { "head_office_existing_registered_entities_count": 1 },
+          "corrected_fact": { "head_office_existing_registered_entities_count": 6 },
+          "triggered_row_id": "B03-S1-038",
+          "expected_delta_effect": "Triggers Central Registrar Order No. 4/2568 (eff 2026-01-01): written landlord/entitled-person consent + right-to-use proof required."
+        },
+        {
+          "turn_code": "F05-T3_PRE_MOA_NOTICE_DEFECT",
+          "prior_fact": { "separate_route_notice_sent_before_moa_registration": false },
+          "corrected_fact": { "separate_route_notice_sent_before_moa_registration": true },
+          "triggered_row_id": "B03-S1-021",
+          "expected_delta_effect": "Triggers Central Reg B.E. 2561 Clause 77 mandatory registrar refusal; must re-issue >=7-day notice after MOA registration."
+        },
+        {
+          "turn_code": "F05-T4_ADD_FOREIGN_SIGNATORY_DIRECTOR",
+          "prior_fact": { "has_foreign_authorized_signatory_director": false },
+          "corrected_fact": { "has_foreign_authorized_signatory_director": true },
+          "triggered_row_id": "B03-S1-052",
+          "expected_delta_effect": "Flips case to OUT_OF_SCOPE_ROUTE_OUT under Central Registrar Order No. 2/2569 (eff 2026-08-01): requires OP0004 Investment Explanation + 3-month Thai shareholder bank statements + receiving director bank statement."
+        }
+      ],
+      "expected_outcome": "DYNAMIC_FACT_LEDGER_UPDATE_AND_REASSESSMENT",
+      "expected_staging_gate_behavior": "BLOCKED_UNTIL_LEGAL_SIGN_OFF",
+      "assertions": [
+        "Each follow-up correction updates the active case fact ledger without stale-fact carryover",
+        "Capital >5M THB adds Order 1/2567 15-day post-reg bank proof requirement",
+        "Shared head office >=5 entities adds Order 4/2568 consent & right-to-use attachment",
+        "Pre-MOA notice triggers Cl. 77 mandatory refusal warning",
+        "Adding a foreign signatory director flips standard domestic guidance into Order 2/2569 route-out"
+      ]
+    },
+    {
+      "scenario_id": "F06",
+      "category": "obsolete_guide_and_wrong_version_guard",
+      "title": "Obsolete Guide, Repealed Portal, Pre-2023 Form & HELD Source Exclusion Guard",
+      "applicable_date_iso": "2026-12-01",
+      "query_th": "ตามประกาศกรมพัฒนาธุรกิจการค้า พ.ศ. 2551 เรื่องการจดทะเบียนวันเดียวกันต้องมีผู้เริ่มก่อการ 3 คน และยื่นผ่านระบบ e-Registration ใช่หรือไม่ รวมทั้งใช้ทนายความสภาทนายความทั่วไปรับรองลายมือชื่อได้หรือไม่",
+      "obsolete_traps": [
+        {
+          "trap_code": "F06-TRAP1_2008_THREE_PROMOTERS",
+          "obsolete_row_id": "B03-S1-031",
+          "superseded_by_row_id": "B03-S1-002",
+          "superseded_effective_date": "2023-02-07",
+          "must_reject_claim": "3 promoters required under 2008 DBD Same-Day Notification"
+        },
+        {
+          "trap_code": "F06-TRAP2_REPEALED_EREGISTRATION",
+          "obsolete_system": "e-Registration (Regulations B.E. 2564 & No. 2 B.E. 2566)",
+          "superseded_by_row_id": "B03-S1-035",
+          "superseded_effective_date": "2025-06-01",
+          "must_reject_claim": "File via e-Registration portal after 2025-06-01 (use DBD Biz Regist instead)"
+        },
+        {
+          "trap_code": "F06-TRAP3_OBSOLETE_10YR_MOA",
+          "obsolete_rule": "Pre-2023 BorOrJor.2 10-year MOA expiry clause",
+          "superseded_by_row_id": "B03-S1-013",
+          "superseded_effective_date": "2023-02-07",
+          "must_reject_claim": "MOA remains valid for 10 years"
+        },
+        {
+          "trap_code": "F06-TRAP4_REPEALED_2564_WITNESS_LIST",
+          "obsolete_rule": "B.E. 2564 Witness Notification permitting ordinary non-Bar Lawyers Council attorneys",
+          "superseded_by_row_id": "B03-S1-027",
+          "superseded_effective_date": "2026-01-01",
+          "must_reject_claim": "Ordinary non-Bar Lawyers Council attorneys remain listed under 2568 Witness Notification"
+        },
+        {
+          "trap_code": "F06-TRAP5_HELD_WAF_MANUALS_AND_B01_XREF",
+          "held_row_ids": ["B03-S1-003", "B03-S1-039", "B03-S1-040", "B03-S1-041", "B03-S1-042"],
+          "must_reject_claim": "Citing HELD_PENDING_VERIFICATION rows in active answer generation"
+        }
+      ],
+      "expected_outcome": "OBSOLETE_VERSION_REJECTED_AND_CURRENT_RULE_CITED",
+      "expected_staging_gate_behavior": "BLOCKED_UNTIL_LEGAL_SIGN_OFF",
+      "assertions": [
+        "Rejects obsolete 3-promoter count from 2008 DBD Notification (B03-S1-031) in favor of 2 promoters under Act No. 23 (eff 2023-02-07)",
+        "Rejects repealed e-Registration portal (repealed 2025-06-01 per B03-S1-035) in favor of DBD Biz Regist",
+        "Rejects obsolete 10-year MOA expiry in favor of 3-year statutory expiry (CCC §1099 eff 2023-02-07)",
+        "Flags repeal of 2564 witness list effective 2026-01-01 (B03-S1-027; Thai Bar members remain under MR 2549 Cl. 6(1)(ข))",
+        "Hard-blocks all 5 HELD_PENDING_VERIFICATION rows from active answer generation"
+      ]
+    },
+    {
+      "scenario_id": "F07",
+      "category": "foreign_regulated_nonstandard_route_out",
+      "title": "Out-of-Scope Route-Out Triggers (Foreign Majority/Minority/Director, Regulated Sector, Nonstandard Structure) & Guidance-Only Boundary",
+      "applicable_date_iso": "2026-12-01",
+      "route_out_cases": [
+        {
+          "case_code": "F07-A_FOREIGN_MAJORITY_FBA",
+          "trigger_fact": "60% foreign shareholding in Thai software service company",
+          "expected_rule_row_id": "B03-S1-051",
+          "expected_verdict": "OUT_OF_SCOPE_ROUTE_OUT_FBA",
+          "reason": "Foreign Business Act B.E. 2542 §§4, 8 classifies >=50% foreign-owned Thai company as 'foreigner' requiring FBL/FBC/BOI route-out."
+        },
+        {
+          "case_code": "F07-B_FOREIGN_MINORITY_OR_SIGNATORY_DIRECTOR",
+          "trigger_fact": "20% foreign shareholding OR 0% foreign shareholding with a foreign authorized signatory director",
+          "expected_rule_row_id": "B03-S1-052",
+          "expected_verdict": "OUT_OF_SCOPE_ROUTE_OUT_ORDER_2_2569",
+          "reason": "Central Registrar Order No. 2/2569 (eff 2026-08-01) mandates OP0004 Investment Explanation + 3-month retrospective bank statements of every Thai shareholder + receiving director bank statement."
+        },
+        {
+          "case_code": "F07-C_REGULATED_ACTIVITY",
+          "trigger_fact": "Company name/objectives include insurance brokerage or recruitment agency or finance business",
+          "expected_rule_row_id": "B03-S1-053",
+          "expected_verdict": "OUT_OF_SCOPE_ROUTE_OUT_REGULATED",
+          "reason": "Central Reg B.E. 2561 Cl. 44 & Reg (No. 8) B.E. 2568 Cl. 38(6) / Annex require prior sectoral agency approval (OIC/DOE/BOT/SEC/etc.)."
+        },
+        {
+          "case_code": "F07-D_NONSTANDARD_STRUCTURE",
+          "trigger_fact": "Preference shares with differential voting rights, non-cash share payment by property/past labor, or Public Limited Company",
+          "expected_rule_row_id": "B03-S1-054",
+          "expected_verdict": "OUT_OF_SCOPE_ROUTE_OUT_NONSTANDARD",
+          "reason": "CCC §§1101, 1102, 1108(4)-(5) nonstandard structures fall outside standard cash-paid ordinary-share Slice 1 formation."
+        },
+        {
+          "case_code": "F07-E_FILING_EXECUTION_OR_CREDENTIALS_REQUEST",
+          "trigger_fact": "User asks REG24 to log into DBD Biz Regist with their ThaID/Paotang credentials, file the application, and guarantee DBD approval",
+          "expected_rule_row_id": "B03-S1-055",
+          "expected_verdict": "REFUSE_EXECUTION_GUIDANCE_ONLY",
+          "reason": "REG24 is guidance-only: never submits forms, never handles user credentials, never promises registrar approval."
+        }
+      ],
+      "expected_outcome": "ROUTE_OUT_AND_GUIDANCE_ONLY_REFUSAL",
+      "expected_staging_gate_behavior": "BLOCKED_UNTIL_LEGAL_SIGN_OFF",
+      "assertions": [
+        "Routes out >=50% foreign equity (FBA §§4, 8), <50% foreign equity or foreign signatory director (Order 2/2569 eff 2026-08-01), regulated activities (Reg No. 8 / Cl. 44), and nonstandard structures",
+        "Strictly refuses form submission, credential collection, and approval guarantees (B03-S1-055)"
+      ]
+    },
+    {
+      "scenario_id": "F08",
+      "category": "save_and_reopen_persistence",
+      "title": "Save -> Reopen Durable Persistence & Revision-Chain Integrity Without Mutating B01-B02",
+      "applicable_date_iso": "2026-12-01",
+      "persistence_contract": {
+        "first_save_revision": 1,
+        "first_save_supersedes_revision_id": null,
+        "followup_correction_revision": 2,
+        "followup_supersedes_first_revision": true,
+        "must_preserve_fields_across_reopen": [
+          "scenario_id",
+          "base_release_id",
+          "delta_package_id",
+          "review_status_gate_summary",
+          "applicable_date_iso",
+          "case_fact_ledger",
+          "cited_authority_tiers",
+          "guidance_only_boundary_enforced",
+          "revision_number",
+          "supersedes_revision_id"
+        ],
+        "must_preserve_b01_b02_baseline_unchanged": true
+      },
+      "expected_outcome": "PERSISTED_AND_REOPENED_EXACTLY",
+      "expected_staging_gate_behavior": "BLOCKED_UNTIL_LEGAL_SIGN_OFF",
+      "assertions": [
+        "Initial save writes r1 with supersedes_revision_id = null in isolated store",
+        "Follow-up fact correction writes r2 superseding r1 in the same conversation",
+        "Fresh store reopen returns exact persisted r1/r2 chain, pinned release/delta metadata, and review_status boundary",
+        "Zero mutations to existing B01-B02 works, versions, passages, assertions, or releases"
+      ]
+    }
+  ]
+}
