@@ -21,6 +21,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { POST as queryPost } from "../../src/app/api/v1/knowledge/query/route";
+import { POST as answersPost } from "../../src/app/api/v1/knowledge/answers/route";
 import { GET as answerGetById } from "../../src/app/api/v1/knowledge/answers/[id]/route";
 import { B02_SLICE2_DELTA_PACKAGE_ID } from "../../src/core/knowledge/b02-slice2-delta-overlay";
 import { clearB03Slice1DeltaPackageCacheForTesting } from "../../src/core/knowledge/b03-slice1-formation-delta";
@@ -741,5 +742,101 @@ describe("B03-S1 QA D1 — formation answers are saved under matter-scoped IDs (
         expect(id).not.toMatch(/^clm\.b03\.s1\.(B03_S1_\d{3}|held_blocker\.B03_S1_003|gate_blocked)$/);
       }
     }
+  });
+
+  it("4. Genuine stale edit against an outdated parent revision (r1 after r2) returns HTTP 409 and creates NO new revision", async () => {
+    // Save r1 (F01) and then legitimate follow-up r2 (F05) in Matter 1.
+    const r1 = await postF01("qa-reviewer-A", "conv.d1.stale", "op.qry.d1.stale.r1");
+    expect(r1.status).toBe(200);
+    const r1Env = r1.json.traceable_answer!;
+    const r1Sig = citationSignature(r1Env);
+
+    const r2 = await postFormationQuery("qa-reviewer-A", {
+      question: F05_QUESTION,
+      applicable_date: "2026-12-01",
+      conversation_id: "conv.d1.stale",
+      save_operation_key: "op.qry.d1.stale.r2",
+      prior_saved_answer_revision: r1Env.answer_revision,
+      conversation_history: [
+        { role: "user", content: F01_QUESTION, applicable_date: "2026-12-01", conversation_id: "conv.d1.stale" },
+        {
+          role: "assistant",
+          content: r1.json.answer?.answer ?? "",
+          saved_answer_id: r1Env.answer_id,
+          saved_answer_revision: r1Env.answer_revision,
+          conversation_id: "conv.d1.stale",
+        },
+      ],
+      formation_context: F05_CONTEXT,
+    });
+    expect(r2.status).toBe(200);
+    const r2Env = r2.json.traceable_answer!;
+    const r2Sig = citationSignature(r2Env);
+    expect(r2Env.answer_revision).toMatch(/\.r2$/);
+
+    const publishedTable = pg.table("citation_published_answer");
+    const claimsTable = pg.table("citation_atomic_claim");
+    const linksTable = pg.table("citation_claim_evidence_link");
+    const countRevisionsBefore = publishedTable.size;
+    const countClaimsBefore = claimsTable.size;
+    const countLinksBefore = linksTable.size;
+    expect(countRevisionsBefore).toBe(2);
+
+    // Path A: Genuine stale follow-up via POST /api/v1/knowledge/query targeting outdated r1 -> HTTP 409
+    const staleQueryRes = await postFormationQuery("qa-reviewer-A", {
+      question: F05_QUESTION,
+      applicable_date: "2026-12-01",
+      conversation_id: "conv.d1.stale",
+      save_operation_key: "op.qry.d1.stale.conflict_query",
+      prior_saved_answer_revision: r1Env.answer_revision,
+      conversation_history: [
+        { role: "user", content: F01_QUESTION, applicable_date: "2026-12-01", conversation_id: "conv.d1.stale" },
+        {
+          role: "assistant",
+          content: r1.json.answer?.answer ?? "",
+          saved_answer_id: r1Env.answer_id,
+          saved_answer_revision: r1Env.answer_revision,
+          conversation_id: "conv.d1.stale",
+        },
+      ],
+      formation_context: F05_CONTEXT,
+    });
+    expect(staleQueryRes.status).toBe(409);
+    expect(staleQueryRes.json.error).toContain("STALE_PRIOR_CONVERSATION_REVISION_409");
+    expect(publishedTable.size).toBe(countRevisionsBefore);
+    expect(claimsTable.size).toBe(countClaimsBefore);
+    expect(linksTable.size).toBe(countLinksBefore);
+
+    // Path B: Genuine stale edit via POST /api/v1/knowledge/answers targeting outdated parent r1 -> HTTP 409
+    const staleAnswerReq = new Request("http://127.0.0.1:3000/api/v1/knowledge/answers", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: "Bearer qa-reviewer-A",
+      },
+      body: JSON.stringify({
+        traceable_answer: r1Env,
+        question_text: F01_QUESTION,
+        parent_answer_revision: r1Env.answer_revision,
+        revision_reason: "Intentional stale edit against superseded r1",
+        save_operation_key: "op.ans.d1.stale.conflict_edit",
+      }),
+    });
+    const staleAnswerRes = await answersPost(staleAnswerReq);
+    const staleAnswerJson = (await staleAnswerRes.json()) as { ok: boolean; error?: string };
+    expect(staleAnswerRes.status).toBe(409);
+    expect(staleAnswerJson.error).toContain("STALE_PARENT_REVISION_409");
+    expect(publishedTable.size).toBe(countRevisionsBefore);
+    expect(claimsTable.size).toBe(countClaimsBefore);
+    expect(linksTable.size).toBe(countLinksBefore);
+
+    // Existing r1 and r2 revisions remain intact on cold reopen
+    const r1Reopened = await reopen("qa-reviewer-A", r1Env.answer_revision);
+    expect(r1Reopened.status).toBe(200);
+    expect(citationSignature(r1Reopened.json.answer!)).toEqual(r1Sig);
+
+    const r2Reopened = await reopen("qa-reviewer-A", r2Env.answer_revision);
+    expect(r2Reopened.status).toBe(200);
+    expect(citationSignature(r2Reopened.json.answer!)).toEqual(r2Sig);
   });
 });
