@@ -562,6 +562,40 @@ function buildEffectiveFactsFromContext(
   };
 }
 
+const B03_TRACE_PREFIX = "trc.b03s1.";
+
+/**
+ * Matter-scoped B03 trace ID (QA defect D1, independent Claude QA 2026-12-03).
+ *
+ * The trace ID seeds the answer ID (`ans.<trace>`) and every B03 claim ID. On a first save,
+ * `saveOrReviseAnswerServerVerified` persists submitted claim IDs unchanged (it only remaps on an
+ * answer-ID re-mint or a follow-up), and `citation_atomic_claim.claim_id` is a GLOBAL primary key.
+ * Row-derived global IDs (`clm.b03.s1.<ROW_ID>`) therefore collided with any earlier B03 save that
+ * cited the same rows: the claim insert was silently skipped (`ON CONFLICT (claim_id) DO NOTHING`)
+ * and the evidence link then violated `UNIQUE (claim_id, passage_id, support_role, required_group)`,
+ * surfacing as a misleading `CONCURRENT_EDIT_PREDECESSOR_CONFLICT_409` to a fresh reviewer.
+ *
+ * Namespacing by owner (actor + tenant) and conversation keeps IDs disjoint across reviewers and
+ * matters, while retries of the same matter stay deterministic (save-operation idempotency intact).
+ */
+export function computeB03MatterScopedTraceId(
+  actor: Actor,
+  req: Pick<QueryRequest, "conversation_id">,
+  material: string
+): string {
+  const matter = [
+    actor.actor_id,
+    actor.tenant_id || "PUBLIC",
+    req.conversation_id?.trim() || "conversation.none",
+  ].join("|");
+  return `${B03_TRACE_PREFIX}${sha256Bytes(`${matter}|${material}`).slice(0, 12)}`;
+}
+
+/** Claim IDs live inside their answer's matter-scoped trace namespace (never a bare row ID). */
+function b03MatterScopedClaimId(traceId: string, localKey: string): string {
+  return `clm.b03.s1.${traceId.slice(B03_TRACE_PREFIX.length)}.${localKey}`;
+}
+
 /**
  * Executes a Batch 3 Slice 1 formation query through the real REG24 workbench
  * `GroundedAnswer` + `TraceableAnswerEnvelope` pipeline (offline, zero paid LLM calls).
@@ -615,7 +649,11 @@ export function answerB03FormationWorkbenchQuery(
       `- ${guidanceOnlyBoundary.notice_th}`,
     ].join("\n");
 
-    const traceId = `trc.b03s1.${sha256Bytes(`blocked|${req.question}|${effectiveDateIso}`).slice(0, 12)}`;
+    const traceId = computeB03MatterScopedTraceId(
+      actor,
+      req,
+      `blocked|${req.question}|${effectiveDateIso}`
+    );
     const grounded: GroundedAnswer = {
       release_id: releaseId,
       knowledge_snapshot_at: relRec?.updated_at || "2026-12-01T19:17:30Z",
@@ -624,7 +662,7 @@ export function answerB03FormationWorkbenchQuery(
       answer: blockedAnswerText,
       claims: [
         {
-          claim_id: "clm.b03.s1.gate_blocked",
+          claim_id: b03MatterScopedClaimId(traceId, "gate_blocked"),
           statement:
             "ชุดข้อมูล Batch 3 Slice 1 ยังไม่ได้รับการอนุมัติเปิดใช้งานสำหรับการสร้างคำตอบจริง จึงระงับการตอบคำถามโดยไม่แสดงรายการที่ยังไม่อนุมัติหรือถูกกักไว้",
           claim_type: "abstention_notice",
@@ -722,6 +760,11 @@ export function answerB03FormationWorkbenchQuery(
   }
 
   // ISOLATED OFFLINE TEST-APPROVED PATH (activeB03Pkg has test-approved non-HELD rows ONLY)
+  const traceId = computeB03MatterScopedTraceId(
+    actor,
+    req,
+    `${req.question}|${effectiveDateIso}|${retrievalMode}|${JSON.stringify(req.formation_context || {})}`
+  );
   const effectiveFacts = buildEffectiveFactsFromContext(req.formation_context, effectiveDateIso);
   const guardrailEval = evaluateFormationCaseGuardrails(effectiveFacts);
   const retrieval = retrieveB03FormationEvidence(activeB03Pkg, req, {
@@ -855,7 +898,7 @@ export function answerB03FormationWorkbenchQuery(
         "วันที่พิจารณาอยู่ก่อนวันที่ 7 กุมภาพันธ์ พ.ศ. 2566 (2023-02-07): พ.ร.บ. แก้ไขเพิ่มเติม ป.พ.พ. (ฉบับที่ 23) พ.ศ. 2565 (2 คน) ยังไม่มีผลใช้บังคับ และไฟล์ราชกิจจานุเบกษาฉบับเต็มของ พ.ร.บ. (ฉบับที่ 18) พ.ศ. 2551 (B03-S1-003) ยังอยู่ในสถานะ HELD_PENDING_VERIFICATION จึงไม่สามารถอ้างอิงถ้อยคำวันใช้บังคับของฉบับที่ 18 จากแหล่งปฐมภูมิได้",
     });
     claims.push({
-      claim_id: "clm.b03.s1.held_blocker.B03_S1_003",
+      claim_id: b03MatterScopedClaimId(traceId, "held_blocker.B03_S1_003"),
       statement: heldBlockers[0].reason_th,
       claim_type: "abstention_notice",
       statement_role: "official_reasoning",
@@ -876,7 +919,7 @@ export function answerB03FormationWorkbenchQuery(
     // so the server claim verifier verifies substantive overlap cleanly!
     const claimStatement = `[${isLegal ? "Legal Requirement" : "DBD Instruction/Form"} | ${rec.row_id} | ${rec.authority_tier}] ${rec.required_fact}`;
     claims.push({
-      claim_id: `clm.b03.s1.${rec.row_id.replace(/[^a-zA-Z0-9]/g, "_")}`,
+      claim_id: b03MatterScopedClaimId(traceId, rec.row_id.replace(/[^a-zA-Z0-9]/g, "_")),
       statement: claimStatement,
       claim_type: "qualified_legal_synthesis",
       statement_role: isLegal ? "statutory_text" : "official_conclusion",
@@ -976,10 +1019,6 @@ export function answerB03FormationWorkbenchQuery(
       ...heldBlockers.map((hb) => `- **${hb.row_id} (HELD_PENDING_VERIFICATION):** ${hb.reason_th}`)
     );
   }
-
-  const traceId = `trc.b03s1.${sha256Bytes(
-    `${req.question}|${effectiveDateIso}|${retrievalMode}|${JSON.stringify(req.formation_context || {})}`
-  ).slice(0, 12)}`;
 
   const formationGuidance: FormationStructuredGuidance = {
     batch_id: "B03",
