@@ -20,6 +20,12 @@ import {
   runTokenizerParityProbe,
 } from "../../../../../core/knowledge/projections";
 import { isDefaultGroundedLlmStagingEnabled } from "../../../../../core/knowledge/query";
+import {
+  B03_SLICE1_CLEARANCE_REF,
+  B03_SLICE1_HELD_ROW_IDS,
+  B03_SLICE1_OBSOLETE_GUARD_ROW_IDS,
+  isB03Slice1RuntimeEnabled,
+} from "../../../../../core/knowledge/b03-slice1-formation-delta";
 import { getDefaultKnowledgeStore } from "../../../../../core/knowledge/store";
 import { inspectAuthenticatedReviewerReadOnly } from "../../../../../core/knowledge/trial-gate";
 
@@ -32,6 +38,7 @@ export async function GET(req: Request) {
     await hydratePostgresSourcesIntoStore(store, actor);
     const state = store.getState();
     const activeDeltaOverlay = store.getActiveDeltaOverlayInfo();
+    const activeB03Overlay = store.getActiveB03Slice1OverlayInfo();
     const topology = store.getStorageTopology();
 
     // Honor explicit pinned release ID (`REG24_PINNED_RELEASE_ID` or `state.active_release_id`) — NO silent UAT fallback when pinned!
@@ -210,6 +217,32 @@ export async function GET(req: Request) {
                 enabled: false,
                 delta_package_id: null,
                 delta_manifest_sha256: null,
+              },
+          b03_slice1_overlay: activeB03Overlay
+            ? {
+                enabled: true,
+                env_flag: "REG24_B03_SLICE1_ENABLED",
+                env_flag_active: isB03Slice1RuntimeEnabled(),
+                delta_package_id: activeB03Overlay.delta_package_id,
+                package_fingerprint_sha256: activeB03Overlay.package_fingerprint_sha256,
+                clearance_ref: B03_SLICE1_CLEARANCE_REF,
+                admitted_active_rows: activeB03Overlay.admitted_passage_ids.length,
+                obsolete_guard_row_ids: [...B03_SLICE1_OBSOLETE_GUARD_ROW_IDS],
+                blocked_held_row_ids: activeB03Overlay.blocked_held_row_ids,
+                llm_calls_per_formation_query: 0,
+                vector_enabled: false,
+              }
+            : {
+                enabled: false,
+                env_flag: "REG24_B03_SLICE1_ENABLED",
+                env_flag_active: isB03Slice1RuntimeEnabled(),
+                delta_package_id: null,
+                clearance_ref: B03_SLICE1_CLEARANCE_REF,
+                admitted_active_rows: 0,
+                obsolete_guard_row_ids: [...B03_SLICE1_OBSOLETE_GUARD_ROW_IDS],
+                blocked_held_row_ids: [...B03_SLICE1_HELD_ROW_IDS],
+                llm_calls_per_formation_query: 0,
+                vector_enabled: false,
               },
           supersedes_release_id: relRec?.supersession_lineage?.supersedes_release_id || null,
           rollback_target_release_id: relRec?.rollback_target_release_id || null,

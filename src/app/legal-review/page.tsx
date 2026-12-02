@@ -1,6 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  B03_FORMATION_PRESETS,
+  B03FormationContextForm,
+  B03FormationGuidancePanel,
+  type B03FormationPreset,
+} from "@/components/B03FormationGuidancePanel";
 import { OfficialCitationTraceabilityPanel } from "@/components/OfficialCitationTraceabilityPanel";
 import {
   CHALLENGING_THAI_TAX_SCENARIOS,
@@ -12,7 +18,11 @@ import type {
   LegalReviewVerdict,
   TraceableAnswerEnvelope,
 } from "@/core/knowledge/citation-contracts";
-import type { ConversationTurnInput, GroundedAnswer } from "@/core/knowledge/contracts";
+import type {
+  ConversationTurnInput,
+  FormationWorkbenchContext,
+  GroundedAnswer,
+} from "@/core/knowledge/contracts";
 
 const CATEGORY_FILTERS: Array<{ id: "all" | ChallengingScenarioCategory; labelTh: string }> = [
   { id: "all", labelTh: "ทั้งหมด (16 โจทย์ซับซ้อนและคำถามใหม่)" },
@@ -66,9 +76,13 @@ export default function LegalTeamReviewStudioPage() {
       // ignore storage restrictions
     }
   }, [inviteCode]);
-  const [reviewModeTab, setReviewModeTab] = useState<"challenging" | "pack30" | "unseen">(
-    "pack30"
+  const [reviewModeTab, setReviewModeTab] = useState<
+    "challenging" | "pack30" | "unseen" | "formation"
+  >("pack30");
+  const [formationContext, setFormationContext] = useState<FormationWorkbenchContext>(
+    () => B03_FORMATION_PRESETS[0].context
   );
+  const [activeFormationPresetId, setActiveFormationPresetId] = useState<string | null>(null);
   const [spotcheckCases, setSpotcheckCases] = useState<SpotcheckCaseItem[]>([]);
   const [activeSpotcheckId, setActiveSpotcheckId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<"all" | ChallengingScenarioCategory>("all");
@@ -153,6 +167,19 @@ export default function LegalTeamReviewStudioPage() {
       environment_scope: string;
       error_code: string | null;
     } | null;
+    b03_slice1_overlay: {
+      enabled: boolean;
+      env_flag: string;
+      env_flag_active: boolean;
+      delta_package_id: string | null;
+      package_fingerprint_sha256: string | null;
+      clearance_ref: string | null;
+      admitted_active_rows: number;
+      obsolete_guard_row_ids: string[];
+      blocked_held_row_ids: string[];
+      llm_calls_per_formation_query: number;
+      vector_enabled: boolean;
+    } | null;
   } | null>(null);
   const [identityCheckBusy, setIdentityCheckBusy] = useState<boolean>(false);
 
@@ -207,6 +234,52 @@ export default function LegalTeamReviewStudioPage() {
       thinking_level: (m.thinking_level as string | null) ?? null,
       silent_fallback_disabled: Boolean(m.silent_fallback_disabled),
       authenticated_reviewer: ar,
+      b03_slice1_overlay:
+        d.b03_slice1_overlay && typeof d.b03_slice1_overlay === "object"
+          ? {
+              enabled: Boolean((d.b03_slice1_overlay as Record<string, unknown>).enabled),
+              env_flag: String(
+                (d.b03_slice1_overlay as Record<string, unknown>).env_flag ||
+                  "REG24_B03_SLICE1_ENABLED"
+              ),
+              env_flag_active: Boolean(
+                (d.b03_slice1_overlay as Record<string, unknown>).env_flag_active
+              ),
+              delta_package_id:
+                ((d.b03_slice1_overlay as Record<string, unknown>).delta_package_id as
+                  | string
+                  | null) ?? null,
+              package_fingerprint_sha256:
+                ((d.b03_slice1_overlay as Record<string, unknown>).package_fingerprint_sha256 as
+                  | string
+                  | null) ?? null,
+              clearance_ref:
+                ((d.b03_slice1_overlay as Record<string, unknown>).clearance_ref as
+                  | string
+                  | null) ?? null,
+              admitted_active_rows: Number(
+                (d.b03_slice1_overlay as Record<string, unknown>).admitted_active_rows || 0
+              ),
+              obsolete_guard_row_ids: Array.isArray(
+                (d.b03_slice1_overlay as Record<string, unknown>).obsolete_guard_row_ids
+              )
+                ? ((d.b03_slice1_overlay as Record<string, unknown>)
+                    .obsolete_guard_row_ids as string[])
+                : [],
+              blocked_held_row_ids: Array.isArray(
+                (d.b03_slice1_overlay as Record<string, unknown>).blocked_held_row_ids
+              )
+                ? ((d.b03_slice1_overlay as Record<string, unknown>)
+                    .blocked_held_row_ids as string[])
+                : [],
+              llm_calls_per_formation_query: Number(
+                (d.b03_slice1_overlay as Record<string, unknown>).llm_calls_per_formation_query ?? 0
+              ),
+              vector_enabled: Boolean(
+                (d.b03_slice1_overlay as Record<string, unknown>).vector_enabled
+              ),
+            }
+          : null,
     });
   }, []);
 
@@ -490,6 +563,9 @@ export default function LegalTeamReviewStudioPage() {
         setAsOfDateSetByPreset(false);
         setActiveScenario(null);
         setActiveSpotcheckId(null);
+        if (rehydratedGrounded.formation_guidance && envInfo?.b03_slice1_overlay?.enabled) {
+          setReviewModeTab("formation");
+        }
         setReopenRevInput(env.answer_revision);
         if (typeof window !== "undefined") {
           const url = new URL(window.location.href);
@@ -513,6 +589,7 @@ export default function LegalTeamReviewStudioPage() {
       buildHeaders,
       buildGroundedAnswerFromEnvelope,
       envInfo?.shared_neon_postgres_connected,
+      envInfo?.b03_slice1_overlay?.enabled,
       reopenRevInput,
     ]
   );
@@ -610,6 +687,40 @@ export default function LegalTeamReviewStudioPage() {
     setStatusBanner({
       kind: "info",
       text: "เริ่มเคสใหม่สะอาด (Clean Session): ล้างโจทย์ วันที่ (As-of Date) และประวัติบทสนทนาเดิมเรียบร้อยแล้ว",
+    });
+  };
+
+  const selectFormationPreset = (preset: B03FormationPreset) => {
+    setReviewModeTab("formation");
+    setActiveFormationPresetId(preset.id);
+    setActiveSpotcheckId(`B03-${preset.id}`);
+    setActiveScenario(null);
+    setQuestion(preset.questionTh);
+    setAsOfDate(preset.asOfDate);
+    setAsOfDateSetByPreset(true);
+    setFormationContext({
+      ...preset.context,
+      founder_facts: preset.context.founder_facts ? { ...preset.context.founder_facts } : undefined,
+    });
+    setQueryMode("standard");
+    setConversationId(createFreshConversationId());
+    setConversationHistory([]);
+    setReopenedFromRevision(null);
+    setAttachedDocIds([]);
+    setAttachmentSummary(null);
+    setShowAttachmentForm(false);
+    setAnswerResult(null);
+    setTraceableEnvelope(null);
+    setCheckedOriginalSource(false);
+    setCommentsTh("");
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("rev");
+      window.history.replaceState({}, "", url.toString());
+    }
+    setStatusBanner({
+      kind: "info",
+      text: `เลือกโจทย์จัดตั้งบริษัทจำกัด (${preset.id}) — ตรวจสอบบริบทและกด "รันคำถามใหม่" (0 LLM calls · Guidance-Only)`,
     });
   };
 
@@ -720,6 +831,13 @@ export default function LegalTeamReviewStudioPage() {
 
     // Reuse deterministic `convId` + `save_operation_key` when retrying the exact same unfinished submission
     // so a retry after an interrupted stream NEVER creates a duplicate revision!
+    const effectiveFormationContext: FormationWorkbenchContext | null =
+      reviewModeTab === "formation" && envInfo?.b03_slice1_overlay?.enabled
+        ? {
+            ...formationContext,
+            as_of_date: dateToRun || formationContext.as_of_date || "2026-12-01",
+          }
+        : null;
     const attemptSignature = JSON.stringify({
       isFollowUpCall,
       priorRev: effectivePriorRevision || "",
@@ -727,6 +845,7 @@ export default function LegalTeamReviewStudioPage() {
       d: dateToRun || "",
       docs: attachedDocIds,
       fixture: syntheticFixture || "",
+      formationCtx: effectiveFormationContext,
     });
     const reusedAttempt =
       pendingQueryAttemptRef.current &&
@@ -785,6 +904,7 @@ export default function LegalTeamReviewStudioPage() {
           attachment_doc_ids: attachedDocIds,
           qa_synthetic_fixture: syntheticFixture ?? null,
           answer_generation_mode: answerGenerationMode,
+          ...(effectiveFormationContext ? { formation_context: effectiveFormationContext } : {}),
         }),
       });
 
@@ -1109,6 +1229,18 @@ export default function LegalTeamReviewStudioPage() {
                   Reviewer Gate:{" "}
                   <strong>{envInfo.invite_only_trial_gate_enabled ? "ON (invite-only)" : "OFF"}</strong>
                 </div>
+                {envInfo.b03_slice1_overlay?.enabled ? (
+                  <div style={{ color: "#38bdf8" }}>
+                    B03-S1 Formation Overlay:{" "}
+                    <strong>
+                      ON ({envInfo.b03_slice1_overlay.delta_package_id} ·{" "}
+                      {envInfo.b03_slice1_overlay.admitted_active_rows} active ·{" "}
+                      {envInfo.b03_slice1_overlay.blocked_held_row_ids.length} HELD blocked ·{" "}
+                      {envInfo.b03_slice1_overlay.llm_calls_per_formation_query} LLM calls ·{" "}
+                      {envInfo.b03_slice1_overlay.clearance_ref})
+                    </strong>
+                  </div>
+                ) : null}
                 {envInfo.authenticated_reviewer ? (
                   <div
                     style={{
@@ -1244,9 +1376,19 @@ export default function LegalTeamReviewStudioPage() {
             }}
           >
             <div style={{ fontSize: "14px", fontWeight: 800 }}>
-              เลือกโหมดตรวจรับทางกฎหมาย (30 เคสหลัก · โจทย์ซับซ้อน · โจทย์ใหม่)
+              {envInfo?.b03_slice1_overlay?.enabled
+                ? "เลือกโหมดตรวจรับทางกฎหมาย (30 เคส · โจทย์ซับซ้อน · จัดตั้งบริษัท B03-S1)"
+                : "เลือกโหมดตรวจรับทางกฎหมาย (30 เคสหลัก · โจทย์ซับซ้อน · โจทย์ใหม่)"}
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "6px" }}>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: envInfo?.b03_slice1_overlay?.enabled
+                  ? "1fr 1fr"
+                  : "1fr 1fr 1fr",
+                gap: "6px",
+              }}
+            >
               <button
                 type="button"
                 onClick={() => setReviewModeTab("pack30")}
@@ -1292,6 +1434,29 @@ export default function LegalTeamReviewStudioPage() {
               >
                 + ตั้งคำถามใหม่
               </button>
+              {envInfo?.b03_slice1_overlay?.enabled ? (
+                <button
+                  type="button"
+                  data-testid="b03-formation-tab-btn"
+                  onClick={() => {
+                    setReviewModeTab("formation");
+                    if (!activeFormationPresetId && !question.trim()) {
+                      selectFormationPreset(B03_FORMATION_PRESETS[0]);
+                    }
+                  }}
+                  style={{
+                    background: reviewModeTab === "formation" ? "#0369a1" : "#0b0d10",
+                    color: "#f0f9ff",
+                    border: "1px solid #0284c7",
+                    padding: "7px 6px",
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  จัดตั้งบริษัท (B03-S1)
+                </button>
+              ) : null}
             </div>
 
             {reviewModeTab === "challenging" ? (
@@ -1395,6 +1560,53 @@ export default function LegalTeamReviewStudioPage() {
                       </div>
                       <div style={{ fontSize: "11px", color: "#9ca3af", marginTop: "4px" }}>
                         <strong>Focus:</strong> {sc.legal_check_focus}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : reviewModeTab === "formation" && envInfo?.b03_slice1_overlay?.enabled ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxHeight: "760px", overflowY: "auto" }}>
+                <div
+                  style={{
+                    background: "#0c2238",
+                    border: "1px solid #0284c7",
+                    padding: "10px",
+                    fontSize: "11px",
+                    lineHeight: 1.5,
+                    color: "#bae6fd",
+                  }}
+                >
+                  <strong>Batch 3 Slice 1 · Thai Private Limited Company Formation</strong>
+                  <div>
+                    49 active rows · 1 obsolete guard (<code>B03-S1-031</code>) · 5 HELD rows
+                    blocked · <strong>Guidance-Only (0 LLM calls)</strong>
+                  </div>
+                </div>
+                {B03_FORMATION_PRESETS.map((preset) => {
+                  const isSelected = activeFormationPresetId === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => selectFormationPreset(preset)}
+                      style={{
+                        textAlign: "left",
+                        background: isSelected ? "#0c2d48" : "#0d1117",
+                        border: `1px solid ${isSelected ? "#38bdf8" : "#262d38"}`,
+                        color: "#f3f4f6",
+                        padding: "10px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <div style={{ fontSize: "11px", color: "#38bdf8", fontWeight: 700 }}>
+                        {preset.id} · as_of {preset.asOfDate}
+                      </div>
+                      <div style={{ fontSize: "12px", fontWeight: 700, marginTop: "3px" }}>
+                        {preset.labelTh}
+                      </div>
+                      <div style={{ fontSize: "11px", color: "#9ca3af", marginTop: "4px" }}>
+                        {preset.questionTh}
                       </div>
                     </button>
                   );
@@ -1721,6 +1933,14 @@ export default function LegalTeamReviewStudioPage() {
                 >
                   📎 {attachmentSummary}
                 </div>
+              ) : null}
+
+              {reviewModeTab === "formation" && envInfo?.b03_slice1_overlay?.enabled ? (
+                <B03FormationContextForm
+                  value={formationContext}
+                  onChange={setFormationContext}
+                  onSelectPreset={selectFormationPreset}
+                />
               ) : null}
 
               <textarea
@@ -2230,6 +2450,10 @@ export default function LegalTeamReviewStudioPage() {
                   );
                 })()}
 
+                {answerResult.formation_guidance ? (
+                  <B03FormationGuidancePanel guidance={answerResult.formation_guidance} />
+                ) : null}
+
                 <div
                   style={{
                     whiteSpace: "pre-wrap",
@@ -2268,8 +2492,12 @@ export default function LegalTeamReviewStudioPage() {
                     requestHeaders={buildHeaders()}
                     requireDbOnReopen={Boolean(envInfo?.shared_neon_postgres_connected)}
                     onReopenedEnvelope={(reopened: TraceableAnswerEnvelope, qText: string) => {
+                      const rehydrated = buildGroundedAnswerFromEnvelope(reopened);
                       setTraceableEnvelope(reopened);
-                      setAnswerResult(buildGroundedAnswerFromEnvelope(reopened));
+                      setAnswerResult(rehydrated);
+                      if (rehydrated.formation_guidance && envInfo?.b03_slice1_overlay?.enabled) {
+                        setReviewModeTab("formation");
+                      }
                       setReopenRevInput(reopened.answer_revision);
                       if (qText) setQuestion(qText);
                       if (typeof window !== "undefined") {

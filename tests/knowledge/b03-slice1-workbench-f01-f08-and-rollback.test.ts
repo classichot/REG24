@@ -17,6 +17,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { GET as environmentGet } from "../../src/app/api/v1/knowledge/environment/route";
 import { POST as queryPost } from "../../src/app/api/v1/knowledge/query/route";
 import { GET as answerGetById } from "../../src/app/api/v1/knowledge/answers/[id]/route";
 import { B02_SLICE2_DELTA_PACKAGE_ID } from "../../src/core/knowledge/b02-slice2-delta-overlay";
@@ -24,11 +25,19 @@ import {
   B03_SLICE1_BASE_B02_OVERLAY_FP,
   B03_SLICE1_BASE_RC8_CORPUS_FP,
   B03_SLICE1_BASE_RELEASE_ID,
+  B03_SLICE1_CLEARANCE_REF,
   B03_SLICE1_DELTA_PACKAGE_ID,
   B03_SLICE1_HELD_ROW_IDS,
   B03_SLICE1_LIVE_ACTIVATION_ENABLED,
+  B03_SLICE1_OBSOLETE_GUARD_ROW_IDS,
   buildB03Slice1StackedCanonicalOverlay,
   buildB03Slice1TestApprovedDeltaPackage,
+  buildLegalClearedB03Slice1DeltaArtifacts,
+  clearB03Slice1DeltaPackageCacheForTesting,
+  isB03Slice1RuntimeEnabled,
+  loadVerifiedB03Slice1DeltaPackage,
+  resolveB03Slice1DeltaDir,
+  type B03LegalClearanceRecordInput,
   type B03SourceRegisterDocument,
 } from "../../src/core/knowledge/b03-slice1-formation-delta";
 import { verifyPinnedReleaseCorpusIntegrity } from "../../src/core/knowledge/claim-traceability-engine";
@@ -490,9 +499,12 @@ describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph,
 
   const tempDirs: string[] = [];
   const prevEnvDataDir = process.env.REG24_KNOWLEDGE_DATA_DIR;
+  const prevB03Enabled = process.env.REG24_B03_SLICE1_ENABLED;
   let isolatedStore: DurableKnowledgeStore;
 
   beforeEach(() => {
+    delete process.env.REG24_B03_SLICE1_ENABLED;
+    clearB03Slice1DeltaPackageCacheForTesting();
     const created = createIsolatedStackedStore(tempDirs);
     isolatedStore = created.store;
     process.env.REG24_KNOWLEDGE_DATA_DIR = created.dir;
@@ -501,10 +513,16 @@ describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph,
 
   afterEach(() => {
     setDefaultKnowledgeStoreForTesting(null);
+    clearB03Slice1DeltaPackageCacheForTesting();
     if (prevEnvDataDir === undefined) {
       delete process.env.REG24_KNOWLEDGE_DATA_DIR;
     } else {
       process.env.REG24_KNOWLEDGE_DATA_DIR = prevEnvDataDir;
+    }
+    if (prevB03Enabled === undefined) {
+      delete process.env.REG24_B03_SLICE1_ENABLED;
+    } else {
+      process.env.REG24_B03_SLICE1_ENABLED = prevB03Enabled;
     }
     while (tempDirs.length > 0) {
       const d = tempDirs.pop()!;
@@ -1448,5 +1466,221 @@ describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph,
         "utf8"
       );
     }
+  });
+
+  it("5. Loads Legal-cleared packaged delta (49 active + 1 obsolete guard + 5 HELD blocked) ONLY when REG24_B03_SLICE1_ENABLED=1 and restores exact B1–B2 baseline when OFF", async () => {
+    const clearancePath = path.join(ARTIFACT_DIR, "08_b03_slice1_legal_clearance_record.json");
+    const expectedClearanceSha256 =
+      "9b567a79041b6e71f2400fef3f34d46ebde1373c3993aa9739410381e7e0b47d";
+    const deltaDir = resolveB03Slice1DeltaDir();
+
+    if (process.env.REG24_GENERATE_B03_DELTA === "1") {
+      const clearanceSha = sha256File(clearancePath);
+      expect(clearanceSha).toBe(expectedClearanceSha256);
+      const clearanceDoc = JSON.parse(
+        fs.readFileSync(clearancePath, "utf8")
+      ) as B03LegalClearanceRecordInput;
+      const built = buildLegalClearedB03Slice1DeltaArtifacts(
+        sourceRegister,
+        registerSha256,
+        clearanceDoc,
+        clearanceSha
+      );
+      fs.mkdirSync(deltaDir, { recursive: true });
+      fs.writeFileSync(path.join(deltaDir, "delta-package.json"), built.packageJsonLf, "utf8");
+      fs.writeFileSync(path.join(deltaDir, "manifest.json"), built.manifestJsonLf, "utf8");
+      clearB03Slice1DeltaPackageCacheForTesting();
+    }
+
+    // 1. Verify packaged delta integrity, LF checksums, and 49/1/5 split
+    const loaded = loadVerifiedB03Slice1DeltaPackage(deltaDir);
+    expect(loaded.manifest.delta_package_id).toBe(B03_SLICE1_DELTA_PACKAGE_ID);
+    expect(loaded.manifest.legal_clearance_status).toBe(B03_SLICE1_CLEARANCE_REF);
+    expect(loaded.manifest.legal_clearance_record_sha256).toBe(expectedClearanceSha256);
+    expect(loaded.manifest.source_register_sha256).toBe(EXPECTED_REGISTER_SHA256);
+    expect(loaded.manifest.active_current_row_ids).toHaveLength(49);
+    expect(loaded.manifest.obsolete_guard_only_row_ids).toEqual([...B03_SLICE1_OBSOLETE_GUARD_ROW_IDS]);
+    expect(loaded.manifest.hard_blocked_held_row_ids).toEqual([...B03_SLICE1_HELD_ROW_IDS]);
+    expect(loaded.manifest.llm_calls_per_formation_query).toBe(0);
+    expect(loaded.manifest.vector_enabled).toBe(false);
+
+    const activeRows = loaded.pkg.records.filter(
+      (r) => r.review_status === "APPROVED_FOR_ACTIVE_ANSWER_GENERATION"
+    );
+    const obsoleteRows = loaded.pkg.records.filter(
+      (r) => r.review_status === "SUPERSEDED_OBSOLETE"
+    );
+    const heldRows = loaded.pkg.records.filter(
+      (r) => r.review_status === "HELD_PENDING_VERIFICATION"
+    );
+    expect(activeRows).toHaveLength(49);
+    expect(obsoleteRows.map((r) => r.row_id)).toEqual(["B03-S1-031"]);
+    expect(heldRows.map((r) => r.row_id)).toEqual([...B03_SLICE1_HELD_ROW_IDS]);
+
+    // 2. Default runtime (REG24_B03_SLICE1_ENABLED unset) -> strictly OFF, exact B1-B2 baseline
+    delete process.env.REG24_B03_SLICE1_ENABLED;
+    expect(isB03Slice1RuntimeEnabled()).toBe(false);
+    const dirOff = fs.mkdtempSync(path.join(os.tmpdir(), "reg24-b03-envoff-"));
+    tempDirs.push(dirOff);
+    fs.copyFileSync(
+      path.join(STAGING_DIR, "canonical-state.json.gz"),
+      path.join(dirOff, "canonical-state.json.gz")
+    );
+    fs.cpSync(path.join(STAGING_DIR, "projections"), path.join(dirOff, "projections"), {
+      recursive: true,
+      force: true,
+    });
+    const storeOff = new DurableKnowledgeStore(dirOff, {
+      deltaPackageId: B02_SLICE2_DELTA_PACKAGE_ID,
+      customDeltaDir: B02_DELTA_DIR,
+    });
+    setDefaultKnowledgeStoreForTesting(storeOff);
+    expect(storeOff.getActiveB03Slice1OverlayInfo()).toBeNull();
+    const offIntegrity = verifyPinnedReleaseCorpusIntegrity(storeOff);
+    expect(offIntegrity.eligible_corpus_fingerprint_sha256).toBe(B03_SLICE1_BASE_B02_OVERLAY_FP);
+
+    const envResOff = await environmentGet(
+      new Request("http://127.0.0.1:3000/api/v1/knowledge/environment")
+    );
+    const envJsonOff = (await envResOff.json()) as {
+      ok: boolean;
+      data_version: {
+        b03_slice1_overlay: {
+          enabled: boolean;
+          admitted_active_rows: number;
+          llm_calls_per_formation_query: number;
+        };
+      };
+    };
+    expect(envJsonOff.ok).toBe(true);
+    expect(envJsonOff.data_version.b03_slice1_overlay.enabled).toBe(false);
+    expect(envJsonOff.data_version.b03_slice1_overlay.admitted_active_rows).toBe(0);
+    expect(envJsonOff.data_version.b03_slice1_overlay.llm_calls_per_formation_query).toBe(0);
+
+    // 3. Env-flag ON (REG24_B03_SLICE1_ENABLED=1) -> loads packaged delta automatically (49 active, 0 held, B03-S1-031 excluded)
+    process.env.REG24_B03_SLICE1_ENABLED = "1";
+    expect(isB03Slice1RuntimeEnabled()).toBe(true);
+    const dirOn = fs.mkdtempSync(path.join(os.tmpdir(), "reg24-b03-envon-"));
+    tempDirs.push(dirOn);
+    fs.copyFileSync(
+      path.join(STAGING_DIR, "canonical-state.json.gz"),
+      path.join(dirOn, "canonical-state.json.gz")
+    );
+    fs.cpSync(path.join(STAGING_DIR, "projections"), path.join(dirOn, "projections"), {
+      recursive: true,
+      force: true,
+    });
+    const storeOn = new DurableKnowledgeStore(dirOn, {
+      deltaPackageId: B02_SLICE2_DELTA_PACKAGE_ID,
+      customDeltaDir: B02_DELTA_DIR,
+    });
+    setDefaultKnowledgeStoreForTesting(storeOn);
+
+    const activeOverlayInfo = storeOn.getActiveB03Slice1OverlayInfo();
+    expect(activeOverlayInfo).not.toBeNull();
+    expect(activeOverlayInfo!.admitted_passage_ids).toHaveLength(49);
+    expect(activeOverlayInfo!.blocked_held_row_ids).toEqual([...B03_SLICE1_HELD_ROW_IDS]);
+    expect(activeOverlayInfo!.test_fixture_override_active).toBe(false);
+
+    // Confirm B03-S1-031 (SUPERSEDED_OBSOLETE) and all 5 HELD rows are absent from active state.passages
+    const onState = storeOn.getState();
+    expect(onState.passages["psg.b03.s1.B03_S1_031"]).toBeUndefined();
+    for (const heldId of B03_SLICE1_HELD_ROW_IDS) {
+      expect(
+        onState.passages[`psg.b03.s1.${heldId.replace(/[^a-zA-Z0-9_]/g, "_")}`]
+      ).toBeUndefined();
+    }
+
+    const envResOn = await environmentGet(
+      new Request("http://127.0.0.1:3000/api/v1/knowledge/environment")
+    );
+    const envJsonOn = (await envResOn.json()) as {
+      ok: boolean;
+      data_version: {
+        b03_slice1_overlay: {
+          enabled: boolean;
+          clearance_ref: string;
+          admitted_active_rows: number;
+          obsolete_guard_row_ids: string[];
+          blocked_held_row_ids: string[];
+          llm_calls_per_formation_query: number;
+          vector_enabled: boolean;
+        };
+      };
+    };
+    expect(envJsonOn.ok).toBe(true);
+    expect(envJsonOn.data_version.b03_slice1_overlay.enabled).toBe(true);
+    expect(envJsonOn.data_version.b03_slice1_overlay.clearance_ref).toBe(B03_SLICE1_CLEARANCE_REF);
+    expect(envJsonOn.data_version.b03_slice1_overlay.admitted_active_rows).toBe(49);
+    expect(envJsonOn.data_version.b03_slice1_overlay.obsolete_guard_row_ids).toEqual(["B03-S1-031"]);
+    expect(envJsonOn.data_version.b03_slice1_overlay.blocked_held_row_ids).toEqual([
+      ...B03_SLICE1_HELD_ROW_IDS,
+    ]);
+    expect(envJsonOn.data_version.b03_slice1_overlay.llm_calls_per_formation_query).toBe(0);
+    expect(envJsonOn.data_version.b03_slice1_overlay.vector_enabled).toBe(false);
+
+    // Run F01 through real POST /api/v1/knowledge/query (0 LLM calls) -> Save -> exact Reopen
+    const f01Res = await callWorkbenchQueryApi({
+      question: F01_TO_F08_WORKBENCH_FIXTURES[0].question,
+      applicable_date: "2026-12-01",
+      formation_context: F01_TO_F08_WORKBENCH_FIXTURES[0].formation_context,
+      persist_answer: true,
+      conversation_id: "conv.b03.envon.f01",
+      conversation_history: [],
+    });
+    expect(f01Res.status).toBe(200);
+    expect(f01Res.json.ok).toBe(true);
+    expect(f01Res.json.answer.status).toBe("ANSWERED");
+    expect(f01Res.json.answer.execution_provenance?.execution_mode).toBe(
+      "rule_only_model_not_invoked"
+    );
+    expect(f01Res.json.answer.formation_guidance?.gating_status.admitted_row_count).toBe(49);
+    expect(f01Res.json.answer.formation_guidance?.guidance_only_boundary.can_submit_forms_to_dbd).toBe(
+      false
+    );
+    const savedRev = f01Res.json.traceable_answer!.answer_revision;
+    const reopened = await callWorkbenchReopenApi(savedRev);
+    expect(reopened.status).toBe(200);
+    expect(extractClaimEvidenceSignature(reopened.json.answer!)).toEqual(
+      extractClaimEvidenceSignature(f01Res.json.traceable_answer!)
+    );
+
+    // Confirm F06 excludes B03-S1-031 and F03 surfaces B03-S1-003 as held blocker without citing it
+    const f03HistRes = await callWorkbenchQueryApi({
+      question: F01_TO_F08_WORKBENCH_FIXTURES[2].question,
+      applicable_date: "2023-02-06",
+      formation_context: F01_TO_F08_WORKBENCH_FIXTURES[2].formation_context,
+      persist_answer: false,
+    });
+    expect(
+      f03HistRes.json.answer.formation_guidance?.held_blockers.map((b) => b.row_id)
+    ).toContain("B03-S1-003");
+    expect(
+      f03HistRes.json.answer.evidence.some((e) => e.passage_id === "psg.b03.s1.B03_S1_003")
+    ).toBe(false);
+
+    const f06Res = await callWorkbenchQueryApi({
+      question: F01_TO_F08_WORKBENCH_FIXTURES[6].question,
+      applicable_date: "2026-12-01",
+      formation_context: F01_TO_F08_WORKBENCH_FIXTURES[6].formation_context,
+      persist_answer: false,
+    });
+    expect(
+      f06Res.json.answer.evidence.some((e) => e.passage_id === "psg.b03.s1.B03_S1_031")
+    ).toBe(false);
+
+    // 4. Toggle REG24_B03_SLICE1_ENABLED=0 -> exact B1-B2 overlaid baseline restored
+    process.env.REG24_B03_SLICE1_ENABLED = "0";
+    expect(isB03Slice1RuntimeEnabled()).toBe(false);
+    const storeRolledBack = new DurableKnowledgeStore(dirOn, {
+      deltaPackageId: B02_SLICE2_DELTA_PACKAGE_ID,
+      customDeltaDir: B02_DELTA_DIR,
+    });
+    setDefaultKnowledgeStoreForTesting(storeRolledBack);
+    expect(storeRolledBack.getActiveB03Slice1OverlayInfo()).toBeNull();
+    const rbIntegrity = verifyPinnedReleaseCorpusIntegrity(storeRolledBack);
+    expect(rbIntegrity.eligible_corpus_fingerprint_sha256).toBe(B03_SLICE1_BASE_B02_OVERLAY_FP);
+    expect(rbIntegrity.eligible_official_documents).toBe(5069);
+    expect(rbIntegrity.eligible_evidence_passages).toBe(11787);
   });
 });

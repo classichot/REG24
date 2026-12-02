@@ -26,6 +26,8 @@ import {
 } from "./b02-slice2-delta-overlay";
 import {
   buildB03Slice1StackedCanonicalOverlay,
+  isB03Slice1RuntimeEnabled,
+  loadVerifiedB03Slice1DeltaPackage,
   type B03Slice1DeltaPackage,
   type B03Slice1RuntimeOverlayInfo,
 } from "./b03-slice1-formation-delta";
@@ -292,7 +294,7 @@ export class DurableKnowledgeStore {
   private cachedOverlaidState: CanonicalPersistedState | null = null;
   private cachedDeltaInfo: B02DeltaOverlayRuntimeInfo | null = null;
   private cachedLoadedDelta: LoadedB02DeltaPackage | null = null;
-  private b03Slice1OverlayPkg: B03Slice1DeltaPackage | null = null;
+  private explicitB03Slice1Overlay: B03Slice1DeltaPackage | null | undefined = undefined;
   private cachedB03OverlayInfo: B03Slice1RuntimeOverlayInfo | null = null;
 
   constructor(
@@ -305,7 +307,7 @@ export class DurableKnowledgeStore {
   ) {
     this.explicitDeltaPackageId = options?.deltaPackageId;
     this.customDeltaDir = options?.customDeltaDir;
-    this.b03Slice1OverlayPkg = options?.b03Slice1Overlay ?? null;
+    this.explicitB03Slice1Overlay = options?.b03Slice1Overlay;
     const resolved = this.resolveWritableDataDir(customDataDir);
     this.dataDir = resolved.dir;
     this.topologyInfo = resolved.topology;
@@ -852,6 +854,16 @@ export class DurableKnowledgeStore {
     return JSON.parse(fs.readFileSync(targetPath, "utf8")) as T;
   }
 
+  private resolveEffectiveB03Slice1Package(): B03Slice1DeltaPackage | null {
+    if (this.explicitB03Slice1Overlay !== undefined) {
+      return this.explicitB03Slice1Overlay;
+    }
+    if (!isB03Slice1RuntimeEnabled()) {
+      return null;
+    }
+    return loadVerifiedB03Slice1DeltaPackage().pkg;
+  }
+
   private resolveDeltaOverlay(baseState: CanonicalPersistedState): {
     effectiveState: CanonicalPersistedState;
     info: B02DeltaOverlayRuntimeInfo | null;
@@ -859,8 +871,9 @@ export class DurableKnowledgeStore {
     b03Info: B03Slice1RuntimeOverlayInfo | null;
   } {
     const activeDeltaId = resolveActiveB02DeltaPackageId(this.explicitDeltaPackageId);
-    const b03Key = this.b03Slice1OverlayPkg
-      ? `${this.b03Slice1OverlayPkg.delta_package_id}@${this.b03Slice1OverlayPkg.package_fingerprint_sha256}`
+    const activeB03Pkg = this.resolveEffectiveB03Slice1Package();
+    const b03Key = activeB03Pkg
+      ? `${activeB03Pkg.delta_package_id}@${activeB03Pkg.package_fingerprint_sha256}`
       : "no_b03";
     const cacheKey = `${activeDeltaId || "none"}::${this.customDeltaDir || ""}::${b03Key}`;
     if (
@@ -893,8 +906,8 @@ export class DurableKnowledgeStore {
     }
 
     let b03Info: B03Slice1RuntimeOverlayInfo | null = null;
-    if (this.b03Slice1OverlayPkg && this.b03Slice1OverlayPkg.active_answer_generation_enabled) {
-      const stacked = buildB03Slice1StackedCanonicalOverlay(currentState, this.b03Slice1OverlayPkg);
+    if (activeB03Pkg && activeB03Pkg.active_answer_generation_enabled) {
+      const stacked = buildB03Slice1StackedCanonicalOverlay(currentState, activeB03Pkg);
       currentState = stacked.state;
       b03Info = stacked.info;
     }
@@ -915,8 +928,8 @@ export class DurableKnowledgeStore {
    * Offline test-only helper to toggle a stacked Batch 3 Slice 1 overlay ON/OFF on this
    * isolated store instance without touching frozen B01-B02 files on disk.
    */
-  public setB03Slice1OverlayForTesting(pkg: B03Slice1DeltaPackage | null): void {
-    this.b03Slice1OverlayPkg = pkg;
+  public setB03Slice1OverlayForTesting(pkg: B03Slice1DeltaPackage | null | undefined): void {
+    this.explicitB03Slice1Overlay = pkg;
     this.cachedDeltaBaseStateRef = null;
     this.cachedDeltaKey = null;
     this.cachedOverlaidState = null;
@@ -931,9 +944,9 @@ export class DurableKnowledgeStore {
     return this.resolveDeltaOverlay(baseState).b03Info;
   }
 
-  /** Returns the active Batch 3 Slice 1 delta package attached to this store, or null (default OFF). */
+  /** Returns the active Batch 3 Slice 1 delta package attached to this store (or loaded via REG24_B03_SLICE1_ENABLED=1), or null (default OFF). */
   public getActiveB03Slice1DeltaPackage(): B03Slice1DeltaPackage | null {
-    return this.b03Slice1OverlayPkg;
+    return this.resolveEffectiveB03Slice1Package();
   }
 
   /** Returns the raw frozen base CanonicalPersistedState from disk without any runtime delta overlay. */
