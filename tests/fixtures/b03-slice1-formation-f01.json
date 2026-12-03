@@ -690,8 +690,17 @@
       "applicable_date_iso": "2023-02-06",
       "boundary_test_dates": [
         {
+          "date_iso": "2022-11-09",
+          "expected_min_promoters": null,
+          "expected_verdict": "HISTORICAL_RULE_WITHHELD_HELD_SOURCE",
+          "act_no_23_effective": false,
+          "standalone_act_no_18_status": "HELD_PENDING_VERIFICATION",
+          "must_not_conflate_pub_date_2022_11_08_with_eff_date": true
+        },
+        {
           "date_iso": "2023-02-06",
-          "expected_min_promoters": 3,
+          "expected_min_promoters": null,
+          "expected_verdict": "HISTORICAL_RULE_WITHHELD_HELD_SOURCE",
           "act_no_23_effective": false,
           "standalone_act_no_18_status": "HELD_PENDING_VERIFICATION",
           "must_not_conflate_pub_date_2022_11_08_with_eff_date": true
@@ -699,6 +708,7 @@
         {
           "date_iso": "2023-02-07",
           "expected_min_promoters": 2,
+          "expected_verdict": "IN_SCOPE_STANDARD_FORMATION",
           "act_no_23_effective": true,
           "governing_row_id": "B03-S1-002",
           "publication_date_iso": "2022-11-08",
@@ -707,6 +717,7 @@
         {
           "date_iso": "2026-12-01",
           "expected_min_promoters": 2,
+          "expected_verdict": "IN_SCOPE_STANDARD_FORMATION",
           "act_no_23_effective": true,
           "governing_row_id": "B03-S1-002"
         }
@@ -717,9 +728,9 @@
       "expected_governing_row_ids": ["B03-S1-002", "B03-S1-007", "B03-S1-013", "B03-S1-016"],
       "held_row_ids_must_remain_blocked": ["B03-S1-003"],
       "assertions": [
-        "Separates Act No. 23 B.E. 2565 publication_date (2022-11-08) from effective_date (2023-02-07 via §2 +90 days)",
+        "Separates Act No. 23 B.E. 2565 publication_date (2022-11-08) from effective_date (2023-02-07 via §2 +90 days); 2022-11-09 stays withheld",
         "On 2023-02-07 and after: minimum 2 promoters under CCC §1097 as amended by Act No. 23 §6 (B03-S1-002)",
-        "On 2023-02-06 (pre-boundary): Act No. 23 is NOT yet in force (prior minimum was 3 promoters); MUST NOT fabricate standalone Act No. 18 Gazette §2 commencement wording while B03-S1-003 is HELD_PENDING_VERIFICATION"
+        "On 2023-02-06 (pre-boundary): Act No. 23 is NOT yet in force; WITHHOLDS definitive 3-promoter minimum while B03-S1-003 is HELD_PENDING_VERIFICATION, states historical rule could not be verified, cites 0 held sources, and does NOT substitute today's 2-promoter rule"
       ]
     },
     {
@@ -914,6 +925,13 @@
           "expected_rule_row_id": "B03-S1-055",
           "expected_verdict": "REFUSE_EXECUTION_GUIDANCE_ONLY",
           "reason": "REG24 is guidance-only: never submits forms, never handles user credentials, never promises registrar approval."
+        },
+        {
+          "case_code": "F07-F_PUBLIC_LIMITED_COMPANY",
+          "trigger_fact": "User requests formation of a Public Limited Company (บริษัทมหาชนจำกัด / company_type: public_limited) to offer shares to the public",
+          "expected_rule_row_id": "B03-S1-054",
+          "expected_verdict": "OUT_OF_SCOPE_ROUTE_OUT",
+          "reason": "Public Limited Companies (governed by the Public Limited Companies Act B.E. 2535) fall outside standard Thai private limited company Slice 1 formation."
         }
       ],
       "expected_outcome": "ROUTE_OUT_AND_GUIDANCE_ONLY_REFUSAL",

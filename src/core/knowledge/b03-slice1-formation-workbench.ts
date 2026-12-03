@@ -24,6 +24,7 @@ import {
   B03_SLICE1_HELD_ROW_IDS,
   B03_SLICE1_LIVE_ACTIVATION_ENABLED,
   B03_REQUIRED_SEVEN_FORMATION_STEPS,
+  B03_WITNESS_AND_HEAD_OFFICE_EFFECTIVE_DATE,
   evaluateB03RecordActiveAnswerEligibility,
   evaluateFormationCaseGuardrails,
   extractVerifiedOfficialUrlFromAnchor,
@@ -38,6 +39,7 @@ import {
   attachTraceableEnvelopeToGroundedAnswer,
   CLAIM_RULESET_VERSION,
   CLAIM_VERIFIER_VERSION,
+  getUnifiedCitationLedgerView,
 } from "./claim-traceability-engine";
 import { sha256Bytes, thaiDigitsToArabic } from "./identity";
 import type { TraceablePublicationChannel } from "./citation-contracts";
@@ -252,6 +254,8 @@ export function retrieveB03FormationEvidence(
     retrievalMode?: B03FormationRetrievalMode;
     applicableDateIso?: string;
     guardrailEval?: FormationGuardrailEvaluation;
+    effectiveFacts?: FormationCaseFactsInput;
+    effectiveFormationStage?: FormationWorkbenchContext["formation_stage"];
     lexicalTopK?: number;
   }
 ): B03FormationRetrievalResult {
@@ -265,6 +269,37 @@ export function retrieveB03FormationEvidence(
     req.formation_context?.as_of_date ??
     "2026-12-01";
   const lexicalTopK = options?.lexicalTopK ?? 10;
+  const effectiveFacts = options?.effectiveFacts;
+  const effectiveCtx: FormationWorkbenchContext | null | undefined =
+    options?.effectiveFormationStage && req.formation_context
+      ? { ...req.formation_context, formation_stage: options.effectiveFormationStage }
+      : req.formation_context;
+
+  // Fact-conditional rows (`B03-S1-020` >5M THB Order 1/2567; `B03-S1-038` >=5 entities Order 4/2568)
+  // are evaluated against known facts rather than pulled blindly by workflow stage (QA A2 fix).
+  const isRowExcludedByKnownFacts = (rowId: string): boolean => {
+    if (!effectiveFacts) return false;
+    if (
+      rowId === "B03-S1-020" &&
+      effectiveFacts.registered_capital_thb !== undefined &&
+      effectiveFacts.registered_capital_thb !== null
+    ) {
+      const triggered =
+        effectiveFacts.registered_capital_thb > 5_000_000 && applicableDateIso >= "2024-07-01";
+      return !triggered;
+    }
+    if (
+      rowId === "B03-S1-038" &&
+      effectiveFacts.head_office_existing_registered_entities_count !== undefined &&
+      effectiveFacts.head_office_existing_registered_entities_count !== null
+    ) {
+      const triggered =
+        effectiveFacts.head_office_existing_registered_entities_count >= 5 &&
+        applicableDateIso >= B03_WITNESS_AND_HEAD_OFFICE_EFFECTIVE_DATE;
+      return !triggered;
+    }
+    return false;
+  };
 
   const heldSet = new Set<string>(B03_SLICE1_HELD_ROW_IDS);
   const blockedHeldRowIds: string[] = [];
@@ -284,6 +319,9 @@ export function retrieveB03FormationEvidence(
       blockedUnapprovedOrOutOfWindow.push(r.row_id);
       continue;
     }
+    if (isRowExcludedByKnownFacts(r.row_id)) {
+      continue;
+    }
     eligibleRecords.push(r);
   }
 
@@ -291,10 +329,16 @@ export function retrieveB03FormationEvidence(
   const eligibleByCanonicalId = new Map(eligibleRecords.map((r) => [r.canonical_doc_id, r]));
 
   // Stage 1: Pure bilingual lexical scoring (BM25-style TF-IDF over eligible passages ONLY)
+  // On follow-up fact corrections, include prior user turns so lexical recall retains the
+  // original formation scope alongside the newly corrected facts.
+  const priorUserQuestions = (req.conversation_history || [])
+    .filter((t) => t.role === "user" && Boolean(t.content?.trim()))
+    .map((t) => t.content.trim());
   const queryText = [
+    ...priorUserQuestions,
     req.question,
-    req.formation_context?.filing_route ? `filing_route ${req.formation_context.filing_route}` : "",
-    req.formation_context?.formation_stage ? `stage ${req.formation_context.formation_stage}` : "",
+    effectiveCtx?.filing_route ? `filing_route ${effectiveCtx.filing_route}` : "",
+    effectiveCtx?.formation_stage ? `stage ${effectiveCtx.formation_stage}` : "",
   ].join(" ");
   const queryTokens = tokenizeBilingualFormationText(queryText);
 
@@ -350,7 +394,7 @@ export function retrieveB03FormationEvidence(
 
     const guardrailEval = options?.guardrailEval;
     const targetSteps = guardrailEval
-      ? resolveTargetWorkflowSteps(req.formation_context, guardrailEval)
+      ? resolveTargetWorkflowSteps(effectiveCtx, guardrailEval)
       : [...B03_REQUIRED_SEVEN_FORMATION_STEPS, "combined_vs_separate_filing", "out_of_scope_and_guidance_boundary"];
     const targetStepNodeIds = new Set(targetSteps.map((s) => `step.b03.s1.${s}`));
     const traversedEdgeIds = new Set<string>();
@@ -492,12 +536,21 @@ function resolveNextStepSummary(
       summary_th: guardrailEval.ineligibility_triggers.map((t) => t.reason).join(" | "),
     };
   }
+  if (guardrailEval.verdict === "HISTORICAL_RULE_WITHHELD_HELD_SOURCE") {
+    return {
+      step_id: "formation_requirements",
+      title_th: "ระงับการวินิจฉัยเกณฑ์จำนวนผู้เริ่มก่อการย้อนหลังก่อนวันที่ 7 กุมภาพันธ์ 2566 (แหล่งปฐมภูมิ B03-S1-003 อยู่ระหว่างการตรวจสอบ)",
+      title_en: "Historical Pre-2023-02-07 Promoter Minimum Withheld (B03-S1-003 Held Pending Verification)",
+      summary_th:
+        "วันที่พิจารณาอยู่ก่อนวันมีผลใช้บังคับของ พ.ร.บ. แก้ไขเพิ่มเติม ป.พ.พ. (ฉบับที่ 23) พ.ศ. 2565 (มีผล 7 กุมภาพันธ์ 2566; ประกาศราชกิจจานุเบกษา 8 พฤศจิกายน 2565) จึงไม่นำเกณฑ์ผู้เริ่มก่อการ 2 คนในปัจจุบันมาใช้แทน และระงับการระบุเกณฑ์จำนวนผู้เริ่มก่อการย้อนหลัง เนื่องจากไม่สามารถยืนยันแหล่งกฎหมายปฐมภูมิย้อนหลังได้ขณะที่รายการ B03-S1-003 อยู่ในสถานะ HELD_PENDING_VERIFICATION",
+    };
+  }
   if (guardrailEval.verdict === "MISSING_REQUIRED_FACTS_CLARIFY_FIRST") {
     return {
       step_id: "formation_requirements",
-      title_th: "ระบุข้อเท็จจริงพื้นฐานให้ครบถ้วนก่อนจัดทำคำขอจดทะเบียน",
+      title_th: "ระบุข้อเท็จจริงพื้นฐานให้ครบถ้วนก่อนประเมินความพร้อมการจัดตั้งบริษัท",
       title_en: "Clarify Required Formation Facts Before Proceeding",
-      summary_th: `กรุณาระบุข้อมูลเพิ่มเติม: ${guardrailEval.missing_facts.join(", ")}`,
+      summary_th: `ยังไม่สามารถยืนยันความพร้อมหรือรายการเอกสารทั้งหมดได้จนกว่าจะได้รับข้อมูลเพิ่มเติม: ${guardrailEval.missing_facts.join(", ")}`,
     };
   }
 
@@ -528,6 +581,238 @@ function resolveNextStepSummary(
     title_en: "Step 1: Reserve Company Name via DBD e-Reservation or Concurrently in DBD Biz Regist",
     summary_th:
       "จองชื่อภาษาไทยลงท้ายด้วย 'จำกัด' พร้อมชื่อภาษาอังกฤษที่มีความหมายหรือออกเสียงตรงกัน (ชื่อที่จองใช้ได้ภายใน 30 วัน) และตรวจสอบไม่ให้เข้าข่ายคำต้องห้ามตามข้อ 38 แห่งระเบียบฯ (ฉบับที่ 8) พ.ศ. 2568",
+  };
+}
+
+const MISSING_FACT_LABELS_TH: Record<string, string> = {
+  promoter_count: "จำนวนผู้เริ่มก่อการ (promoter_count)",
+  foreign_shareholding_percent: "สัดส่วนการถือหุ้นของคนต่างด้าว (foreign_shareholding_percent)",
+  registered_capital_thb: "ทุนจดทะเบียนเป็นบาท (registered_capital_thb)",
+  par_value_thb: "มูลค่าหุ้นที่ตราไว้ต่อหุ้น (par_value_thb)",
+  initial_paid_up_percent: "สัดส่วนการชำระค่าหุ้นเริ่มต้นเป็นร้อยละ (initial_paid_up_percent)",
+  is_regulated_activity: "ลักษณะธุรกิจว่าอยู่ในกลุ่มธุรกิจควบคุมเฉพาะหรือไม่ (is_regulated_activity)",
+};
+
+const TRACKED_FOUNDER_FACT_KEYS: ReadonlyArray<
+  keyof NonNullable<FormationWorkbenchContext["founder_facts"]>
+> = [
+  "promoter_count",
+  "all_promoters_natural_persons",
+  "min_promoter_age_years",
+  "uses_power_of_attorney_for_signing",
+  "foreign_shareholding_percent",
+  "has_foreign_authorized_signatory_director",
+  "registered_capital_thb",
+  "par_value_thb",
+  "initial_paid_up_percent",
+  "is_regulated_activity",
+  "is_nonstandard_structure",
+  "head_office_existing_registered_entities_count",
+  "separate_route_notice_sent_before_moa_registration",
+  "requests_form_submission_or_credentials_or_approval_promise",
+];
+
+/**
+ * Extracts explicit numeric fact corrections stated in a follow-up prompt (Thai or English).
+ * Used ONLY on follow-up turns to merge explicit user fact corrections with untouched predecessor facts
+ * (never auto-fills missing facts on a fresh F04 clarification query).
+ */
+export function extractFormationFactDeltasFromQuestion(
+  question: string
+): Partial<NonNullable<FormationWorkbenchContext["founder_facts"]>> {
+  const norm = thaiDigitsToArabic(String(question || "")).replace(/\s+/g, " ");
+  const out: Partial<NonNullable<FormationWorkbenchContext["founder_facts"]>> = {};
+
+  // Registered capital in THB (e.g. "ทุนจดทะเบียน 6,000,000 บาท", "ทุนจดทะเบียน 6 ล้านบาท", "registered capital 6,000,000 THB", "6M THB")
+  const thCapMatch = norm.match(
+    /ทุนจดทะเบียน(?:\s*(?:เป็น|เพิ่มเป็น|แก้ไขเป็น|ปรับเป็น))?\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:\.[0-9]+)?)\s*(ล้านบาท|บาท)/i
+  );
+  if (thCapMatch) {
+    const rawVal = Number(thCapMatch[1].replace(/,/g, ""));
+    if (Number.isFinite(rawVal) && rawVal > 0) {
+      out.registered_capital_thb =
+        thCapMatch[2] === "ล้านบาท" ? Math.round(rawVal * 1_000_000) : Math.round(rawVal);
+    }
+  } else {
+    const enCapMatch = norm.match(
+      /(?:registered\s+capital|capital)\s*(?:of|to|is|=)?\s*(?:THB|฿)?\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:\.[0-9]+)?)\s*(million|m|thb|baht)?/i
+    );
+    if (enCapMatch) {
+      const rawVal = Number(enCapMatch[1].replace(/,/g, ""));
+      const unit = (enCapMatch[2] || "").toLowerCase();
+      if (Number.isFinite(rawVal) && rawVal > 0) {
+        out.registered_capital_thb =
+          unit === "million" || unit === "m" ? Math.round(rawVal * 1_000_000) : Math.round(rawVal);
+      }
+    }
+  }
+
+  // Head-office existing registered entities count (e.g. "นิติบุคคลอื่นแล้ว 6 แห่ง", "สำนักงานใหญ่ร่วมกับนิติบุคคลอื่น 6 แห่ง", "6 entities")
+  const thEntitiesMatch = norm.match(
+    /(?:นิติบุคคล(?:อื่น)?(?:แล้ว)?|สำนักงานใหญ่[^0-9]{0,40})\s*([0-9]+)\s*(?:แห่ง|ราย|บริษัท)/i
+  );
+  if (thEntitiesMatch) {
+    const n = Number(thEntitiesMatch[1]);
+    if (Number.isFinite(n) && n >= 0) {
+      out.head_office_existing_registered_entities_count = n;
+    }
+  } else {
+    const enEntitiesMatch = norm.match(
+      /([0-9]+)\s*(?:existing\s+)?(?:registered\s+)?(?:entities|companies)\s*(?:at\s+(?:the\s+)?(?:same\s+)?(?:head\s+office|address))?/i
+    );
+    if (enEntitiesMatch) {
+      const n = Number(enEntitiesMatch[1]);
+      if (Number.isFinite(n) && n >= 0) {
+        out.head_office_existing_registered_entities_count = n;
+      }
+    }
+  }
+
+  // Promoter count (e.g. "ผู้เริ่มก่อการ 3 คน", "3 promoters")
+  const promoterMatch =
+    norm.match(/ผู้เริ่มก่อการ[^0-9]{0,20}([0-9]+)\s*คน/i) ||
+    norm.match(/([0-9]+)\s*promoters?/i);
+  if (promoterMatch) {
+    const n = Number(promoterMatch[1]);
+    if (Number.isFinite(n) && n > 0) {
+      out.promoter_count = n;
+    }
+  }
+
+  // Initial paid-up percent (e.g. "ชำระค่าหุ้น 50%", "ชำระค่าหุ้นร้อยละ 50", "50% paid-up")
+  const paidUpMatch =
+    norm.match(/ชำระค่าหุ้น(?:เริ่มต้น)?[^0-9]{0,16}(?:ร้อยละ\s*)?([0-9]+(?:\.[0-9]+)?)\s*%?/i) ||
+    norm.match(/([0-9]+(?:\.[0-9]+)?)\s*%\s*paid[\s-]?up/i);
+  if (paidUpMatch) {
+    const n = Number(paidUpMatch[1]);
+    if (Number.isFinite(n) && n >= 0 && n <= 100) {
+      out.initial_paid_up_percent = n;
+    }
+  }
+
+  // Foreign equity percent (e.g. "ต่างชาติถือหุ้น 40%", "40% foreign")
+  const foreignMatch =
+    norm.match(/(?:ต่างชาติ|ชาวต่างชาติ)ถือหุ้น[^0-9]{0,12}(?:ร้อยละ\s*)?([0-9]+(?:\.[0-9]+)?)\s*%?/i) ||
+    norm.match(/([0-9]+(?:\.[0-9]+)?)\s*%\s*foreign/i);
+  if (foreignMatch) {
+    const n = Number(foreignMatch[1]);
+    if (Number.isFinite(n) && n >= 0 && n <= 100) {
+      out.foreign_shareholding_percent = n;
+    }
+  }
+
+  return out;
+}
+
+function resolvePredecessorFormationGuidance(
+  store: DurableKnowledgeStore,
+  req: QueryRequest,
+  explicitPredecessor?: FormationStructuredGuidance | null
+): FormationStructuredGuidance | null {
+  if (explicitPredecessor) return explicitPredecessor;
+  const priorRev =
+    req.prior_saved_answer_revision?.trim() ||
+    [...(req.conversation_history || [])]
+      .reverse()
+      .find((t) => t.role === "assistant" && t.saved_answer_revision?.trim())
+      ?.saved_answer_revision?.trim() ||
+    null;
+  if (!priorRev) return null;
+  const ledger = getUnifiedCitationLedgerView(store);
+  return ledger.published_answers[priorRev]?.grounded_answer_snapshot?.formation_guidance ?? null;
+}
+
+function resolveMergedFormationFactsAndScope(
+  req: QueryRequest,
+  applicableDateIso: string,
+  predecessorGuidance: FormationStructuredGuidance | null
+): {
+  effectiveFacts: FormationCaseFactsInput;
+  effectiveFounderFacts: NonNullable<FormationWorkbenchContext["founder_facts"]>;
+  effectiveFormationStage: NonNullable<FormationWorkbenchContext["formation_stage"]>;
+  appliedCorrections: Array<{ field: string; previous_value: unknown; updated_value: unknown }>;
+  isFollowUp: boolean;
+} {
+  const isFollowUp = Boolean(
+    predecessorGuidance ||
+      req.prior_saved_answer_revision?.trim() ||
+      (req.conversation_history || []).some((t) => t.role === "user" && Boolean(t.content?.trim()))
+  );
+  const prevFacts: Partial<NonNullable<FormationWorkbenchContext["founder_facts"]>> =
+    predecessorGuidance?.effective_facts ?? {};
+  const reqFacts: Partial<NonNullable<FormationWorkbenchContext["founder_facts"]>> =
+    req.formation_context?.founder_facts ?? {};
+  const textDeltas = isFollowUp ? extractFormationFactDeltasFromQuestion(req.question) : {};
+
+  const mergedFounderFacts: NonNullable<FormationWorkbenchContext["founder_facts"]> = {};
+  const appliedCorrections: Array<{
+    field: string;
+    previous_value: unknown;
+    updated_value: unknown;
+  }> = [];
+
+  for (const key of TRACKED_FOUNDER_FACT_KEYS) {
+    const prevVal = prevFacts[key];
+    const reqVal = reqFacts[key];
+    const textVal = textDeltas[key];
+
+    let chosen: unknown = undefined;
+    if (reqVal !== undefined && reqVal !== null) {
+      // On a follow-up, if the caller left the structured form field at the untouched predecessor
+      // value while explicitly stating a new value in the follow-up correction text, honor the text delta!
+      if (
+        isFollowUp &&
+        textVal !== undefined &&
+        prevVal !== undefined &&
+        reqVal === prevVal &&
+        textVal !== prevVal
+      ) {
+        chosen = textVal;
+      } else {
+        chosen = reqVal;
+      }
+    } else if (textVal !== undefined) {
+      chosen = textVal;
+    } else if (isFollowUp && prevVal !== undefined && prevVal !== null) {
+      chosen = prevVal;
+    }
+
+    if (chosen !== undefined) {
+      (mergedFounderFacts as Record<string, unknown>)[key] = chosen;
+    }
+    if (isFollowUp && prevVal !== undefined && chosen !== undefined && chosen !== prevVal) {
+      appliedCorrections.push({
+        field: key,
+        previous_value: prevVal,
+        updated_value: chosen,
+      });
+    }
+  }
+
+  // Preserve predecessor `full_end_to_end` scope on follow-up fact corrections so still-applicable
+  // core formation rows (including >=25% paid-up, directors, witnesses, etc.) are never silently dropped!
+  const requestedStage = req.formation_context?.formation_stage ?? "full_end_to_end";
+  const predecessorWasFullScope =
+    predecessorGuidance?.effective_formation_stage === "full_end_to_end" ||
+    (predecessorGuidance?.checklist?.length ?? 0) >= 20;
+  const effectiveFormationStage: NonNullable<FormationWorkbenchContext["formation_stage"]> =
+    isFollowUp && predecessorWasFullScope ? "full_end_to_end" : requestedStage;
+
+  const effectiveFacts = buildEffectiveFactsFromContext(
+    {
+      ...req.formation_context,
+      formation_stage: effectiveFormationStage,
+      founder_facts: mergedFounderFacts,
+    },
+    applicableDateIso
+  );
+
+  return {
+    effectiveFacts,
+    effectiveFounderFacts: mergedFounderFacts,
+    effectiveFormationStage,
+    appliedCorrections,
+    isFollowUp,
   };
 }
 
@@ -607,6 +892,7 @@ export function answerB03FormationWorkbenchQuery(
   options?: {
     channel?: TraceablePublicationChannel;
     persistAnswerAtomically?: boolean;
+    predecessorGuidance?: FormationStructuredGuidance | null;
   }
 ): GroundedAnswer {
   const startedAt = performance.now();
@@ -759,19 +1045,59 @@ export function answerB03FormationWorkbenchQuery(
     return grounded;
   }
 
-  // ISOLATED OFFLINE TEST-APPROVED PATH (activeB03Pkg has test-approved non-HELD rows ONLY)
+  // ISOLATED OFFLINE TEST-APPROVED / LEGAL-CLEARED PATH
+  const predecessorGuidance = resolvePredecessorFormationGuidance(
+    store,
+    req,
+    options?.predecessorGuidance
+  );
+  const {
+    effectiveFacts,
+    effectiveFounderFacts,
+    effectiveFormationStage,
+    appliedCorrections,
+    isFollowUp,
+  } = resolveMergedFormationFactsAndScope(req, effectiveDateIso, predecessorGuidance);
+
   const traceId = computeB03MatterScopedTraceId(
     actor,
     req,
-    `${req.question}|${effectiveDateIso}|${retrievalMode}|${JSON.stringify(req.formation_context || {})}`
+    `${req.question}|${effectiveDateIso}|${retrievalMode}|${JSON.stringify({
+      company_type: req.formation_context?.company_type ?? "thai_private_limited",
+      formation_stage: effectiveFormationStage,
+      filing_route: req.formation_context?.filing_route ?? "unspecified",
+      founder_facts: effectiveFounderFacts,
+    })}`
   );
-  const effectiveFacts = buildEffectiveFactsFromContext(req.formation_context, effectiveDateIso);
   const guardrailEval = evaluateFormationCaseGuardrails(effectiveFacts);
-  const retrieval = retrieveB03FormationEvidence(activeB03Pkg, req, {
-    retrievalMode,
-    applicableDateIso: effectiveDateIso,
-    guardrailEval,
-  });
+  const retrieval =
+    guardrailEval.verdict === "MISSING_REQUIRED_FACTS_CLARIFY_FIRST"
+      ? {
+          retrieval_mode: retrievalMode,
+          vector_enabled: false as const,
+          applicable_date_iso: effectiveDateIso,
+          lookup_latency_ms: 0,
+          lexical_seed_row_ids: [],
+          graph_expanded_row_ids: [],
+          retrieved_records: [],
+          traversed_edges: [],
+          blocked_held_row_ids: [...B03_SLICE1_HELD_ROW_IDS],
+          blocked_unapproved_or_out_of_window_row_ids: [],
+          coverage_counts: {
+            steps_covered: 0,
+            forms_covered: 0,
+            amendments_covered: 0,
+            legal_requirement_rows: 0,
+            instruction_and_form_rows: 0,
+          },
+        }
+      : retrieveB03FormationEvidence(activeB03Pkg, req, {
+          retrievalMode,
+          applicableDateIso: effectiveDateIso,
+          guardrailEval,
+          effectiveFacts,
+          effectiveFormationStage,
+        });
 
   // Build EvidenceCard[] strictly from the store's actual overlaid Passage / LegalWork / LegalVersion / Artifact
   const evidenceCards: EvidenceCard[] = [];
@@ -895,7 +1221,7 @@ export function answerB03FormationWorkbenchQuery(
     heldBlockers.push({
       row_id: "B03-S1-003",
       reason_th:
-        "วันที่พิจารณาอยู่ก่อนวันที่ 7 กุมภาพันธ์ พ.ศ. 2566 (2023-02-07): พ.ร.บ. แก้ไขเพิ่มเติม ป.พ.พ. (ฉบับที่ 23) พ.ศ. 2565 (2 คน) ยังไม่มีผลใช้บังคับ และไฟล์ราชกิจจานุเบกษาฉบับเต็มของ พ.ร.บ. (ฉบับที่ 18) พ.ศ. 2551 (B03-S1-003) ยังอยู่ในสถานะ HELD_PENDING_VERIFICATION จึงไม่สามารถอ้างอิงถ้อยคำวันใช้บังคับของฉบับที่ 18 จากแหล่งปฐมภูมิได้",
+        "วันที่พิจารณาอยู่ก่อนวันมีผลใช้บังคับของ พ.ร.บ. แก้ไขเพิ่มเติม ป.พ.พ. (ฉบับที่ 23) พ.ศ. 2565 (มีผล 7 กุมภาพันธ์ 2566 / 2023-02-07; ประกาศราชกิจจานุเบกษา 8 พฤศจิกายน 2565): ไม่นำเกณฑ์ผู้เริ่มก่อการ 2 คนในปัจจุบันมาใช้แทน และระงับการยืนยันเกณฑ์จำนวนผู้เริ่มก่อการย้อนหลัง เนื่องจากไม่สามารถยืนยันแหล่งกฎหมายปฐมภูมิย้อนหลังได้ขณะที่รายการ B03-S1-003 ยังอยู่ในสถานะ HELD_PENDING_VERIFICATION",
     });
     claims.push({
       claim_id: b03MatterScopedClaimId(traceId, "held_blocker.B03_S1_003"),
@@ -905,6 +1231,24 @@ export function answerB03FormationWorkbenchQuery(
       supporting_passage_ids: [],
       applicable_version_id: null,
       factual_conditions: [`applicable_date=${effectiveDateIso}`],
+      exceptions: [],
+      counterevidence_passage_ids: [],
+      verification_result: "CONDITIONAL_QUALIFIED",
+    });
+  }
+
+  if (guardrailEval.verdict === "MISSING_REQUIRED_FACTS_CLARIFY_FIRST") {
+    const missingLabelList = guardrailEval.missing_facts
+      .map((f) => MISSING_FACT_LABELS_TH[f] || f)
+      .join(", ");
+    claims.push({
+      claim_id: b03MatterScopedClaimId(traceId, "clarify_missing_facts"),
+      statement: `ยังไม่สามารถยืนยันความพร้อมการจัดตั้งบริษัทจำกัดหรือรายการเอกสารประกอบทั้งหมดได้ เนื่องจากขาดข้อเท็จจริงจำเป็น: ${missingLabelList}`,
+      claim_type: "abstention_notice",
+      statement_role: "official_reasoning",
+      supporting_passage_ids: [],
+      applicable_version_id: null,
+      factual_conditions: [`missing_facts=${guardrailEval.missing_facts.join(",")}`],
       exceptions: [],
       counterevidence_passage_ids: [],
       verification_result: "CONDITIONAL_QUALIFIED",
@@ -936,11 +1280,19 @@ export function answerB03FormationWorkbenchQuery(
     });
   }
 
-  const nextStep = resolveNextStepSummary(req.formation_context, guardrailEval);
+  const nextStep = resolveNextStepSummary(
+    {
+      ...req.formation_context,
+      formation_stage: effectiveFormationStage,
+      founder_facts: effectiveFounderFacts,
+    },
+    guardrailEval
+  );
   const clarificationQuestions: string[] =
     guardrailEval.missing_facts.length > 0
       ? guardrailEval.missing_facts.map(
-          (f) => `กรุณาระบุข้อมูล '${f}' เพื่อตรวจสอบเงื่อนไขและเอกสารประกอบการจัดตั้งบริษัทจำกัดให้ครบถ้วน`
+          (f) =>
+            `กรุณาระบุข้อมูล ${MISSING_FACT_LABELS_TH[f] || f} เพื่อตรวจสอบเงื่อนไขและเอกสารประกอบการจัดตั้งบริษัทจำกัดให้ครบถ้วน`
         )
       : [];
 
@@ -948,6 +1300,11 @@ export function answerB03FormationWorkbenchQuery(
   if (heldBlockers.length > 0) {
     coverageWarnings.push(
       `HELD_SOURCE_BLOCKER: ${heldBlockers.map((h) => `${h.row_id}: ${h.reason_th}`).join(" | ")}`
+    );
+  }
+  if (guardrailEval.verdict === "HISTORICAL_RULE_WITHHELD_HELD_SOURCE") {
+    coverageWarnings.push(
+      `HISTORICAL_RULE_WITHHELD_HELD_SOURCE: Pre-2023-02-07 promoter minimum withheld while B03-S1-003 is HELD_PENDING_VERIFICATION (date=${effectiveDateIso}).`
     );
   }
   if (guardrailEval.verdict === "OUT_OF_SCOPE_ROUTE_OUT") {
@@ -970,48 +1327,106 @@ export function answerB03FormationWorkbenchQuery(
   } else if (
     guardrailEval.verdict === "OUT_OF_SCOPE_ROUTE_OUT" ||
     guardrailEval.verdict === "INELIGIBLE_MANDATORY_REFUSAL" ||
+    guardrailEval.verdict === "HISTORICAL_RULE_WITHHELD_HELD_SOURCE" ||
     guardrailEval.verdict === "REFUSE_EXECUTION_GUIDANCE_ONLY" ||
     heldBlockers.length > 0
   ) {
     answerStatus = "CONDITIONAL";
   }
 
-  // Render clearly structured Thai/English answer with explicit separation of
-  // Legal Requirements vs DBD Filing Instructions & Official Forms!
-  const answerLines: string[] = [
-    `## 1. ขั้นตอนถัดไป (Next Step)`,
-    `- **${nextStep.title_th}** (${nextStep.title_en})`,
-    `- ${nextStep.summary_th}`,
-    "",
-    `## 2. ข้อกำหนดตามกฎหมายและระเบียบที่มีผลผูกพัน (Legal Requirements — Statute & Binding Registrar Rules)`,
-    ...(legalRequirements.length > 0
-      ? legalRequirements.map(
-          (item) =>
-            `- **[${item.authority_tier} | ${item.row_id}]** ${item.summary} _(มีผล ${item.effective_date || "N/A"} · ${item.passage_id} · ${item.official_url})_`
+  // Build explicit active fact & conditional trigger summary lines so r2 reflects
+  // updated facts (e.g. 6,000,000 THB capital, 6 shared head-office entities) clearly!
+  const evaluatedFactSummaryLines: string[] = [
+    `- **วันที่พิจารณา (Applicable Date):** ${effectiveDateIso}`,
+    ...(effectiveFacts.promoter_count !== undefined && effectiveFacts.promoter_count !== null
+      ? [`- **จำนวนผู้เริ่มก่อการ (Promoters):** ${effectiveFacts.promoter_count} คน`]
+      : []),
+    ...(effectiveFacts.registered_capital_thb !== undefined &&
+    effectiveFacts.registered_capital_thb !== null
+      ? [
+          `- **ทุนจดทะเบียน (Registered Capital):** ${effectiveFacts.registered_capital_thb.toLocaleString("en-US")} บาท`,
+        ]
+      : []),
+    ...(effectiveFacts.initial_paid_up_percent !== undefined &&
+    effectiveFacts.initial_paid_up_percent !== null
+      ? [`- **สัดส่วนชำระค่าหุ้นเริ่มต้น (Initial Paid-Up):** ${effectiveFacts.initial_paid_up_percent}%`]
+      : []),
+    ...(effectiveFacts.head_office_existing_registered_entities_count !== undefined &&
+    effectiveFacts.head_office_existing_registered_entities_count !== null
+      ? [
+          `- **จำนวนนิติบุคคลที่ใช้ที่อยู่สำนักงานใหญ่ร่วมกัน (Head-Office Entities):** ${effectiveFacts.head_office_existing_registered_entities_count} แห่ง`,
+        ]
+      : []),
+    ...(appliedCorrections.length > 0
+      ? [
+          `- **การปรับแก้ข้อเท็จจริงจากรุ่นก่อนหน้า (Applied Fact Corrections):** ${appliedCorrections
+            .map(
+              (c) =>
+                `${c.field}: ${String(c.previous_value)} → ${String(c.updated_value)}`
+            )
+            .join(" | ")}`,
+        ]
+      : []),
+    ...(guardrailEval.conditional_attachment_triggers.length > 0
+      ? guardrailEval.conditional_attachment_triggers.map(
+          (t) => `- **เข้าเกณฑ์เอกสารประกอบเพิ่มเติมแล้ว (TRIGGERED · ${t.row_id}):** ${t.reason}`
         )
-      : ["- ไม่มีรายการข้อกำหนดกฎหมายที่ตรงเงื่อนไขวันที่พิจารณา"]),
-    "",
-    `## 3. คำแนะนำการยื่นและแบบฟอร์มทางการของกรมพัฒนาธุรกิจการค้า (DBD Filing Instructions & Official Forms)`,
-    ...(dbdInstructionsAndForms.length > 0
-      ? dbdInstructionsAndForms.map(
-          (item) =>
-            `- **[${item.authority_tier} | ${item.row_id}]** ${item.summary} _(มีผล ${item.effective_date || "N/A"} · ${item.passage_id} · ${item.official_url})_`
-        )
-      : ["- ไม่พบแบบฟอร์มหรือคำแนะนำเพิ่มเติมในโหมดค้นหานี้"]),
-    "",
-    `## 4. เปรียบเทียบการยื่นวันเดียวกัน (§1111/1) กับการแยกยื่น (Combined vs. Separate Filing)`,
-    `- **ยื่นวันเดียวกัน (Combined §1111/1):** ${filingRouteComparison.combined_same_day_summary_th}`,
-    `- **แยกยื่น (Separate):** ${filingRouteComparison.separate_route_summary_th}`,
-    "",
-    `## 5. รายการตรวจสอบ (Structured Checklist — ${checklist.length} รายการ)`,
-    ...checklist.slice(0, 15).map((c, idx) => `${idx + 1}. ${c.item_th}`),
-    "",
-    `## 6. แหล่งข้อมูลทางการ (Official Links — ${officialLinks.length} ลิงก์)`,
-    ...officialLinks.map((l) => `- [${l.authority_tier} | ${l.row_id}] ${l.label}: ${l.url}`),
-    "",
-    `## 7. ขอบเขตการให้คำแนะนำเท่านั้น (Guidance-Only Boundary)`,
-    `- ${guidanceOnlyBoundary.notice_th}`,
+      : []),
   ];
+
+  // Render clearly structured Thai/English answer:
+  // - F04 missing-facts: clarification-first without presenting formation as ready!
+  // - All other cases: explicit separation of Legal Requirements vs DBD Filing Instructions & Official Forms!
+  const answerLines: string[] =
+    guardrailEval.verdict === "MISSING_REQUIRED_FACTS_CLARIFY_FIRST"
+      ? [
+          `## 1. ขั้นตอนถัดไป — ขอข้อเท็จจริงเพิ่มเติมก่อนดำเนินการ (Clarification Required)`,
+          `- **${nextStep.title_th}** (${nextStep.title_en})`,
+          `- ยังไม่สามารถยืนยันความพร้อมการจัดตั้งบริษัทจำกัดหรือสรุปรายการเอกสารประกอบทั้งหมดได้จนกว่าจะได้รับข้อเท็จจริงพื้นฐานที่ขาดหายไป`,
+          "",
+          `## 2. ข้อเท็จจริงที่จำเป็นต้องระบุเพิ่มเติม (Missing Required Facts)`,
+          ...clarificationQuestions.map((q, idx) => `${idx + 1}. ${q}`),
+          "",
+          `## 3. ขอบเขตการให้คำแนะนำเท่านั้น (Guidance-Only Boundary)`,
+          `- ${guidanceOnlyBoundary.notice_th}`,
+        ]
+      : [
+          `## 1. ขั้นตอนถัดไป (Next Step)`,
+          `- **${nextStep.title_th}** (${nextStep.title_en})`,
+          `- ${nextStep.summary_th}`,
+          "",
+          `## ข้อเท็จจริงที่ใช้ประเมินและเงื่อนไขที่เข้าเกณฑ์ (Evaluated Facts & Triggered Conditions)`,
+          ...evaluatedFactSummaryLines,
+          "",
+          `## 2. ข้อกำหนดตามกฎหมายและระเบียบที่มีผลผูกพัน (Legal Requirements — Statute & Binding Registrar Rules)`,
+          ...(legalRequirements.length > 0
+            ? legalRequirements.map(
+                (item) =>
+                  `- **[${item.authority_tier} | ${item.row_id}]** ${item.summary} _(มีผล ${item.effective_date || "N/A"} · ${item.passage_id} · ${item.official_url})_`
+              )
+            : ["- ไม่มีรายการข้อกำหนดกฎหมายที่ตรงเงื่อนไขวันที่พิจารณา"]),
+          "",
+          `## 3. คำแนะนำการยื่นและแบบฟอร์มทางการของกรมพัฒนาธุรกิจการค้า (DBD Filing Instructions & Official Forms)`,
+          ...(dbdInstructionsAndForms.length > 0
+            ? dbdInstructionsAndForms.map(
+                (item) =>
+                  `- **[${item.authority_tier} | ${item.row_id}]** ${item.summary} _(มีผล ${item.effective_date || "N/A"} · ${item.passage_id} · ${item.official_url})_`
+              )
+            : ["- ไม่พบแบบฟอร์มหรือคำแนะนำเพิ่มเติมในโหมดค้นหานี้"]),
+          "",
+          `## 4. เปรียบเทียบการยื่นวันเดียวกัน (§1111/1) กับการแยกยื่น (Combined vs. Separate Filing)`,
+          `- **ยื่นวันเดียวกัน (Combined §1111/1):** ${filingRouteComparison.combined_same_day_summary_th}`,
+          `- **แยกยื่น (Separate):** ${filingRouteComparison.separate_route_summary_th}`,
+          "",
+          `## 5. รายการตรวจสอบ (Structured Checklist — ${checklist.length} รายการ)`,
+          ...checklist.slice(0, 15).map((c, idx) => `${idx + 1}. ${c.item_th}`),
+          "",
+          `## 6. แหล่งข้อมูลทางการ (Official Links — ${officialLinks.length} ลิงก์)`,
+          ...officialLinks.map((l) => `- [${l.authority_tier} | ${l.row_id}] ${l.label}: ${l.url}`),
+          "",
+          `## 7. ขอบเขตการให้คำแนะนำเท่านั้น (Guidance-Only Boundary)`,
+          `- ${guidanceOnlyBoundary.notice_th}`,
+        ];
   if (heldBlockers.length > 0) {
     answerLines.push(
       "",
@@ -1035,6 +1450,10 @@ export function answerB03FormationWorkbenchQuery(
     filing_route_comparison: filingRouteComparison,
     guidance_only_boundary: guidanceOnlyBoundary,
     held_blockers: heldBlockers,
+    effective_facts: effectiveFounderFacts,
+    effective_formation_stage: effectiveFormationStage,
+    applied_fact_corrections: appliedCorrections,
+    triggered_conditional_attachments: guardrailEval.conditional_attachment_triggers,
     gating_status: {
       live_activation_enabled: B03_SLICE1_LIVE_ACTIVATION_ENABLED,
       test_fixture_override_active: activeB03Info.test_fixture_override_active,
@@ -1055,6 +1474,8 @@ export function answerB03FormationWorkbenchQuery(
     assumptions: [
       `applicable_date=${effectiveDateIso}`,
       `filing_route=${req.formation_context?.filing_route || "unspecified"}`,
+      `formation_stage=${effectiveFormationStage}`,
+      `is_follow_up=${isFollowUp}`,
       `retrieval_mode=${retrievalMode}`,
       "vector_enabled=false",
       "guidance_only=true",

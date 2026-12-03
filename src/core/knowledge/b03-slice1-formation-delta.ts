@@ -1374,13 +1374,15 @@ export interface FormationCaseFactsInput {
 
 export interface FormationGuardrailEvaluation {
   applicable_date_iso: string;
-  required_min_promoters: 2 | 3;
+  /** `2` on/after 2023-02-07 (approved B03-S1-002); `null` before 2023-02-07 while B03-S1-003 is held (withheld per F03 Legal Decision Record). */
+  required_min_promoters: 2 | null;
   promoter_rule_row_id: "B03-S1-002" | "B03-S1-003";
   promoter_rule_held_notice: string | null;
   verdict:
     | "IN_SCOPE_STANDARD_FORMATION"
     | "MISSING_REQUIRED_FACTS_CLARIFY_FIRST"
     | "INELIGIBLE_MANDATORY_REFUSAL"
+    | "HISTORICAL_RULE_WITHHELD_HELD_SOURCE"
     | "OUT_OF_SCOPE_ROUTE_OUT"
     | "REFUSE_EXECUTION_GUIDANCE_ONLY";
   missing_facts: string[];
@@ -1395,11 +1397,11 @@ export function evaluateFormationCaseGuardrails(
 ): FormationGuardrailEvaluation {
   const dateIso = facts.applicable_date_iso;
   const isPost2023PromoterRule = dateIso >= B03_PROMOTER_TWO_PERSON_EFFECTIVE_DATE;
-  const requiredMinPromoters: 2 | 3 = isPost2023PromoterRule ? 2 : 3;
+  const requiredMinPromoters: 2 | null = isPost2023PromoterRule ? 2 : null;
   const promoterRuleRowId = isPost2023PromoterRule ? "B03-S1-002" : "B03-S1-003";
   const promoterRuleHeldNotice = isPost2023PromoterRule
     ? null
-    : "Pre-2023-02-07 date: Act No. 23 B.E. 2565 (eff 2023-02-07) is NOT yet in force; prior 3-promoter statutory Gazette PDF (B03-S1-003) is HELD_PENDING_VERIFICATION.";
+    : "Pre-2023-02-07 date: CCC Amendment Act (No. 23) B.E. 2565 (eff 2023-02-07; Gazette pub 2022-11-08) is NOT yet in force, and the applicable historical pre-2023-02-07 promoter-count rule could not be verified from an approved primary source while B03-S1-003 remains HELD_PENDING_VERIFICATION. The historical promoter minimum is withheld; today's 2-promoter rule is NOT substituted.";
 
   const missing_facts: string[] = [];
   const ineligibility_triggers: Array<{ code: string; row_id: string; reason: string }> = [];
@@ -1485,7 +1487,12 @@ export function evaluateFormationCaseGuardrails(
       reason: "Central Reg B.E. 2561 Clause 49 requires minor promoters/directors to be aged >=12 and sign personally.",
     });
   }
-  if (facts.promoter_count !== undefined && facts.promoter_count !== null && facts.promoter_count < requiredMinPromoters) {
+  if (
+    requiredMinPromoters !== null &&
+    facts.promoter_count !== undefined &&
+    facts.promoter_count !== null &&
+    facts.promoter_count < requiredMinPromoters
+  ) {
     ineligibility_triggers.push({
       code: "PROMOTER_COUNT_BELOW_STATUTORY_MINIMUM",
       row_id: promoterRuleRowId,
@@ -1558,6 +1565,8 @@ export function evaluateFormationCaseGuardrails(
     verdict = "OUT_OF_SCOPE_ROUTE_OUT";
   } else if (ineligibility_triggers.length > 0) {
     verdict = "INELIGIBLE_MANDATORY_REFUSAL";
+  } else if (promoterRuleHeldNotice !== null) {
+    verdict = "HISTORICAL_RULE_WITHHELD_HELD_SOURCE";
   } else if (missing_facts.length > 0) {
     verdict = "MISSING_REQUIRED_FACTS_CLARIFY_FIRST";
   }

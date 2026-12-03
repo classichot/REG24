@@ -368,17 +368,21 @@ describe("REG24 Batch 3, Slice 1 — Formation Vertical Scaffold, Delta Gate & B
     expect(f01Eval.conditional_attachment_triggers).toHaveLength(0);
     expect(f01Eval.guidance_only_boundary_enforced).toBe(true);
 
-    // F03 historical boundary: 2023-02-06 requires 3 promoters (with HELD Act 18 notice) vs 2023-02-07 requires 2
-    const f03Pre = evaluateFormationCaseGuardrails({
-      ...baseStandardFacts,
-      applicable_date_iso: "2023-02-06",
-      promoter_count: 2,
-    });
-    expect(f03Pre.required_min_promoters).toBe(3);
-    expect(f03Pre.promoter_rule_row_id).toBe("B03-S1-003");
-    expect(f03Pre.promoter_rule_held_notice).toContain("HELD_PENDING_VERIFICATION");
-    expect(f03Pre.verdict).toBe("INELIGIBLE_MANDATORY_REFUSAL");
-    expect(f03Pre.ineligibility_triggers.some((t) => t.code === "PROMOTER_COUNT_BELOW_STATUTORY_MINIMUM")).toBe(true);
+    // F03 historical boundary (Locked Legal Decision Record 16):
+    // 2023-02-06 AND 2022-11-09 (day after Gazette pub 2022-11-08) WITHHOLD definitive 3-promoter floor
+    // while B03-S1-003 is HELD_PENDING_VERIFICATION; 2023-02-07 admits 2 promoters under B03-S1-002.
+    for (const preDate of ["2022-11-09", "2023-02-06"]) {
+      const f03Pre = evaluateFormationCaseGuardrails({
+        ...baseStandardFacts,
+        applicable_date_iso: preDate,
+        promoter_count: 2,
+      });
+      expect(f03Pre.required_min_promoters).toBeNull();
+      expect(f03Pre.promoter_rule_row_id).toBe("B03-S1-003");
+      expect(f03Pre.promoter_rule_held_notice).toContain("HELD_PENDING_VERIFICATION");
+      expect(f03Pre.verdict).toBe("HISTORICAL_RULE_WITHHELD_HELD_SOURCE");
+      expect(f03Pre.ineligibility_triggers.some((t) => t.code === "PROMOTER_COUNT_BELOW_STATUTORY_MINIMUM")).toBe(false);
+    }
 
     const f03OnBoundary = evaluateFormationCaseGuardrails({
       ...baseStandardFacts,

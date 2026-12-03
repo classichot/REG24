@@ -157,7 +157,7 @@ export const B03_FORMATION_PRESETS: readonly B03FormationPreset[] = [
     asOfDate: "2026-12-01",
     context: {
       company_type: "thai_private_limited",
-      formation_stage: "registration_checklist_and_filing_routes",
+      formation_stage: "full_end_to_end",
       as_of_date: "2026-12-01",
       filing_route: "combined",
       founder_facts: {
@@ -547,6 +547,52 @@ export function B03FormationGuidancePanel({
               </li>
             ))}
           </ul>
+        </div>
+      ) : null}
+
+      {/* Applied Fact Corrections & Triggered Conditional Attachments (F05 / F02) */}
+      {(guidance.applied_fact_corrections && guidance.applied_fact_corrections.length > 0) ||
+      (guidance.triggered_conditional_attachments &&
+        guidance.triggered_conditional_attachments.length > 0) ? (
+        <div
+          data-testid="b03-applied-corrections-and-triggers"
+          style={{
+            background: "#0c1f3a",
+            border: "1px solid #38bdf8",
+            padding: "10px 12px",
+            fontSize: "12px",
+            color: "#e0f2fe",
+            display: "flex",
+            flexDirection: "column",
+            gap: "6px",
+          }}
+        >
+          {guidance.applied_fact_corrections && guidance.applied_fact_corrections.length > 0 ? (
+            <div>
+              <strong>การปรับแก้ข้อเท็จจริงที่มีผลแล้ว (Applied Fact Corrections):</strong>
+              <ul style={{ margin: "4px 0 0 18px", padding: 0 }}>
+                {guidance.applied_fact_corrections.map((fc) => (
+                  <li key={fc.field}>
+                    <code>{fc.field}</code>: {String(fc.previous_value ?? "ไม่ระบุ")} →{" "}
+                    <strong>{String(fc.updated_value ?? "ไม่ระบุ")}</strong>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {guidance.triggered_conditional_attachments &&
+          guidance.triggered_conditional_attachments.length > 0 ? (
+            <div>
+              <strong>เงื่อนไขเอกสารประกอบเพิ่มเติมที่เข้าเกณฑ์แล้ว (Triggered Conditional Attachments):</strong>
+              <ul style={{ margin: "4px 0 0 18px", padding: 0 }}>
+                {guidance.triggered_conditional_attachments.map((tr) => (
+                  <li key={tr.code}>
+                    <code>{tr.row_id}</code> ({tr.code}): {tr.reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
       ) : null}
 

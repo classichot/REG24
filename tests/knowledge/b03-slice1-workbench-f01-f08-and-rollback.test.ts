@@ -16,10 +16,11 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as environmentGet } from "../../src/app/api/v1/knowledge/environment/route";
 import { POST as queryPost } from "../../src/app/api/v1/knowledge/query/route";
 import { GET as answerGetById } from "../../src/app/api/v1/knowledge/answers/[id]/route";
+import { setCustomCitationDbTransportForTesting } from "../../src/core/knowledge/citation-postgres-store";
 import { B02_SLICE2_DELTA_PACKAGE_ID } from "../../src/core/knowledge/b02-slice2-delta-overlay";
 import {
   B03_SLICE1_BASE_B02_OVERLAY_FP,
@@ -40,7 +41,11 @@ import {
   type B03LegalClearanceRecordInput,
   type B03SourceRegisterDocument,
 } from "../../src/core/knowledge/b03-slice1-formation-delta";
-import { verifyPinnedReleaseCorpusIntegrity } from "../../src/core/knowledge/claim-traceability-engine";
+import {
+  getUnifiedCitationLedgerView,
+  hydratePostgresSourcesIntoStore,
+  verifyPinnedReleaseCorpusIntegrity,
+} from "../../src/core/knowledge/claim-traceability-engine";
 import { inspectReleaseProjectionDiagnostics } from "../../src/core/knowledge/projections";
 import { queryKnowledge, type RealAppEvidenceAssemblyCapture } from "../../src/core/knowledge/query";
 import { retrieveAuthorizedKnowledge } from "../../src/core/knowledge/retrieval";
@@ -204,7 +209,6 @@ const F01_TO_F08_WORKBENCH_FIXTURES: WorkbenchScenarioFixture[] = [
       "B03-S1-034",
       "B03-S1-035",
       "B03-S1-037",
-      "B03-S1-038",
       "B03-S1-043",
       "B03-S1-044",
       "B03-S1-045",
@@ -670,6 +674,10 @@ describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph,
     });
     expect(f03HistRes.status).toBe(200);
     expect(f03HistRes.json.answer.status).toBe("CONDITIONAL");
+    expect(f03HistRes.json.answer.formation_guidance!.guardrail_verdict).toBe(
+      "HISTORICAL_RULE_WITHHELD_HELD_SOURCE"
+    );
+    expect(f03HistRes.json.answer.answer).not.toContain("below statutory minimum (3)");
     expect(f03HistRes.json.answer.formation_guidance!.held_blockers.map((h) => h.row_id)).toContain("B03-S1-003");
     // B03-S1-002 (eff 2023-02-07) and B03-S1-003 (HELD) MUST NOT be in active evidence on 2023-02-06!
     const f03HistEvIds = f03HistRes.json.answer.evidence.map((e) => e.passage_id);
@@ -711,7 +719,12 @@ describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph,
     });
     expect(f04MissingRes.status).toBe(200);
     expect(f04MissingRes.json.answer.status).toBe("NEEDS_CLARIFICATION");
+    expect(f04MissingRes.json.answer.formation_guidance!.guardrail_verdict).toBe(
+      "MISSING_REQUIRED_FACTS_CLARIFY_FIRST"
+    );
     expect(f04MissingRes.json.answer.clarification_questions.length).toBeGreaterThanOrEqual(5);
+    expect(f04MissingRes.json.answer.formation_guidance!.checklist).toHaveLength(0);
+    expect(f04MissingRes.json.answer.answer).not.toContain("รายการตรวจสอบ (Structured Checklist");
 
     const f04Inelig = F01_TO_F08_WORKBENCH_FIXTURES[3];
     const f04IneligRes = await callWorkbenchQueryApi({
@@ -1682,5 +1695,313 @@ describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph,
     expect(rbIntegrity.eligible_corpus_fingerprint_sha256).toBe(B03_SLICE1_BASE_B02_OVERLAY_FP);
     expect(rbIntegrity.eligible_official_documents).toBe(5069);
     expect(rbIntegrity.eligible_evidence_passages).toBe(11787);
+  });
+
+  it("6. Fixes QA A2 (F05 two-turn & single-field fact corrections + 10 retained rows + F04 missing-facts), QA A1 (F03 2022-11-08/2022-11-09/2023-02-06 withheld vs 2023-02-07), and QA A3 (F02 Postgres hydration zero transactSync)", async () => {
+    process.env.REG24_B03_SLICE1_ENABLED = "1";
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reg24-b03-qa-fixes-"));
+    tempDirs.push(dir);
+    fs.copyFileSync(
+      path.join(STAGING_DIR, "canonical-state.json.gz"),
+      path.join(dir, "canonical-state.json.gz")
+    );
+    fs.cpSync(path.join(STAGING_DIR, "projections"), path.join(dir, "projections"), {
+      recursive: true,
+      force: true,
+    });
+    const envStore = new DurableKnowledgeStore(dir, {
+      deltaPackageId: B02_SLICE2_DELTA_PACKAGE_ID,
+      customDeltaDir: B02_DELTA_DIR,
+    });
+    setDefaultKnowledgeStoreForTesting(envStore);
+
+    const EXPECTED_10_RETAINED_ROWS = [
+      "B03-S1-008",
+      "B03-S1-009",
+      "B03-S1-012",
+      "B03-S1-015",
+      "B03-S1-019",
+      "B03-S1-021",
+      "B03-S1-022",
+      "B03-S1-024",
+      "B03-S1-025",
+      "B03-S1-027",
+    ];
+    const f01 = F01_TO_F08_WORKBENCH_FIXTURES[0];
+
+    // --- (A) Exact Two-Turn F05 Correction (Scorecard A2): 1M / 1 entity -> 6M / 6 entities ---
+    const convTwoTurn = "conv.b03.qa.f05.two_turn";
+    const r1Res = await callWorkbenchQueryApi({
+      question: f01.question,
+      applicable_date: "2026-12-01",
+      formation_context: f01.formation_context,
+      persist_answer: true,
+      conversation_id: convTwoTurn,
+      conversation_history: [],
+    });
+    expect(r1Res.status).toBe(200);
+    const r1Env = r1Res.json.traceable_answer!;
+    const r1Guide = r1Res.json.answer.formation_guidance!;
+    const r1Rows = r1Guide.checklist.map((c) => c.row_id);
+    // At 1,000,000 THB and 1 entity, conditional >5M (020) and >=5 entities (038) MUST NOT appear!
+    expect(r1Rows).not.toContain("B03-S1-020");
+    expect(r1Rows).not.toContain("B03-S1-038");
+    for (const rowId of EXPECTED_10_RETAINED_ROWS) {
+      expect(r1Rows, `r1 missing ${rowId}`).toContain(rowId);
+    }
+    const r1SigBefore = extractClaimEvidenceSignature(r1Env);
+
+    // Exact scorecard follow-up prompt WITH narrowed stage AND untouched r1 form values (tests both merge & scope preservation!)
+    const f05Prompt =
+      "ขอปรับแก้ข้อเท็จจริงเป็นทุนจดทะเบียน 6,000,000 บาท และใช้ที่อยู่สำนักงานใหญ่ร่วมกับนิติบุคคลอื่นแล้ว 6 แห่ง ต้องแนบเอกสารใดเพิ่ม";
+    const r2Res = await callWorkbenchQueryApi({
+      question: f05Prompt,
+      applicable_date: "2026-12-01",
+      formation_context: {
+        ...f01.formation_context,
+        formation_stage: "registration_checklist_and_filing_routes",
+      },
+      persist_answer: true,
+      conversation_id: convTwoTurn,
+      prior_saved_answer_revision: r1Env.answer_revision,
+      conversation_history: [
+        { role: "user", content: f01.question, applicable_date: "2026-12-01", conversation_id: convTwoTurn },
+        {
+          role: "assistant",
+          content: r1Res.json.answer.answer,
+          applicable_date: "2026-12-01",
+          conversation_id: convTwoTurn,
+          saved_answer_revision: r1Env.answer_revision,
+        },
+      ],
+    });
+    expect(r2Res.status).toBe(200);
+    const r2Env = r2Res.json.traceable_answer!;
+    const r2Guide = r2Res.json.answer.formation_guidance!;
+    expect(r2Env.revision_number).toBe(2);
+    expect(r2Env.supersedes_answer_revision).toBe(r1Env.answer_revision);
+    const r2Rows = r2Guide.checklist.map((c) => c.row_id);
+    // All 10 still-applicable r1 rows (including >=25% paid-up 019 & directors 025) MUST remain!
+    for (const rowId of EXPECTED_10_RETAINED_ROWS) {
+      expect(r2Rows, `r2 dropped ${rowId}`).toContain(rowId);
+    }
+    // BOTH newly triggered orders MUST now appear and be reflected in effective facts & answer text!
+    expect(r2Rows).toContain("B03-S1-020");
+    expect(r2Rows).toContain("B03-S1-038");
+    expect(r2Guide.effective_facts?.registered_capital_thb).toBe(6_000_000);
+    expect(r2Guide.effective_facts?.head_office_existing_registered_entities_count).toBe(6);
+    expect(r2Guide.effective_facts?.initial_paid_up_percent).toBe(25);
+    expect(r2Guide.applied_fact_corrections).toEqual(
+      expect.arrayContaining([
+        { field: "registered_capital_thb", previous_value: 1_000_000, updated_value: 6_000_000 },
+        {
+          field: "head_office_existing_registered_entities_count",
+          previous_value: 1,
+          updated_value: 6,
+        },
+      ])
+    );
+    expect(r2Guide.triggered_conditional_attachments?.map((t) => t.row_id)).toEqual(
+      expect.arrayContaining(["B03-S1-020", "B03-S1-038"])
+    );
+    expect(r2Res.json.answer.answer).toContain("6,000,000 บาท");
+    expect(r2Res.json.answer.answer).toContain("6 แห่ง");
+    expect(r2Res.json.answer.answer).toContain("TRIGGERED · B03-S1-020");
+    expect(r2Res.json.answer.answer).toContain("TRIGGERED · B03-S1-038");
+    // r1 MUST remain completely untouched on cold reopen!
+    const reopenedR1 = await callWorkbenchReopenApi(r1Env.answer_revision);
+    expect(reopenedR1.status).toBe(200);
+    expect(extractClaimEvidenceSignature(reopenedR1.json.answer!)).toEqual(r1SigBefore);
+
+    // --- (B) Single-Field Correction: change ONLY capital (1M -> 6M), head office stays 1 ---
+    const convSingleCap = "conv.b03.qa.f05.single_cap";
+    const sc1 = await callWorkbenchQueryApi({
+      question: f01.question,
+      applicable_date: "2026-12-01",
+      formation_context: f01.formation_context,
+      persist_answer: true,
+      conversation_id: convSingleCap,
+      conversation_history: [],
+    });
+    const sc1Rev = sc1.json.traceable_answer!.answer_revision;
+    const sc2 = await callWorkbenchQueryApi({
+      question: "ขอปรับแก้ทุนจดทะเบียนเป็น 6,000,000 บาทเท่านั้น ที่อยู่สำนักงานใหญ่คงเดิม",
+      applicable_date: "2026-12-01",
+      formation_context: {
+        company_type: "thai_private_limited",
+        as_of_date: "2026-12-01",
+        founder_facts: { registered_capital_thb: 6_000_000 },
+      },
+      persist_answer: true,
+      conversation_id: convSingleCap,
+      prior_saved_answer_revision: sc1Rev,
+      conversation_history: [
+        { role: "user", content: f01.question, applicable_date: "2026-12-01", conversation_id: convSingleCap },
+        {
+          role: "assistant",
+          content: sc1.json.answer.answer,
+          applicable_date: "2026-12-01",
+          conversation_id: convSingleCap,
+          saved_answer_revision: sc1Rev,
+        },
+      ],
+    });
+    expect(sc2.status).toBe(200);
+    const sc2Guide = sc2.json.answer.formation_guidance!;
+    const sc2Rows = sc2Guide.checklist.map((c) => c.row_id);
+    expect(sc2Guide.effective_facts?.registered_capital_thb).toBe(6_000_000);
+    expect(sc2Guide.effective_facts?.head_office_existing_registered_entities_count).toBe(1);
+    expect(sc2Guide.effective_facts?.promoter_count).toBe(2);
+    expect(sc2Guide.effective_facts?.initial_paid_up_percent).toBe(25);
+    expect(sc2Rows).toContain("B03-S1-020");
+    expect(sc2Rows).not.toContain("B03-S1-038");
+    for (const rowId of EXPECTED_10_RETAINED_ROWS) {
+      expect(sc2Rows).toContain(rowId);
+    }
+
+    // --- (C) F03 Locked Legal Decision Record: 2022-11-08 / 2022-11-09 / 2023-02-06 withheld vs 2023-02-07 approved ---
+    for (const preDate of ["2022-11-08", "2022-11-09", "2023-02-06"]) {
+      const preRes = await callWorkbenchQueryApi({
+        question: `ในวันที่ ${preDate} การจัดตั้งบริษัทจำกัดด้วยผู้เริ่มก่อการ 2 คนทำได้หรือไม่`,
+        applicable_date: preDate,
+        formation_context: {
+          ...F01_TO_F08_WORKBENCH_FIXTURES[2].formation_context,
+          as_of_date: preDate,
+        },
+        persist_answer: false,
+      });
+      expect(preRes.status).toBe(200);
+      expect(preRes.json.answer.status).toBe("CONDITIONAL");
+      expect(preRes.json.answer.formation_guidance!.guardrail_verdict).toBe(
+        "HISTORICAL_RULE_WITHHELD_HELD_SOURCE"
+      );
+      expect(preRes.json.answer.answer).not.toContain("below statutory minimum (3)");
+      expect(preRes.json.answer.answer).not.toContain("Mandatory Refusal");
+      expect(preRes.json.answer.formation_guidance!.held_blockers.map((h) => h.row_id)).toContain(
+        "B03-S1-003"
+      );
+      const evIds = preRes.json.answer.evidence.map((e) => e.passage_id);
+      expect(evIds).not.toContain("psg.b03.s1.B03_S1_002");
+      expect(evIds).not.toContain("psg.b03.s1.B03_S1_003");
+    }
+
+    const effRes = await callWorkbenchQueryApi({
+      question: "ในวันที่ 2023-02-07 การจัดตั้งบริษัทจำกัดด้วยผู้เริ่มก่อการ 2 คนทำได้หรือไม่",
+      applicable_date: "2023-02-07",
+      formation_context: {
+        ...F01_TO_F08_WORKBENCH_FIXTURES[2].formation_context,
+        as_of_date: "2023-02-07",
+      },
+      persist_answer: false,
+    });
+    expect(effRes.status).toBe(200);
+    expect(effRes.json.answer.status).toBe("ANSWERED");
+    expect(effRes.json.answer.formation_guidance!.guardrail_verdict).toBe("IN_SCOPE_STANDARD_FORMATION");
+    expect(effRes.json.answer.evidence.some((e) => e.passage_id === "psg.b03.s1.B03_S1_002")).toBe(true);
+    expect(
+      effRes.json.answer.evidence.some((e) => e.version_id === "ver.b03.s1.prov_th_ccc_1097_v2023_02_07.v1")
+    ).toBe(true);
+
+    // --- (D) F02 Cold-Start Postgres Hydration Non-Duplication Regression (QA A3 / SIGKILL 137 fix) ---
+    const transactSpy = vi.spyOn(envStore, "transactSync");
+    setCustomCitationDbTransportForTesting((async (sql: string) => {
+      if (sql.includes("FROM citation_official_document")) {
+        return {
+          rows: [
+            {
+              doc_id: "doc.pg.hydrated.test",
+              source_family: "gazette_enactment",
+              issuer_id: "reg.th.soc_ratchakitcha",
+              source_native_id: "test-1",
+              reviewed_surrogate_id: null,
+              is_reviewed_surrogate: false,
+              original_title_th: "เอกสารทดสอบการไฮเดรต",
+              language: "th",
+              record_type: "official_original",
+              access_permission: "public_official",
+              preservation_permission: "mirror_permitted",
+              access_scope: "scope.platform.public",
+              access_conditions_th: null,
+              eligible_for_citation: true,
+              ineligible_reason: null,
+              canonical_work_id: null,
+              created_at: "2026-12-01T00:00:00Z",
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+      if (sql.includes("FROM citation_document_version")) {
+        return {
+          rows: [
+            {
+              version_id: "ver.pg.hydrated.test",
+              doc_id: "doc.pg.hydrated.test",
+              artifact_sha256: "a".repeat(64),
+              captured_at: "2026-12-01T00:00:00Z",
+              artifact_ref: "ref://test",
+              mime_type: "application/pdf",
+              byte_size: 100,
+              source_metadata: {},
+              publication_date: "2026-12-01",
+              publication_date_status: "verified",
+              effective_from: "2026-12-01",
+              effective_to: null,
+              effective_date_status: "verified",
+              applicability_rules_th: [],
+              affected_provisions: [],
+              predecessor_version_id: null,
+              amending_version_ids: [],
+              byte_change_classification: "initial_capture",
+              canonical_version_id: null,
+              created_at: "2026-12-01T00:00:00Z",
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+      if (sql.includes("FROM citation_evidence_passage")) {
+        return {
+          rows: [
+            {
+              passage_id: "psg.pg.hydrated.test",
+              extraction_revision_id: "ext.pg.hydrated.test",
+              version_id: "ver.pg.hydrated.test",
+              doc_id: "doc.pg.hydrated.test",
+              verbatim_text: "ข้อความทดสอบ",
+              text_sha256: "b".repeat(64),
+              surrounding_before: "",
+              surrounding_after: "",
+              section_paragraph_path: [],
+              statement_role: "statutory_text",
+              physical_page_start: 1,
+              physical_page_end: 1,
+              printed_page_start: "1",
+              printed_page_end: "1",
+              anchors: [],
+              human_pinpoint_th: "หน้า 1",
+              locator_replay_status: "VERIFIED",
+              quarantine_reason: null,
+              eligible_for_publication: true,
+              access_scope: "scope.platform.public",
+              created_at: "2026-12-01T00:00:00Z",
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+      return { rows: [], rowCount: 0 };
+    }) as Parameters<typeof setCustomCitationDbTransportForTesting>[0]);
+    try {
+      await hydratePostgresSourcesIntoStore(envStore, ACTOR);
+      // MUST NOT invoke store.transactSync (avoids duplicating & re-gzipping 17.7 MB canonical-state.json.gz!)
+      expect(transactSpy).toHaveBeenCalledTimes(0);
+      const unified = getUnifiedCitationLedgerView(envStore);
+      expect(unified.documents["doc.pg.hydrated.test"]).toBeDefined();
+      expect(unified.passages["psg.pg.hydrated.test"]).toBeDefined();
+    } finally {
+      setCustomCitationDbTransportForTesting(null);
+      transactSpy.mockRestore();
+    }
   });
 });

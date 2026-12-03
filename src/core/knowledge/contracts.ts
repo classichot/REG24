@@ -662,6 +662,7 @@ export interface FormationStructuredGuidance {
     | "IN_SCOPE_STANDARD_FORMATION"
     | "MISSING_REQUIRED_FACTS_CLARIFY_FIRST"
     | "INELIGIBLE_MANDATORY_REFUSAL"
+    | "HISTORICAL_RULE_WITHHELD_HELD_SOURCE"
     | "OUT_OF_SCOPE_ROUTE_OUT"
     | "REFUSE_EXECUTION_GUIDANCE_ONLY"
     | "BLOCKED_PENDING_LEGAL_SIGN_OFF";
@@ -706,6 +707,18 @@ export interface FormationStructuredGuidance {
   held_blockers: Array<{
     row_id: string;
     reason_th: string;
+  }>;
+  effective_facts?: FormationWorkbenchContext["founder_facts"];
+  effective_formation_stage?: FormationWorkbenchContext["formation_stage"];
+  applied_fact_corrections?: Array<{
+    field: string;
+    previous_value: unknown;
+    updated_value: unknown;
+  }>;
+  triggered_conditional_attachments?: Array<{
+    code: string;
+    row_id: string;
+    reason: string;
   }>;
   gating_status: {
     live_activation_enabled: boolean;

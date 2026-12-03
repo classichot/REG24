@@ -53,6 +53,7 @@ import {
   evaluateSlice2ClauseTemporalEligibility,
 } from "./b02-slice2-delta-overlay";
 import { answerB03FormationWorkbenchQuery } from "./b03-slice1-formation-workbench";
+import { loadSavedAnswerFromPostgres } from "./citation-postgres-store";
 import {
   orderSiblingPassages,
   resolveClauseRetrievalContextForPassage,
@@ -749,6 +750,26 @@ export async function queryKnowledge(
   // live activation is OFF (emits 0 unapproved rows and 0 held rows).
   const activeFormationCtx = effectiveReq.formation_context ?? req.formation_context ?? null;
   if (activeFormationCtx) {
+    let predecessorGuidance: GroundedAnswer["formation_guidance"] | null = null;
+    const priorRevCandidate =
+      req.prior_saved_answer_revision?.trim() ||
+      [...(req.conversation_history || [])]
+        .reverse()
+        .find((t) => t.role === "assistant" && t.saved_answer_revision?.trim())
+        ?.saved_answer_revision?.trim() ||
+      null;
+    if (priorRevCandidate) {
+      const localLedger = getUnifiedCitationLedgerView(store);
+      const localPrev = localLedger.published_answers[priorRevCandidate];
+      if (localPrev?.grounded_answer_snapshot?.formation_guidance) {
+        predecessorGuidance = localPrev.grounded_answer_snapshot.formation_guidance;
+      } else {
+        const pgPrev = await loadSavedAnswerFromPostgres(priorRevCandidate, actor).catch(() => null);
+        if (pgPrev?.found && pgPrev.answer?.grounded_answer_snapshot?.formation_guidance) {
+          predecessorGuidance = pgPrev.answer.grounded_answer_snapshot.formation_guidance;
+        }
+      }
+    }
     return answerB03FormationWorkbenchQuery(
       store,
       {
@@ -759,6 +780,7 @@ export async function queryKnowledge(
       {
         channel: options?.channel,
         persistAnswerAtomically: options?.persistAnswerAtomically,
+        predecessorGuidance,
       }
     );
   }

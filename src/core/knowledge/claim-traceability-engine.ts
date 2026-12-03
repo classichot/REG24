@@ -178,7 +178,9 @@ export function mutateCitationLedgerAtomically<T>(
   mutator: (ledger: PersistedCitationTraceabilityState, state: CanonicalPersistedState) => T,
   options?: { skipLocalDiskPersist?: boolean }
 ): T {
-  if (options?.skipLocalDiskPersist) {
+  const isEphemeralServerless =
+    store.getStorageTopology().topology_mode === "ephemeral_serverless_tmp";
+  if (options?.skipLocalDiskPersist || isEphemeralServerless) {
     const state = store.getState();
     const ledger = ensureCitationLedgerInState(state);
     return mutator(ledger, state);
@@ -2728,13 +2730,19 @@ export async function hydratePostgresSourcesIntoStore(
 
   if (!needsSync) return;
 
-  mutateCitationLedgerAtomically(store, "HYDRATE_PG_SOURCES", actor.actor_id, (ledger) => {
-    Object.assign(ledger.documents, pgSources.documents);
-    Object.assign(ledger.versions, pgSources.versions);
-    Object.assign(ledger.locations, pgSources.locations);
-    Object.assign(ledger.extraction_revisions, pgSources.extractions);
-    Object.assign(ledger.passages, pgSources.passages);
-  });
+  mutateCitationLedgerAtomically(
+    store,
+    "HYDRATE_PG_SOURCES",
+    actor.actor_id,
+    (ledger) => {
+      Object.assign(ledger.documents, pgSources.documents);
+      Object.assign(ledger.versions, pgSources.versions);
+      Object.assign(ledger.locations, pgSources.locations);
+      Object.assign(ledger.extraction_revisions, pgSources.extractions);
+      Object.assign(ledger.passages, pgSources.passages);
+    },
+    { skipLocalDiskPersist: !isProtectedFrozenBaselineStore(store) }
+  );
 }
 
 function extractConversationTagFromReason(reason?: string | null): string | null {
@@ -6160,27 +6168,33 @@ export async function resolveTraceableEvidenceWithPostgres(
   }
   const pgPsg = await loadPinnedPassageFromPostgres(evidenceId);
   if (pgPsg.found && pgPsg.doc && pgPsg.version && pgPsg.extraction && pgPsg.passage) {
-    mutateCitationLedgerAtomically(store, "HYDRATE_PG_PASSAGE", actor.actor_id, (ledger) => {
-      ledger.documents[pgPsg.doc!.doc_id] = pgPsg.doc!;
-      ledger.versions[pgPsg.version!.version_id] = pgPsg.version!;
-      if (pgPsg.location) {
-        const resolvedUrl = resolveVerifiedOfficialUrlForDoc(
-          pgPsg.doc!.doc_id,
-          pgPsg.location.exact_official_url
-        );
-        const isSynth = isSyntheticPlaceholderOfficialUrl(resolvedUrl);
-        ledger.locations[pgPsg.location.location_id] = {
-          ...pgPsg.location,
-          exact_official_url: isSynth ? pgPsg.location.exact_official_url : resolvedUrl,
-          identity_match_result: isSynth ? "FAILED_SOFT_404" : pgPsg.location.identity_match_result,
-          link_health: isSynth ? "quarantined_identity_failure" : pgPsg.location.link_health,
-          last_http_status: isSynth ? null : pgPsg.location.last_http_status,
-          is_active_primary: !isSynth && pgPsg.location.is_active_primary,
-        };
-      }
-      ledger.extraction_revisions[pgPsg.extraction!.extraction_revision_id] = pgPsg.extraction!;
-      ledger.passages[pgPsg.passage!.passage_id] = pgPsg.passage!;
-    });
+    mutateCitationLedgerAtomically(
+      store,
+      "HYDRATE_PG_PASSAGE",
+      actor.actor_id,
+      (ledger) => {
+        ledger.documents[pgPsg.doc!.doc_id] = pgPsg.doc!;
+        ledger.versions[pgPsg.version!.version_id] = pgPsg.version!;
+        if (pgPsg.location) {
+          const resolvedUrl = resolveVerifiedOfficialUrlForDoc(
+            pgPsg.doc!.doc_id,
+            pgPsg.location.exact_official_url
+          );
+          const isSynth = isSyntheticPlaceholderOfficialUrl(resolvedUrl);
+          ledger.locations[pgPsg.location.location_id] = {
+            ...pgPsg.location,
+            exact_official_url: isSynth ? pgPsg.location.exact_official_url : resolvedUrl,
+            identity_match_result: isSynth ? "FAILED_SOFT_404" : pgPsg.location.identity_match_result,
+            link_health: isSynth ? "quarantined_identity_failure" : pgPsg.location.link_health,
+            last_http_status: isSynth ? null : pgPsg.location.last_http_status,
+            is_active_primary: !isSynth && pgPsg.location.is_active_primary,
+          };
+        }
+        ledger.extraction_revisions[pgPsg.extraction!.extraction_revision_id] = pgPsg.extraction!;
+        ledger.passages[pgPsg.passage!.passage_id] = pgPsg.passage!;
+      },
+      { skipLocalDiskPersist: !isProtectedFrozenBaselineStore(store) }
+    );
     return resolveTraceableEvidenceById(store, evidenceId, actor, effectiveReleaseId);
   }
   return local;
