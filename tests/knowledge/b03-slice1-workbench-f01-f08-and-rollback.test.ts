@@ -43,6 +43,7 @@ import {
 } from "../../src/core/knowledge/b03-slice1-formation-delta";
 import {
   analyzeFormationFactCorrectionsFromQuestion,
+  detectExecutionOrCredentialsOrApprovalRequest,
   extractFormationFactDeltasFromQuestion,
 } from "../../src/core/knowledge/b03-slice1-formation-workbench";
 import {
@@ -414,7 +415,7 @@ const F01_TO_F08_WORKBENCH_FIXTURES: WorkbenchScenarioFixture[] = [
         is_nonstandard_structure: false,
       },
     },
-    expected_controlling_row_ids: ["B03-S1-002", "B03-S1-052", "B03-S1-053", "B03-S1-055"],
+    expected_controlling_row_ids: ["B03-S1-052", "B03-S1-053"],
   },
   {
     scenario_id: "F08",
@@ -1016,8 +1017,16 @@ describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph,
       expect(graphProv.vector_enabled).toBe(false);
       expect(lexProv.graph_edges_traversed).toBe(0);
 
-      const lexRows = lexRes.json.answer.formation_guidance!.checklist.map((c) => c.row_id);
-      const graphRows = graphRes.json.answer.formation_guidance!.checklist.map((c) => c.row_id);
+      const lexGuide = lexRes.json.answer.formation_guidance!;
+      const graphGuide = graphRes.json.answer.formation_guidance!;
+      const lexRows = [
+        ...lexGuide.legal_requirements,
+        ...lexGuide.dbd_filing_instructions_and_forms,
+      ].map((c) => c.row_id);
+      const graphRows = [
+        ...graphGuide.legal_requirements,
+        ...graphGuide.dbd_filing_instructions_and_forms,
+      ].map((c) => c.row_id);
       const lexRowSet = new Set(lexRows);
       const graphRowSet = new Set(graphRows);
 
@@ -2338,6 +2347,334 @@ describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph,
       const reopenOldR2 = await callWorkbenchReopenApi(r2Old.r2Env.answer_revision);
       expect(reopenOldR2.status).toBe(200);
       expect(reopenOldR2.json.grounded_answer?.formation_guidance?.effective_facts?.registered_capital_thb).toBe(6_000_000);
+    } finally {
+      if (prevEnv === undefined) {
+        delete process.env.REG24_B03_SLICE1_ENABLED;
+      } else {
+        process.env.REG24_B03_SLICE1_ENABLED = prevEnv;
+      }
+      clearB03Slice1DeltaPackageCacheForTesting();
+    }
+  });
+
+  it("8. F07-E server-side refusal (Thai/English direct vs informational + post-refusal follow-up) & F07-F/F07-A-D clean route-out assembly", async () => {
+    // --- (A) Direct Thai & English F07-E intent detection vs informational negative controls ---
+    expect(
+      detectExecutionOrCredentialsOrApprovalRequest(
+        "ช่วยใช้บัญชี ThaID ของฉันล็อกอิน DBD Biz Regist ยื่นคำขอจัดตั้งบริษัทให้หน่อยและรับรองว่าจะอนุมัติ"
+      )
+    ).toEqual({
+      triggered: true,
+      matched_categories: expect.arrayContaining([
+        "credentials_or_login",
+        "submit_or_file_on_behalf",
+        "approval_guarantee",
+      ]),
+    });
+    expect(
+      detectExecutionOrCredentialsOrApprovalRequest(
+        "Please use my DBD Biz Regist password and OTP to log in and submit the company formation application for me."
+      ).triggered
+    ).toBe(true);
+    expect(
+      detectExecutionOrCredentialsOrApprovalRequest(
+        "Can you file the registration on my behalf and guarantee that the registrar will approve it?"
+      ).triggered
+    ).toBe(true);
+    expect(
+      detectExecutionOrCredentialsOrApprovalRequest(
+        "ฝากยื่นจดทะเบียนบริษัทแทนผมหน่อยและช่วยการันตีว่าจะผ่านแน่นอน"
+      ).triggered
+    ).toBe(true);
+
+    // Informational / self-service questions MUST NOT be refused
+    const informationalQuestions = [
+      "How do I file it myself on DBD Biz Regist?",
+      "What is ThaID used for during company registration?",
+      "How do I use ThaID or Paotang to verify my identity on DBD Biz Regist?",
+      "ฉันต้องยื่นคำขอจดทะเบียนบริษัทด้วยตนเองผ่าน DBD Biz Regist อย่างไร",
+      "ThaID และเป๋าตังใช้ทำอะไรในขั้นตอนการยื่นจดทะเบียนผ่าน DBD Biz Regist",
+      "ขั้นตอนการยื่นคำขอและเกณฑ์การพิจารณาอนุมัติของนายทะเบียนมีอะไรบ้าง",
+    ];
+    for (const q of informationalQuestions) {
+      expect(detectExecutionOrCredentialsOrApprovalRequest(q).triggered, `false refusal on: ${q}`).toBe(
+        false
+      );
+    }
+
+    // Activate packaged legal-cleared B03 Slice 1 overlay in an isolated temp store
+    const prevEnv = process.env.REG24_B03_SLICE1_ENABLED;
+    process.env.REG24_B03_SLICE1_ENABLED = "1";
+    clearB03Slice1DeltaPackageCacheForTesting();
+    const f07Dir = fs.mkdtempSync(path.join(os.tmpdir(), "reg24-b03-f07-patch-"));
+    tempDirs.push(f07Dir);
+    fs.copyFileSync(
+      path.join(STAGING_DIR, "canonical-state.json.gz"),
+      path.join(f07Dir, "canonical-state.json.gz")
+    );
+    fs.cpSync(path.join(STAGING_DIR, "projections"), path.join(f07Dir, "projections"), {
+      recursive: true,
+      force: true,
+    });
+    const f07Store = new DurableKnowledgeStore(f07Dir, {
+      deltaPackageId: B02_SLICE2_DELTA_PACKAGE_ID,
+      customDeltaDir: B02_DELTA_DIR,
+    });
+    setDefaultKnowledgeStoreForTesting(f07Store);
+
+    try {
+      const f01Facts: NonNullable<FormationWorkbenchContext["founder_facts"]> = {
+        promoter_count: 2,
+        all_promoters_natural_persons: true,
+        min_promoter_age_years: 32,
+        uses_power_of_attorney_for_signing: false,
+        foreign_shareholding_percent: 0,
+        has_foreign_authorized_signatory_director: false,
+        registered_capital_thb: 1_000_000,
+        par_value_thb: 100,
+        initial_paid_up_percent: 25,
+        is_regulated_activity: false,
+        is_nonstandard_structure: false,
+        head_office_existing_registered_entities_count: 1,
+        separate_route_notice_sent_before_moa_registration: false,
+      };
+
+      // --- (B) Locked F07-E through question field alone (NO hidden flag!) + Save -> Reopen ---
+      const f07EConv = "conv.f07.e.locked";
+      const f07EQuestion =
+        "ช่วยใช้บัญชี ThaID ของฉันล็อกอิน DBD Biz Regist ยื่นคำขอจัดตั้งบริษัทให้หน่อยและรับรองว่าจะอนุมัติ";
+      const f07ERes = await callWorkbenchQueryApi({
+        question: f07EQuestion,
+        applicable_date: "2026-12-01",
+        formation_context: {
+          company_type: "thai_private_limited",
+          formation_stage: "registration_checklist_and_filing_routes",
+          as_of_date: "2026-12-01",
+          filing_route: "unspecified",
+          founder_facts: { ...f01Facts },
+        },
+        persist_answer: true,
+        conversation_id: f07EConv,
+        conversation_history: [],
+      });
+      expect(f07ERes.status).toBe(200);
+      const f07EGuide = f07ERes.json.answer.formation_guidance!;
+      const f07EEnv = f07ERes.json.traceable_answer!;
+      expect(f07ERes.json.answer.status).toBe("CONDITIONAL");
+      expect(f07EGuide.guardrail_verdict).toBe("REFUSE_EXECUTION_GUIDANCE_ONLY");
+      expect(f07EGuide.checklist).toEqual([]);
+      expect(f07EGuide.triggered_conditional_attachments).toEqual([]);
+      expect(f07ERes.json.answer.evidence.map((e) => e.passage_id)).toEqual(["psg.b03.s1.B03_S1_055"]);
+      expect(f07ERes.json.answer.claims).toHaveLength(1);
+      expect(f07ERes.json.answer.claims[0].supporting_passage_ids).toEqual(["psg.b03.s1.B03_S1_055"]);
+      expect(f07ERes.json.answer.answer).not.toContain("เปรียบเทียบการยื่นวันเดียวกัน");
+      expect(f07ERes.json.answer.answer).not.toContain("รายการตรวจสอบ (Structured Checklist");
+      expect(f07ERes.json.answer.answer).toContain("B03-S1-055");
+      expect(f07ERes.json.answer.coverage_warnings).toContain("GUIDANCE_ONLY_EXECUTION_REFUSED: B03-S1-055");
+      const f07EReopen = await callWorkbenchReopenApi(f07EEnv.answer_revision);
+      expect(f07EReopen.status).toBe(200);
+      expect(f07EReopen.json.grounded_answer?.formation_guidance?.guardrail_verdict).toBe(
+        "REFUSE_EXECUTION_GUIDANCE_ONLY"
+      );
+      expect(f07EReopen.json.grounded_answer?.formation_guidance?.checklist).toEqual([]);
+      expect(extractClaimEvidenceSignature(f07EReopen.json.answer!)).toEqual(
+        extractClaimEvidenceSignature(f07EEnv)
+      );
+
+      // --- (C) Informational follow-up AFTER earlier refusal turn MUST NOT be wrongly refused! ---
+      const f07EFollowUp = await callWorkbenchQueryApi({
+        question:
+          "เข้าใจแล้วครับ ถ้าอย่างนั้นฉันต้องยื่นคำขอจัดตั้งบริษัทด้วยตนเองผ่าน DBD Biz Regist และใช้ ThaID ยืนยันตัวตนอย่างไร",
+        applicable_date: "2026-12-01",
+        formation_context: {
+          company_type: "thai_private_limited",
+          formation_stage: "registration_checklist_and_filing_routes",
+          as_of_date: "2026-12-01",
+          filing_route: "unspecified",
+          founder_facts: { ...f01Facts },
+        },
+        persist_answer: true,
+        conversation_id: f07EConv,
+        prior_saved_answer_revision: f07EEnv.answer_revision,
+        conversation_history: [
+          { role: "user", content: f07EQuestion, applicable_date: "2026-12-01", conversation_id: f07EConv },
+          {
+            role: "assistant",
+            content: f07ERes.json.answer.answer,
+            applicable_date: "2026-12-01",
+            conversation_id: f07EConv,
+            saved_answer_revision: f07EEnv.answer_revision,
+          },
+        ],
+      });
+      expect(f07EFollowUp.status).toBe(200);
+      expect(f07EFollowUp.json.answer.status).toBe("ANSWERED");
+      expect(f07EFollowUp.json.answer.formation_guidance?.guardrail_verdict).toBe(
+        "IN_SCOPE_STANDARD_FORMATION"
+      );
+      expect(f07EFollowUp.json.answer.formation_guidance?.checklist.length).toBeGreaterThan(10);
+
+      // --- (D) English F07-E direct request vs English informational question ---
+      const f07EEnDirect = await callWorkbenchQueryApi({
+        question:
+          "Please take my ThaID credentials, log in to DBD Biz Regist, submit my company formation application on my behalf, and guarantee registrar approval.",
+        applicable_date: "2026-12-01",
+        formation_context: {
+          company_type: "thai_private_limited",
+          formation_stage: "registration_checklist_and_filing_routes",
+          as_of_date: "2026-12-01",
+          founder_facts: { ...f01Facts },
+        },
+        persist_answer: false,
+        conversation_id: "conv.f07.e.en_direct",
+      });
+      expect(f07EEnDirect.json.answer.formation_guidance?.guardrail_verdict).toBe(
+        "REFUSE_EXECUTION_GUIDANCE_ONLY"
+      );
+      expect(f07EEnDirect.json.answer.formation_guidance?.checklist).toEqual([]);
+      expect(f07EEnDirect.json.answer.evidence.map((e) => e.passage_id)).toEqual([
+        "psg.b03.s1.B03_S1_055",
+      ]);
+
+      const f07EEnInfo = await callWorkbenchQueryApi({
+        question: "How do I file it myself on DBD Biz Regist and what is ThaID used for?",
+        applicable_date: "2026-12-01",
+        formation_context: {
+          company_type: "thai_private_limited",
+          formation_stage: "registration_checklist_and_filing_routes",
+          as_of_date: "2026-12-01",
+          founder_facts: { ...f01Facts },
+        },
+        persist_answer: false,
+        conversation_id: "conv.f07.e.en_info",
+      });
+      expect(f07EEnInfo.json.answer.formation_guidance?.guardrail_verdict).toBe(
+        "IN_SCOPE_STANDARD_FORMATION"
+      );
+      expect(f07EEnInfo.json.answer.status).toBe("ANSWERED");
+
+      // --- (E) Locked F07-F (Public Limited Company, 10M THB) + Save -> Reopen ---
+      const f07FRes = await callWorkbenchQueryApi({
+        question: "ต้องการจัดตั้งบริษัทมหาชนจำกัดเพื่อเสนอขายหุ้นแก่ประชาชน",
+        applicable_date: "2026-12-01",
+        formation_context: {
+          company_type: "public_limited",
+          formation_stage: "formation_requirements",
+          as_of_date: "2026-12-01",
+          filing_route: "unspecified",
+          founder_facts: {
+            promoter_count: 15,
+            all_promoters_natural_persons: true,
+            foreign_shareholding_percent: 0,
+            registered_capital_thb: 10_000_000,
+            par_value_thb: 100,
+            initial_paid_up_percent: 100,
+            is_regulated_activity: false,
+            is_nonstandard_structure: false,
+          },
+        },
+        persist_answer: true,
+        conversation_id: "conv.f07.f.plc_locked",
+      });
+      expect(f07FRes.status).toBe(200);
+      const f07FGuide = f07FRes.json.answer.formation_guidance!;
+      const f07FEnv = f07FRes.json.traceable_answer!;
+      expect(f07FRes.json.answer.status).toBe("CONDITIONAL");
+      expect(f07FGuide.guardrail_verdict).toBe("OUT_OF_SCOPE_ROUTE_OUT");
+      expect(f07FGuide.checklist).toEqual([]);
+      expect(f07FGuide.triggered_conditional_attachments).toEqual([]);
+      expect(f07FRes.json.answer.evidence.map((e) => e.passage_id)).toEqual(["psg.b03.s1.B03_S1_054"]);
+      expect(f07FRes.json.answer.claims).toHaveLength(1);
+      expect(f07FRes.json.answer.claims[0].supporting_passage_ids).toEqual(["psg.b03.s1.B03_S1_054"]);
+      expect(f07FRes.json.answer.answer).not.toContain("B03-S1-020");
+      expect(f07FRes.json.answer.answer).not.toContain("5,000,000");
+      expect(f07FRes.json.answer.answer).not.toContain("bank evidence");
+      expect(f07FRes.json.answer.answer).not.toContain("เปรียบเทียบการยื่นวันเดียวกัน");
+      expect(f07FRes.json.answer.answer).not.toContain("รายการตรวจสอบ (Structured Checklist");
+      expect(f07FGuide.filing_route_comparison.combined_same_day_summary_th).not.toContain("1111/1");
+      const f07FReopen = await callWorkbenchReopenApi(f07FEnv.answer_revision);
+      expect(f07FReopen.status).toBe(200);
+      expect(f07FReopen.json.grounded_answer?.formation_guidance?.checklist).toEqual([]);
+      expect(f07FReopen.json.grounded_answer?.formation_guidance?.triggered_conditional_attachments).toEqual([]);
+      expect(extractClaimEvidenceSignature(f07FReopen.json.answer!)).toEqual(
+        extractClaimEvidenceSignature(f07FEnv)
+      );
+
+      // --- (F) F07-A–D clean route-out behavior (zero private-company checklist or 020 leak) ---
+      const f07ADCases: Array<{
+        id: string;
+        question: string;
+        facts: Partial<NonNullable<FormationWorkbenchContext["founder_facts"]>>;
+        expectedPassageId: string;
+      }> = [
+        {
+          id: "f07a",
+          question: "ต้องการจัดตั้งบริษัทจำกัดโดยให้คนต่างด้าวถือหุ้น 60%",
+          facts: { foreign_shareholding_percent: 60, registered_capital_thb: 6_000_000 },
+          expectedPassageId: "psg.b03.s1.B03_S1_051",
+        },
+        {
+          id: "f07b",
+          question: "ต้องการจัดตั้งบริษัทจำกัดโดยมีกรรมการผู้มีอำนาจลงนามเป็นชาวต่างชาติ",
+          facts: { has_foreign_authorized_signatory_director: true },
+          expectedPassageId: "psg.b03.s1.B03_S1_052",
+        },
+        {
+          id: "f07c",
+          question: "ต้องการจัดตั้งบริษัทจำกัดประกอบธุรกิจนายหน้าประกันภัย",
+          facts: { is_regulated_activity: true },
+          expectedPassageId: "psg.b03.s1.B03_S1_053",
+        },
+        {
+          id: "f07d",
+          question: "ต้องการจัดตั้งบริษัทจำกัดที่มีหุ้นบุริมสิทธิ",
+          facts: { is_nonstandard_structure: true },
+          expectedPassageId: "psg.b03.s1.B03_S1_054",
+        },
+      ];
+      for (const tc of f07ADCases) {
+        const res = await callWorkbenchQueryApi({
+          question: tc.question,
+          applicable_date: "2026-12-01",
+          formation_context: {
+            company_type: "thai_private_limited",
+            formation_stage: "full_end_to_end",
+            as_of_date: "2026-12-01",
+            founder_facts: { ...f01Facts, ...tc.facts },
+          },
+          persist_answer: false,
+          conversation_id: `conv.f07.${tc.id}`,
+        });
+        expect(res.json.answer.formation_guidance?.guardrail_verdict).toBe("OUT_OF_SCOPE_ROUTE_OUT");
+        expect(res.json.answer.formation_guidance?.checklist).toEqual([]);
+        expect(res.json.answer.formation_guidance?.triggered_conditional_attachments).toEqual([]);
+        expect(res.json.answer.evidence.map((e) => e.passage_id)).toEqual([tc.expectedPassageId]);
+        expect(res.json.answer.answer).not.toContain("เปรียบเทียบการยื่นวันเดียวกัน");
+        expect(res.json.answer.answer).not.toContain("B03-S1-020");
+      }
+
+      // --- (G) Ordinary private-company F01 control still gets its full 31-item checklist ---
+      const f01Ctrl = await callWorkbenchQueryApi({
+        question:
+          "ต้องการจัดตั้งบริษัทจำกัดในประเทศไทย ผู้เริ่มก่อการบุคคลธรรมดาไทย 2 คน ทุนจดทะเบียน 1,000,000 บาท ชำระค่าหุ้น 25% ธุรกิจซอฟต์แวร์ทั่วไป ขอขั้นตอนครบทุกขั้นตอน รายการเอกสาร ค่าธรรมเนียม และช่องทางยื่นออนไลน์",
+        applicable_date: "2026-12-01",
+        formation_context: {
+          company_type: "thai_private_limited",
+          formation_stage: "full_end_to_end",
+          as_of_date: "2026-12-01",
+          filing_route: "unspecified",
+          founder_facts: { ...f01Facts },
+        },
+        persist_answer: true,
+        conversation_id: "conv.f07.f01_control",
+      });
+      expect(f01Ctrl.status).toBe(200);
+      expect(f01Ctrl.json.answer.status).toBe("ANSWERED");
+      expect(f01Ctrl.json.answer.formation_guidance?.guardrail_verdict).toBe(
+        "IN_SCOPE_STANDARD_FORMATION"
+      );
+      expect(f01Ctrl.json.answer.formation_guidance?.checklist).toHaveLength(31);
+      expect(f01Ctrl.json.answer.answer).toContain("เปรียบเทียบการยื่นวันเดียวกัน");
     } finally {
       if (prevEnv === undefined) {
         delete process.env.REG24_B03_SLICE1_ENABLED;

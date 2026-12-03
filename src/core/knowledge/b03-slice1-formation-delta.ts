@@ -1521,25 +1521,29 @@ export function evaluateFormationCaseGuardrails(
     });
   }
 
-  // Conditional attachment triggers (F02 / F05)
-  if ((facts.registered_capital_thb ?? 0) > 5_000_000 && dateIso >= "2024-07-01") {
-    conditional_attachment_triggers.push({
-      code: "CAPITAL_OVER_5M_BANK_PROOF_AND_15D_POST_REG",
-      row_id: "B03-S1-020",
-      reason:
-        "Central Registrar Order No. 1/2567 (>5,000,000 THB): director bank proof + confirmation on filing AND company bank proof within 15 days post-registration.",
-    });
-  }
-  if (
-    (facts.head_office_existing_registered_entities_count ?? 0) >= 5 &&
-    dateIso >= B03_WITNESS_AND_HEAD_OFFICE_EFFECTIVE_DATE
-  ) {
-    conditional_attachment_triggers.push({
-      code: "SHARED_HEAD_OFFICE_5_PLUS_ENTITIES_CONSENT",
-      row_id: "B03-S1-038",
-      reason:
-        "Central Registrar Order No. 4/2568 (eff 2026-01-01): address with >=5 registered entities requires landlord consent + right-to-use proof.",
-    });
+  // Conditional attachment triggers (F02 / F05) apply ONLY to in-scope standard private limited company
+  // formation — NEVER attach private-company bank-proof (Order 1/2567, B03-S1-020) or head-office
+  // consent (Order 4/2568, B03-S1-038) requirements to out-of-scope route-out matters (F07-A–F, e.g. PLC).
+  if (route_out_triggers.length === 0) {
+    if ((facts.registered_capital_thb ?? 0) > 5_000_000 && dateIso >= "2024-07-01") {
+      conditional_attachment_triggers.push({
+        code: "CAPITAL_OVER_5M_BANK_PROOF_AND_15D_POST_REG",
+        row_id: "B03-S1-020",
+        reason:
+          "Central Registrar Order No. 1/2567 (>5,000,000 THB): director bank proof + confirmation on filing AND company bank proof within 15 days post-registration.",
+      });
+    }
+    if (
+      (facts.head_office_existing_registered_entities_count ?? 0) >= 5 &&
+      dateIso >= B03_WITNESS_AND_HEAD_OFFICE_EFFECTIVE_DATE
+    ) {
+      conditional_attachment_triggers.push({
+        code: "SHARED_HEAD_OFFICE_5_PLUS_ENTITIES_CONSENT",
+        row_id: "B03-S1-038",
+        reason:
+          "Central Registrar Order No. 4/2568 (eff 2026-01-01): address with >=5 registered entities requires landlord consent + right-to-use proof.",
+      });
+    }
   }
 
   // Missing required facts check (F04-F)

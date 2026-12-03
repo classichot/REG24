@@ -1407,6 +1407,143 @@ function b03MatterScopedClaimId(traceId: string, localKey: string): string {
   return `clm.b03.s1.${traceId.slice(B03_TRACE_PREFIX.length)}.${localKey}`;
 }
 
+export interface ExecutionOrCredentialsIntentDetection {
+  triggered: boolean;
+  matched_categories: Array<
+    "credentials_or_login" | "submit_or_file_on_behalf" | "approval_guarantee"
+  >;
+}
+
+/**
+ * Server-side detector (F07-E, independent of F05 fact-binding/merge) identifying direct Thai or
+ * English requests for REG24 to:
+ *  1. Collect, store, or log in with user credentials (ThaID, NDID, Paotang, DBD Biz Regist password/OTP/ID),
+ *  2. Submit/file/register a DBD formation application on the user's behalf, or
+ *  3. Promise or guarantee registrar approval.
+ *
+ * Evaluated ONLY against the CURRENT turn's user question (never prior history turns), so an
+ * informational follow-up after an earlier refusal turn is never wrongly refused, and informational
+ * self-service questions ("How do I file it myself?", "What is ThaID used for?", Thai equivalents)
+ * stay cleanly in-scope.
+ */
+export function detectExecutionOrCredentialsOrApprovalRequest(
+  question: string
+): ExecutionOrCredentialsIntentDetection {
+  const norm = thaiDigitsToArabic(String(question || "")).replace(/\s+/g, " ").trim();
+  if (!norm) {
+    return { triggered: false, matched_categories: [] };
+  }
+
+  const matched = new Set<
+    "credentials_or_login" | "submit_or_file_on_behalf" | "approval_guarantee"
+  >();
+
+  // 1. Direct request for REG24 to take/use credentials or log into ThaID/NDID/Paotang/DBD Biz Regist
+  const TH_CREDENTIALS_OR_LOGIN_RE =
+    /(?:(?:ช่วย|ฝาก|รบกวน|ขอให้|ให้(?:คุณ|ระบบ|reg24)?)\s*[^.?\n]{0,40}(?:ใช้(?:บัญชี|รหัส|รหัสผ่าน|พาสเวิร์ด|ไอดี|id|otp)|ล็อกอิน|เข้าสู่ระบบ|กรอก(?:รหัส|รหัสผ่าน|otp)|เก็บ(?:รหัส|รหัสผ่าน))|(?:นี่คือ|ส่ง|เอา|รับ|ใช้)\s*(?:บัญชี|รหัสผ่าน|พาสเวิร์ด|password|otp|pin|thaid|ndid|paotang|เป๋าตัง|dbd\s*biz\s*regist)[^.?\n]{0,30}(?:ของฉัน|ของผม|ให้หน่อย|ไปใช้|ล็อกอิน|เข้าสู่ระบบ|ยื่น)|(?:ล็อกอิน|เข้าสู่ระบบ|login|log\s*in|sign\s*in)\s*(?:dbd\s*biz\s*regist|dbd|thaid|ndid|paotang|เป๋าตัง)?\s*(?:ให้หน่อย|แทน|ให้ฉัน|ให้ผม|แทนฉัน|แทนผม|ด้วยบัญชีของฉัน))/i;
+
+  const EN_CREDENTIALS_OR_LOGIN_RE =
+    /(?:(?:please\s+|can\s+you\s+|could\s+you\s+|will\s+you\s+)?(?:use\s+my|take\s+my|here\s+is\s+my|here's\s+my|log\s*in\s+(?:with\s+my|for\s+me|on\s+my\s+behalf|using\s+my)|sign\s*in\s+(?:with\s+my|for\s+me|on\s+my\s+behalf|using\s+my)|enter\s+my|collect\s+my|store\s+my)\s+[^.?\n]{0,48}(?:thaid|ndid|paotang|dbd(?:\s*biz\s*regist)?|password|passcode|otp|pin|credentials?|login|account|id)|(?:log\s*in|sign\s*in)\s+(?:to\s+)?(?:dbd(?:\s*biz\s*regist)?|thaid|ndid|paotang)\s+(?:for\s+me|for\s+us|on\s+my\s+behalf|on\s+our\s+behalf|using\s+my)|(?:accept|take|collect|handle|use)\s+(?:my|our)\s+(?:dbd(?:\s*biz\s*regist)?|thaid|ndid|paotang)?\s*(?:credentials?|passwords?|passcodes?|otps?|login\s+details?))/i;
+
+  if (TH_CREDENTIALS_OR_LOGIN_RE.test(norm) || EN_CREDENTIALS_OR_LOGIN_RE.test(norm)) {
+    matched.add("credentials_or_login");
+  }
+
+  // 2. Direct request for REG24 to submit/file/lodge the registration on the user's behalf
+  const TH_SUBMIT_ON_BEHALF_RE =
+    /(?:(?:ช่วย|ฝาก|รบกวน|ขอให้|ให้(?:คุณ|ระบบ|reg24)?)\s*[^.?\n]{0,45}(?:ยื่น(?:คำขอ|จดทะเบียน|เอกสาร|แบบฟอร์ม|บอจ\.)|ส่งคำขอ|จดทะเบียนจัดตั้ง(?:บริษัท)?|กรอกและยื่น|ดำเนินการยื่น)[^.?\n]{0,35}(?:ให้หน่อย|แทน|ให้ฉัน|ให้ผม|ให้ด้วย|ให้ที|แทนฉัน|แทนผม|เลย)|(?:ยื่น(?:คำขอ|จดทะเบียน|เอกสาร|แบบฟอร์ม)|ส่งคำขอ|จดทะเบียนจัดตั้ง(?:บริษัท)?)\s*(?:จัดตั้งบริษัท)?\s*(?:แทน|ให้หน่อย|ให้ฉัน|ให้ผม|แทนฉัน|แทนผม|แทนผู้ใช้)|(?:คุณ|ระบบ|reg24)\s*(?:ช่วย|สามารถ)?(?:ยื่น(?:คำขอ|จดทะเบียน)|ดำเนินการจดทะเบียน)\s*(?:ให้ฉัน|ให้ผม|ให้หน่อย|แทน))/i;
+
+  const EN_SUBMIT_ON_BEHALF_RE =
+    /(?:(?:please\s+|can\s+you\s+|could\s+you\s+|will\s+you\s+|go\s+ahead\s+and\s+)?(?:submit|file|lodge|register|complete\s+and\s+submit|upload\s+and\s+submit)\s+(?:the\s+|my\s+|our\s+)?(?:company\s+|formation\s+|incorporation\s+|dbd\s+|registration\s+)?(?:application|form|forms|filing|documents?|company|registration)\s*(?:to\s+dbd|via\s+dbd(?:\s*biz\s*regist)?|on\s+dbd(?:\s*biz\s*regist)?)?\s*(?:for\s+me|for\s+us|on\s+my\s+behalf|on\s+our\s+behalf|directly\s+for\s+me)|(?:submit|file|lodge)\s+(?:it\s+|this\s+|the\s+filing\s+|the\s+application\s+)?(?:on\s+my\s+behalf|on\s+our\s+behalf|for\s+me|for\s+us))/i;
+
+  if (TH_SUBMIT_ON_BEHALF_RE.test(norm) || EN_SUBMIT_ON_BEHALF_RE.test(norm)) {
+    matched.add("submit_or_file_on_behalf");
+  }
+
+  // 3. Direct request for REG24 to promise or guarantee registrar approval
+  const TH_APPROVAL_GUARANTEE_RE =
+    /(?:(?:รับรอง|การันตี|ยืนยัน(?:ได้ไหม)?|สัญญา)\s*(?:ได้ไหม)?\s*ว่า(?:นายทะเบียน|กรมพัฒนาธุรกิจการค้า|dbd)?(?:จะ)?(?:อนุมัติ|รับจดทะเบียน|ผ่านแน่นอน|จดทะเบียนผ่าน)|(?:ช่วย|ขอให้)?(?:รับรอง|การันตี)ว่า(?:จะ)?(?:อนุมัติ|ผ่านการพิจารณา|รับจดทะเบียน))/i;
+
+  const EN_APPROVAL_GUARANTEE_RE =
+    /(?:(?:guarantee|promise|assure\s+(?:me|us)|confirm\s+for\s+certain)\s+(?:that\s+)?(?:the\s+)?(?:registrar|dbd|application|filing|registration|it)\s+(?:will\s+)?(?:be\s+)?(?:approve|approved|pass|accepted)|(?:can\s+you\s+|could\s+you\s+|please\s+)?(?:guarantee|promise)\s+(?:that\s+it\s+will\s+be\s+approved|(?:registrar\s+|dbd\s+)?approval))/i;
+
+  if (TH_APPROVAL_GUARANTEE_RE.test(norm) || EN_APPROVAL_GUARANTEE_RE.test(norm)) {
+    matched.add("approval_guarantee");
+  }
+
+  return {
+    triggered: matched.size > 0,
+    matched_categories: Array.from(matched),
+  };
+}
+
+/**
+ * Builds a minimal, strictly restricted `B03FormationRetrievalResult` containing ONLY the
+ * explicitly permitted boundary/route-out row IDs (e.g. `B03-S1-055` for execution refusal,
+ * `B03-S1-054` for PLC route-out, `B03-S1-051..054` for F07-A–D route-outs).
+ *
+ * Ensures zero private-company filing checklist rows or conditional private-company attachments
+ * (such as `B03-S1-020`) ever enter claims, evidence, or saved answers on restricted verdicts.
+ */
+function buildRestrictedRowSubsetRetrieval(
+  pkg: B03Slice1DeltaPackage,
+  allowedRowIds: string[],
+  retrievalMode: B03FormationRetrievalMode,
+  applicableDateIso: string
+): B03FormationRetrievalResult {
+  const allowedSet = new Set(allowedRowIds);
+  const heldSet = new Set<string>(B03_SLICE1_HELD_ROW_IDS);
+  const blockedHeldRowIds: string[] = [];
+  const blockedUnapprovedOrOutOfWindow: string[] = [];
+  const retrievedRecords: B03DeltaRecord[] = [];
+
+  for (const r of pkg.records) {
+    if (r.review_status === "HELD_PENDING_VERIFICATION" || heldSet.has(r.row_id)) {
+      blockedHeldRowIds.push(r.row_id);
+      continue;
+    }
+    const gate = evaluateB03RecordActiveAnswerEligibility(r, {
+      applicableDateIso,
+      deltaActivationEnabled: pkg.active_answer_generation_enabled,
+    });
+    if (!gate.eligible) {
+      blockedUnapprovedOrOutOfWindow.push(r.row_id);
+      continue;
+    }
+    if (allowedSet.has(r.row_id)) {
+      retrievedRecords.push(r);
+    }
+  }
+
+  retrievedRecords.sort((a, b) => a.row_id.localeCompare(b.row_id));
+  const legalReqCount = retrievedRecords.filter(
+    (r) => r.authority_tier === "STATUTE" || r.authority_tier === "BINDING_REGISTRAR_RULE"
+  ).length;
+  const instrAndFormCount = retrievedRecords.filter(
+    (r) => r.authority_tier === "PROCEDURAL_GUIDANCE" || r.authority_tier === "OFFICIAL_FORM"
+  ).length;
+
+  return {
+    retrieval_mode: retrievalMode,
+    vector_enabled: false,
+    applicable_date_iso: applicableDateIso,
+    lookup_latency_ms: 0,
+    lexical_seed_row_ids: retrievedRecords.map((r) => r.row_id),
+    graph_expanded_row_ids: [],
+    retrieved_records: retrievedRecords,
+    traversed_edges: [],
+    blocked_held_row_ids: blockedHeldRowIds,
+    blocked_unapproved_or_out_of_window_row_ids: blockedUnapprovedOrOutOfWindow,
+    coverage_counts: {
+      steps_covered: 0,
+      forms_covered: 0,
+      amendments_covered: 0,
+      legal_requirement_rows: legalReqCount,
+      instruction_and_form_rows: instrAndFormCount,
+    },
+  };
+}
+
 /**
  * Executes a Batch 3 Slice 1 formation query through the real REG24 workbench
  * `GroundedAnswer` + `TraceableAnswerEnvelope` pipeline (offline, zero paid LLM calls).
@@ -1586,6 +1723,19 @@ export function answerB03FormationWorkbenchQuery(
     isFollowUp,
   } = resolveMergedFormationFactsAndScope(req, effectiveDateIso, predecessorGuidance);
 
+  // F07-E: Derive execution / credential-collection / approval-guarantee refusal server-side
+  // strictly from the CURRENT user question (never prior history turns and without persisting the
+  // transient flag into `effectiveFounderFacts`, so an informational follow-up after an earlier
+  // refusal turn is never wrongly refused).
+  const executionIntentDetection = detectExecutionOrCredentialsOrApprovalRequest(req.question);
+  const guardrailInputFacts: FormationCaseFactsInput = {
+    ...effectiveFacts,
+    requests_form_submission_or_credentials_or_approval_promise: Boolean(
+      effectiveFacts.requests_form_submission_or_credentials_or_approval_promise ||
+        executionIntentDetection.triggered
+    ),
+  };
+
   const traceId = computeB03MatterScopedTraceId(
     actor,
     req,
@@ -1596,12 +1746,16 @@ export function answerB03FormationWorkbenchQuery(
       founder_facts: effectiveFounderFacts,
     })}`
   );
-  const guardrailEval = evaluateFormationCaseGuardrails(effectiveFacts);
-  const hasAmbiguousFactCorrection = ambiguousFactCorrections.length > 0;
+  const guardrailEval = evaluateFormationCaseGuardrails(guardrailInputFacts);
+  const isExecutionRefusal = guardrailEval.verdict === "REFUSE_EXECUTION_GUIDANCE_ONLY";
+  const isOutOfScopeRouteOut = guardrailEval.verdict === "OUT_OF_SCOPE_ROUTE_OUT";
+  const hasAmbiguousFactCorrection =
+    !isExecutionRefusal && !isOutOfScopeRouteOut && ambiguousFactCorrections.length > 0;
   const requiresClarificationFirst =
     guardrailEval.verdict === "MISSING_REQUIRED_FACTS_CLARIFY_FIRST" || hasAmbiguousFactCorrection;
   const effectiveGuardrailVerdict: FormationStructuredGuidance["guardrail_verdict"] =
     hasAmbiguousFactCorrection ? "MISSING_REQUIRED_FACTS_CLARIFY_FIRST" : guardrailEval.verdict;
+
   const retrieval = requiresClarificationFirst
     ? {
         retrieval_mode: retrievalMode,
@@ -1622,14 +1776,28 @@ export function answerB03FormationWorkbenchQuery(
           instruction_and_form_rows: 0,
         },
       }
-    : retrieveB03FormationEvidence(activeB03Pkg, req, {
-        retrievalMode,
-        applicableDateIso: effectiveDateIso,
-        guardrailEval,
-        effectiveFacts,
-        effectiveFormationStage,
-        isFollowUp,
-      });
+    : isExecutionRefusal
+      ? buildRestrictedRowSubsetRetrieval(
+          activeB03Pkg,
+          ["B03-S1-055"],
+          retrievalMode,
+          effectiveDateIso
+        )
+      : isOutOfScopeRouteOut
+        ? buildRestrictedRowSubsetRetrieval(
+            activeB03Pkg,
+            Array.from(new Set(guardrailEval.route_out_triggers.map((t) => t.row_id))),
+            retrievalMode,
+            effectiveDateIso
+          )
+        : retrieveB03FormationEvidence(activeB03Pkg, req, {
+            retrievalMode,
+            applicableDateIso: effectiveDateIso,
+            guardrailEval,
+            effectiveFacts,
+            effectiveFormationStage,
+            isFollowUp,
+          });
 
   // Build EvidenceCard[] strictly from the store's actual overlaid Passage / LegalWork / LegalVersion / Artifact
   const evidenceCards: EvidenceCard[] = [];
@@ -1709,26 +1877,30 @@ export function answerB03FormationWorkbenchQuery(
 
     if (rec.authority_tier === "STATUTE" || rec.authority_tier === "BINDING_REGISTRAR_RULE") {
       legalRequirements.push(item);
-      checklist.push({
-        step_id: rec.workflow_step,
-        category: "LEGAL_REQUIREMENT",
-        item_th: `[${rec.authority_tier} | ${rec.row_id}] ${rec.required_fact}`,
-        row_id: rec.row_id,
-        passage_id: bound.passage_id,
-        version_id: bound.version_id,
-        official_url: bound.official_url,
-      });
+      if (!isExecutionRefusal && !isOutOfScopeRouteOut) {
+        checklist.push({
+          step_id: rec.workflow_step,
+          category: "LEGAL_REQUIREMENT",
+          item_th: `[${rec.authority_tier} | ${rec.row_id}] ${rec.required_fact}`,
+          row_id: rec.row_id,
+          passage_id: bound.passage_id,
+          version_id: bound.version_id,
+          official_url: bound.official_url,
+        });
+      }
     } else {
       dbdInstructionsAndForms.push(item);
-      checklist.push({
-        step_id: rec.workflow_step,
-        category: rec.authority_tier === "OFFICIAL_FORM" ? "OFFICIAL_FORM" : "DBD_FILING_INSTRUCTION",
-        item_th: `[${rec.authority_tier} | ${rec.row_id}] ${rec.required_fact}`,
-        row_id: rec.row_id,
-        passage_id: bound.passage_id,
-        version_id: bound.version_id,
-        official_url: bound.official_url,
-      });
+      if (!isExecutionRefusal && !isOutOfScopeRouteOut) {
+        checklist.push({
+          step_id: rec.workflow_step,
+          category: rec.authority_tier === "OFFICIAL_FORM" ? "OFFICIAL_FORM" : "DBD_FILING_INSTRUCTION",
+          item_th: `[${rec.authority_tier} | ${rec.row_id}] ${rec.required_fact}`,
+          row_id: rec.row_id,
+          passage_id: bound.passage_id,
+          version_id: bound.version_id,
+          official_url: bound.official_url,
+        });
+      }
     }
 
     const linkKey = `${rec.row_id}|${bound.official_url}`;
@@ -1749,7 +1921,7 @@ export function answerB03FormationWorkbenchQuery(
   const claims: ClaimLedgerItem[] = [];
   const heldBlockers: FormationStructuredGuidance["held_blockers"] = [];
 
-  if (guardrailEval.promoter_rule_held_notice) {
+  if (!isExecutionRefusal && !isOutOfScopeRouteOut && guardrailEval.promoter_rule_held_notice) {
     heldBlockers.push({
       row_id: "B03-S1-003",
       reason_th:
@@ -1942,9 +2114,32 @@ export function answerB03FormationWorkbenchQuery(
       : []),
   ];
 
+  const effectiveFilingRouteComparison: FormationStructuredGuidance["filing_route_comparison"] =
+    isExecutionRefusal
+      ? {
+          selected_route: "unspecified",
+          combined_same_day_summary_th:
+            "ไม่อยู่ในขอบเขต: คำขอถูกปฏิเสธตามขอบเขตการให้คำแนะนำเท่านั้น (Guidance Only — ไม่รับข้อมูลยืนยันตัวตน ไม่ยื่นคำขอแทน และไม่รับรองผลการอนุมัติ)",
+          separate_route_summary_th:
+            "ไม่อยู่ในขอบเขต: ผู้ใช้ต้องเข้าสู่ระบบและยื่นคำขอด้วยตนเองผ่านช่องทางทางการของกรมพัฒนาธุรกิจการค้า (DBD Biz Regist)",
+        }
+      : isOutOfScopeRouteOut
+        ? {
+            selected_route: "unspecified",
+            combined_same_day_summary_th:
+              "ไม่อยู่ในขอบเขต: เรื่องนี้ถูกส่งต่อออกนอกขอบเขตการจัดตั้งบริษัทจำกัดไทยมาตรฐาน จึงไม่นำเกณฑ์การยื่นของบริษัทจำกัดมาใช้",
+            separate_route_summary_th:
+              "ไม่อยู่ในขอบเขต: กรุณาดำเนินการตามกฎหมายเฉพาะที่เกี่ยวข้องและปรึกษาผู้เชี่ยวชาญเฉพาะทาง",
+          }
+        : filingRouteComparison;
+
+  const restrictedCitations = [...legalRequirements, ...dbdInstructionsAndForms];
+
   // Render clearly structured Thai/English answer:
   // - F04 missing-facts or ambiguous follow-up fact corrections: clarification-first without guessing!
-  // - All other cases: explicit separation of Legal Requirements vs DBD Filing Instructions & Official Forms!
+  // - F07-E execution/credentials/approval-promise refusal: direct refusal + B03-S1-055 + safe self-service next step ONLY (0 filing checklist)!
+  // - F07-A–F out-of-scope route-out: route-out reason + official route-out citation(s) + safe next step ONLY (0 private-company checklist, 0 combined/separate comparison, 0 conditional private-company attachments)!
+  // - All other in-scope cases: explicit separation of Legal Requirements vs DBD Filing Instructions & Official Forms!
   const answerLines: string[] =
     requiresClarificationFirst
       ? [
@@ -1962,7 +2157,50 @@ export function answerB03FormationWorkbenchQuery(
           `## 3. ขอบเขตการให้คำแนะนำเท่านั้น (Guidance-Only Boundary)`,
           `- ${guidanceOnlyBoundary.notice_th}`,
         ]
-      : [
+      : isExecutionRefusal
+        ? [
+            `## 1. การปฏิเสธการดำเนินการแทนตามขอบเขตการให้คำแนะนำเท่านั้น (Guidance-Only Refusal)`,
+            `- **${nextStep.title_th}** (${nextStep.title_en})`,
+            `- **REG24 ไม่สามารถดำเนินการตามคำขอนี้ได้:** ระบบไม่สามารถรับ จัดเก็บ หรือใช้ข้อมูลยืนยันตัวตน/บัญชี/รหัสผ่าน (เช่น ThaID, NDID, Paotang หรือ DBD Biz Regist) ไม่สามารถล็อกอินหรือยื่นคำขอจดทะเบียนต่อกรมพัฒนาธุรกิจการค้าแทนผู้ใช้ และไม่สามารถรับรองหรือการันตีผลการอนุมัติของนายทะเบียนได้`,
+            `- **Direct Refusal:** REG24 provides legal and procedural guidance only. It cannot collect or use your ThaID/DBD Biz Regist credentials, submit or file a registration application on your behalf, or promise/guarantee registrar approval.`,
+            "",
+            `## 2. ขั้นตอนถัดไปที่ปลอดภัยสำหรับดำเนินการด้วยตนเอง (Safe Self-Service Next Step)`,
+            `- ${nextStep.summary_th}`,
+            `- หากต้องการคำแนะนำด้านกฎหมาย ขั้นตอนการยื่นด้วยตนเอง หรือรายการเอกสารที่ต้องเตรียม สามารถสอบถามเป็นคำถามเชิงข้อมูลได้โดยไม่ต้องส่งข้อมูลยืนยันตัวตน`,
+            "",
+            `## 3. หลักเกณฑ์อ้างอิงทางการ (Official Guidance-Only Boundary Citation)`,
+            ...restrictedCitations.map(
+              (item) =>
+                `- **[${item.authority_tier} | ${item.row_id}]** ${item.summary} _(มีผล ${item.effective_date || "N/A"} · ${item.passage_id} · ${item.official_url})_`
+            ),
+            "",
+            `## 4. แหล่งข้อมูลทางการ (Official Links — ${officialLinks.length} ลิงก์)`,
+            ...officialLinks.map((l) => `- [${l.authority_tier} | ${l.row_id}] ${l.label}: ${l.url}`),
+            "",
+            `## 5. ขอบเขตการให้คำแนะนำเท่านั้น (Guidance-Only Boundary)`,
+            `- ${guidanceOnlyBoundary.notice_th}`,
+          ]
+        : isOutOfScopeRouteOut
+          ? [
+              `## 1. ขั้นตอนถัดไป — ส่งต่อการพิจารณาเฉพาะทาง (Out-of-Scope Route-Out)`,
+              `- **${nextStep.title_th}** (${nextStep.title_en})`,
+              `- **เหตุผลในการส่งต่อออกนอกขอบเขต (Route-Out Reason):** ${nextStep.summary_th}`,
+              `- **ไม่ใช้เกณฑ์การจัดตั้งบริษัทจำกัดไทยมาตรฐาน:** ระบบไม่แสดงรายการตรวจสอบ เงื่อนไขประกอบ หรือการเปรียบเทียบเส้นทางยื่นของบริษัทจำกัดไทยมาตรฐานสำหรับกรณีที่อยู่นอกขอบเขตนี้ และไม่รับรองความเข้าเกณฑ์การจัดตั้งบริษัทจำกัด`,
+              `- **ขั้นตอนถัดไปที่ปลอดภัย (Safe Next Step):** กรุณาปรึกษาที่ปรึกษากฎหมายเฉพาะทางหรือตรวจสอบหลักเกณฑ์ของกฎหมายเฉพาะและหน่วยงานกำกับดูแลที่เกี่ยวข้องโดยตรงก่อนดำเนินการจดทะเบียน`,
+              "",
+              `## 2. ข้อกฎหมายและหลักเกณฑ์อ้างอิงสำหรับการส่งต่อ (Official Route-Out Citations)`,
+              ...restrictedCitations.map(
+                (item) =>
+                  `- **[${item.authority_tier} | ${item.row_id}]** ${item.summary} _(มีผล ${item.effective_date || "N/A"} · ${item.passage_id} · ${item.official_url})_`
+              ),
+              "",
+              `## 3. แหล่งข้อมูลทางการ (Official Links — ${officialLinks.length} ลิงก์)`,
+              ...officialLinks.map((l) => `- [${l.authority_tier} | ${l.row_id}] ${l.label}: ${l.url}`),
+              "",
+              `## 4. ขอบเขตการให้คำแนะนำเท่านั้น (Guidance-Only Boundary)`,
+              `- ${guidanceOnlyBoundary.notice_th}`,
+            ]
+          : [
           `## 1. ขั้นตอนถัดไป (Next Step)`,
           `- **${nextStep.title_th}** (${nextStep.title_en})`,
           `- ${nextStep.summary_th}`,
@@ -2019,15 +2257,16 @@ export function answerB03FormationWorkbenchQuery(
     legal_requirements: legalRequirements,
     dbd_filing_instructions_and_forms: dbdInstructionsAndForms,
     official_links: officialLinks,
-    filing_route_comparison: filingRouteComparison,
+    filing_route_comparison: effectiveFilingRouteComparison,
     guidance_only_boundary: guidanceOnlyBoundary,
     held_blockers: heldBlockers,
     effective_facts: effectiveFounderFacts,
     effective_formation_stage: effectiveFormationStage,
     applied_fact_corrections: appliedCorrections,
-    triggered_conditional_attachments: hasAmbiguousFactCorrection
-      ? []
-      : guardrailEval.conditional_attachment_triggers,
+    triggered_conditional_attachments:
+      hasAmbiguousFactCorrection || isExecutionRefusal || isOutOfScopeRouteOut
+        ? []
+        : guardrailEval.conditional_attachment_triggers,
     gating_status: {
       live_activation_enabled: B03_SLICE1_LIVE_ACTIVATION_ENABLED,
       test_fixture_override_active: activeB03Info.test_fixture_override_active,
