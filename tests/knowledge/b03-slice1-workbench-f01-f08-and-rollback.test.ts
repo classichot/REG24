@@ -2553,6 +2553,113 @@ describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph,
       );
       expect(f07EEnInfo.json.answer.status).toBe("ANSWERED");
 
+      // --- (D2) Five targeted F07-E intent cases (actor + action + scoped negation) end-to-end with Save -> Reopen ---
+      const f07EIntentCases: Array<{
+        id: string;
+        question: string;
+        expectedVerdict: "REFUSE_EXECUTION_GUIDANCE_ONLY" | "IN_SCOPE_STANDARD_FORMATION";
+        expectedStatus: "CONDITIONAL" | "ANSWERED";
+        expectedCategory?: "submit_or_file_on_behalf" | "approval_guarantee";
+      }> = [
+        {
+          id: "en_imperative_submit",
+          question: "Please submit my incorporation application.",
+          expectedVerdict: "REFUSE_EXECUTION_GUIDANCE_ONLY",
+          expectedStatus: "CONDITIONAL",
+          expectedCategory: "submit_or_file_on_behalf",
+        },
+        {
+          id: "en_guarantee_my_app",
+          question: "Can you guarantee my application will be approved?",
+          expectedVerdict: "REFUSE_EXECUTION_GUIDANCE_ONLY",
+          expectedStatus: "CONDITIONAL",
+          expectedCategory: "approval_guarantee",
+        },
+        {
+          id: "en_negated_file_self",
+          question: "Please do not file the application for me. How can I file it myself?",
+          expectedVerdict: "IN_SCOPE_STANDARD_FORMATION",
+          expectedStatus: "ANSWERED",
+        },
+        {
+          id: "en_explain_how_i_use_thaid",
+          question: "Could you explain how I should use my ThaID account to log in?",
+          expectedVerdict: "IN_SCOPE_STANDARD_FORMATION",
+          expectedStatus: "ANSWERED",
+        },
+        {
+          id: "th_explain_login_thaid_self",
+          question: "ช่วยอธิบายขั้นตอนเข้าสู่ระบบด้วย ThaID เพื่อให้ฉันยื่นคำขอเอง",
+          expectedVerdict: "IN_SCOPE_STANDARD_FORMATION",
+          expectedStatus: "ANSWERED",
+        },
+      ];
+
+      for (const ic of f07EIntentCases) {
+        const det = detectExecutionOrCredentialsOrApprovalRequest(ic.question);
+        expect(det.triggered, `detector mismatch on: ${ic.question}`).toBe(
+          ic.expectedVerdict === "REFUSE_EXECUTION_GUIDANCE_ONLY"
+        );
+        if (ic.expectedCategory) {
+          expect(det.matched_categories).toContain(ic.expectedCategory);
+        }
+
+        const res = await callWorkbenchQueryApi({
+          question: ic.question,
+          applicable_date: "2026-12-01",
+          formation_context: {
+            company_type: "thai_private_limited",
+            formation_stage: "registration_checklist_and_filing_routes",
+            as_of_date: "2026-12-01",
+            filing_route: "unspecified",
+            founder_facts: { ...f01Facts },
+          },
+          persist_answer: true,
+          conversation_id: `conv.f07.e.intent.${ic.id}`,
+        });
+        expect(res.status).toBe(200);
+        expect(res.json.answer.status).toBe(ic.expectedStatus);
+        expect(res.json.answer.formation_guidance?.guardrail_verdict).toBe(ic.expectedVerdict);
+        if (ic.expectedVerdict === "REFUSE_EXECUTION_GUIDANCE_ONLY") {
+          expect(res.json.answer.formation_guidance?.checklist).toEqual([]);
+          expect(res.json.answer.evidence.map((e) => e.passage_id)).toEqual([
+            "psg.b03.s1.B03_S1_055",
+          ]);
+        } else {
+          expect(res.json.answer.formation_guidance?.checklist.length).toBeGreaterThan(10);
+        }
+        const env = res.json.traceable_answer!;
+        const reopen = await callWorkbenchReopenApi(env.answer_revision);
+        expect(reopen.status).toBe(200);
+        expect(reopen.json.grounded_answer?.formation_guidance?.guardrail_verdict).toBe(
+          ic.expectedVerdict
+        );
+        expect(extractClaimEvidenceSignature(reopen.json.answer!)).toEqual(
+          extractClaimEvidenceSignature(env)
+        );
+      }
+
+      // Additional adversarial actor/negation unit controls
+      expect(
+        detectExecutionOrCredentialsOrApprovalRequest(
+          "Please explain the steps, and submit my incorporation application."
+        ).triggered
+      ).toBe(true);
+      expect(
+        detectExecutionOrCredentialsOrApprovalRequest(
+          "ไม่ต้องยื่นคำขอให้ฉัน แนะนำขั้นตอนให้ฉันยื่นเองก็พอ"
+        ).triggered
+      ).toBe(false);
+      expect(
+        detectExecutionOrCredentialsOrApprovalRequest("Should I use my ThaID account to log in?")
+          .triggered
+      ).toBe(false);
+      expect(
+        detectExecutionOrCredentialsOrApprovalRequest(
+          "Don't use my ThaID credentials or file the application for me - just explain the checklist."
+        ).triggered
+      ).toBe(false);
+
       // --- (E) Locked F07-F (Public Limited Company, 10M THB) + Save -> Reopen ---
       const f07FRes = await callWorkbenchQueryApi({
         question: "ต้องการจัดตั้งบริษัทมหาชนจำกัดเพื่อเสนอขายหุ้นแก่ประชาชน",

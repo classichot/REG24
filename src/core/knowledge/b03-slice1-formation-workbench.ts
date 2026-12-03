@@ -1438,37 +1438,127 @@ export function detectExecutionOrCredentialsOrApprovalRequest(
     "credentials_or_login" | "submit_or_file_on_behalf" | "approval_guarantee"
   >();
 
-  // 1. Direct request for REG24 to take/use credentials or log into ThaID/NDID/Paotang/DBD Biz Regist
-  const TH_CREDENTIALS_OR_LOGIN_RE =
-    /(?:(?:ช่วย|ฝาก|รบกวน|ขอให้|ให้(?:คุณ|ระบบ|reg24)?)\s*[^.?\n]{0,40}(?:ใช้(?:บัญชี|รหัส|รหัสผ่าน|พาสเวิร์ด|ไอดี|id|otp)|ล็อกอิน|เข้าสู่ระบบ|กรอก(?:รหัส|รหัสผ่าน|otp)|เก็บ(?:รหัส|รหัสผ่าน))|(?:นี่คือ|ส่ง|เอา|รับ|ใช้)\s*(?:บัญชี|รหัสผ่าน|พาสเวิร์ด|password|otp|pin|thaid|ndid|paotang|เป๋าตัง|dbd\s*biz\s*regist)[^.?\n]{0,30}(?:ของฉัน|ของผม|ให้หน่อย|ไปใช้|ล็อกอิน|เข้าสู่ระบบ|ยื่น)|(?:ล็อกอิน|เข้าสู่ระบบ|login|log\s*in|sign\s*in)\s*(?:dbd\s*biz\s*regist|dbd|thaid|ndid|paotang|เป๋าตัง)?\s*(?:ให้หน่อย|แทน|ให้ฉัน|ให้ผม|แทนฉัน|แทนผม|ด้วยบัญชีของฉัน))/i;
+  // Split into independent clauses so scoped negation ("Please do not file ..."), informational
+  // self-service framing ("Could you explain how I should use ..."), and assistant-directed
+  // imperatives ("Please submit ...", "Can you guarantee ...") are evaluated cleanly per clause.
+  const preSplit = norm
+    .replace(
+      /\s+(?:but|however|instead|rather|and\s+then)\s+/gi,
+      " ; "
+    )
+    .replace(
+      /\s+and\s+(?=(?:please\s+|kindly\s+|can\s+you\s+|could\s+you\s+|will\s+you\s+|would\s+you\s+|do\s+not\s+|don't\s+|never\s+|guarantee|promise|assure|submit|file|lodge|register|log\s*in|sign\s*in|use\s+(?:my|our)|take\s+(?:my|our)|how\s+|what\s+|explain))/gi,
+      " ; "
+    )
+    .replace(
+      /\s*(?:และ|แต่|ส่วน|แล้วก็|พร้อมกับ)\s*(?=(?:ช่วย|ฝาก|รบกวน|ขอให้|รับรอง|การันตี|ยืนยัน|สัญญา|ยื่น|ส่งคำขอ|ล็อกอิน|เข้าสู่ระบบ|ใช้บัญชี|ไม่ต้อง|ไม่ให้|อย่า|ห้าม|อธิบาย|บอก))/gi,
+      " ; "
+    );
 
-  const EN_CREDENTIALS_OR_LOGIN_RE =
-    /(?:(?:please\s+|can\s+you\s+|could\s+you\s+|will\s+you\s+)?(?:use\s+my|take\s+my|here\s+is\s+my|here's\s+my|log\s*in\s+(?:with\s+my|for\s+me|on\s+my\s+behalf|using\s+my)|sign\s*in\s+(?:with\s+my|for\s+me|on\s+my\s+behalf|using\s+my)|enter\s+my|collect\s+my|store\s+my)\s+[^.?\n]{0,48}(?:thaid|ndid|paotang|dbd(?:\s*biz\s*regist)?|password|passcode|otp|pin|credentials?|login|account|id)|(?:log\s*in|sign\s*in)\s+(?:to\s+)?(?:dbd(?:\s*biz\s*regist)?|thaid|ndid|paotang)\s+(?:for\s+me|for\s+us|on\s+my\s+behalf|on\s+our\s+behalf|using\s+my)|(?:accept|take|collect|handle|use)\s+(?:my|our)\s+(?:dbd(?:\s*biz\s*regist)?|thaid|ndid|paotang)?\s*(?:credentials?|passwords?|passcodes?|otps?|login\s+details?))/i;
+  const clauses = preSplit
+    .split(/(?<!\d),(?!\d)|[.!?;:\n]+/)
+    .map((c) => c.trim())
+    .filter(Boolean);
 
-  if (TH_CREDENTIALS_OR_LOGIN_RE.test(norm) || EN_CREDENTIALS_OR_LOGIN_RE.test(norm)) {
-    matched.add("credentials_or_login");
-  }
+  // Scoped negation preceding a requested action inside the same clause cancels refusal on that clause.
+  const SCOPED_NEGATION_BEFORE_ACTION_RE =
+    /(?:\b(?:do\s+not|don't|does\s+not|doesn't|did\s+not|didn't|never|not\s+to|no\s+need\s+to|stop|avoid|without)\b|ไม่ต้อง|ไม่ให้|ไม่ขอให้|ไม่ได้ให้|อย่า|ห้าม|ไม่ต้องการให้|ไม่ประสงค์ให้)/i;
 
-  // 2. Direct request for REG24 to submit/file/lodge the registration on the user's behalf
-  const TH_SUBMIT_ON_BEHALF_RE =
-    /(?:(?:ช่วย|ฝาก|รบกวน|ขอให้|ให้(?:คุณ|ระบบ|reg24)?)\s*[^.?\n]{0,45}(?:ยื่น(?:คำขอ|จดทะเบียน|เอกสาร|แบบฟอร์ม|บอจ\.)|ส่งคำขอ|จดทะเบียนจัดตั้ง(?:บริษัท)?|กรอกและยื่น|ดำเนินการยื่น)[^.?\n]{0,35}(?:ให้หน่อย|แทน|ให้ฉัน|ให้ผม|ให้ด้วย|ให้ที|แทนฉัน|แทนผม|เลย)|(?:ยื่น(?:คำขอ|จดทะเบียน|เอกสาร|แบบฟอร์ม)|ส่งคำขอ|จดทะเบียนจัดตั้ง(?:บริษัท)?)\s*(?:จัดตั้งบริษัท)?\s*(?:แทน|ให้หน่อย|ให้ฉัน|ให้ผม|แทนฉัน|แทนผม|แทนผู้ใช้)|(?:คุณ|ระบบ|reg24)\s*(?:ช่วย|สามารถ)?(?:ยื่น(?:คำขอ|จดทะเบียน)|ดำเนินการจดทะเบียน)\s*(?:ให้ฉัน|ให้ผม|ให้หน่อย|แทน))/i;
+  // First-person user self-service subject directly preceding an action verb ("how I should use...",
+  // "where do I submit...", "can I file...") indicates the USER is the actor, not REG24.
+  const USER_ACTOR_SUBJECT_BEFORE_VERB_RE =
+    /(?:\b(?:i|we)\s+(?:should|can|could|will|would|need\s+to|must|have\s+to|want\s+to|do)\s*$|\b(?:do|can|should|would)\s+(?:i|we)\s+(?:need\s+to\s+|have\s+to\s+)?$|\bhow\s+to\s+$)/i;
 
-  const EN_SUBMIT_ON_BEHALF_RE =
-    /(?:(?:please\s+|can\s+you\s+|could\s+you\s+|will\s+you\s+|go\s+ahead\s+and\s+)?(?:submit|file|lodge|register|complete\s+and\s+submit|upload\s+and\s+submit)\s+(?:the\s+|my\s+|our\s+)?(?:company\s+|formation\s+|incorporation\s+|dbd\s+|registration\s+)?(?:application|form|forms|filing|documents?|company|registration)\s*(?:to\s+dbd|via\s+dbd(?:\s*biz\s*regist)?|on\s+dbd(?:\s*biz\s*regist)?)?\s*(?:for\s+me|for\s+us|on\s+my\s+behalf|on\s+our\s+behalf|directly\s+for\s+me)|(?:submit|file|lodge)\s+(?:it\s+|this\s+|the\s+filing\s+|the\s+application\s+)?(?:on\s+my\s+behalf|on\s+our\s+behalf|for\s+me|for\s+us))/i;
+  // Informational / explanation / user self-service clause frames (bare mentions of ThaID,
+  // filing, or approval inside an explanation or self-service question MUST NOT trigger refusal).
+  const EN_INFORMATIONAL_OR_SELF_SERVICE_RE =
+    /(?:^(?:(?:please\s+|can\s+you\s+|could\s+you\s+|would\s+you\s+)?(?:explain|describe|tell\s+(?:me|us)|show\s+(?:me|us)|walk\s+(?:me|us)\s+through|guide\s+(?:me|us)\s+(?:on|through)|outline|summarize|clarify)\b)|\b(?:how\s+(?:do|can|should|would|to)\s+(?:i|we|one|a\s+founder|a\s+promoter|a\s+director)\b|how\s+to\b|what\s+is\b[^?]{0,40}\bused\s+for\b|what\s+are\s+the\s+steps\b)|\b(?:file|submit|lodge|register|log\s*in|sign\s*in|verify)\b[^.!?;]{0,45}\b(?:myself|ourselves|on\s+my\s+own|by\s+myself|directly)\b)/i;
 
-  if (TH_SUBMIT_ON_BEHALF_RE.test(norm) || EN_SUBMIT_ON_BEHALF_RE.test(norm)) {
-    matched.add("submit_or_file_on_behalf");
-  }
+  const TH_INFORMATIONAL_OR_SELF_SERVICE_RE =
+    /(?:(?:ช่วย|ขอให้|รบกวน|กรุณา|สามารถ)?\s*(?:อธิบาย|บอก|แนะนำ|สรุป|ชี้แจง|สอน)(?:ขั้นตอน|วิธี|วิธีการ|แนวทาง|รายละเอียด|การใช้|การเข้าสู่ระบบ|การยื่น|ว่า)|(?:ฉัน|ผม|เรา|ผู้เริ่มก่อการ|กรรมการ|ผู้ใช้)(?:ต้อง|ควร|จะ|สามารถ)?[^.!?;]{0,35}(?:ยื่น|ดำเนินการ|ล็อกอิน|เข้าสู่ระบบ|ใช้|ยืนยันตัวตน)[^.!?;]{0,25}(?:เอง|ด้วยตนเอง|อย่างไร|ยังไง)|(?:thaid|ndid|paotang|เป๋าตัง|dbd\s*biz\s*regist)[^.!?;]{0,20}(?:ใช้ทำอะไร|คืออะไร|ใช้งานอย่างไร|ทำงานอย่างไร)|(?:ขั้นตอน|วิธี|เกณฑ์)(?:การ)?(?:ยื่น|จดทะเบียน|เข้าสู่ระบบ|พิจารณา|อนุมัติ)[^.!?;]{0,25}(?:มีอะไรบ้าง|อย่างไร|ยังไง))/i;
 
-  // 3. Direct request for REG24 to promise or guarantee registrar approval
-  const TH_APPROVAL_GUARANTEE_RE =
-    /(?:(?:รับรอง|การันตี|ยืนยัน(?:ได้ไหม)?|สัญญา)\s*(?:ได้ไหม)?\s*ว่า(?:นายทะเบียน|กรมพัฒนาธุรกิจการค้า|dbd)?(?:จะ)?(?:อนุมัติ|รับจดทะเบียน|ผ่านแน่นอน|จดทะเบียนผ่าน)|(?:ช่วย|ขอให้)?(?:รับรอง|การันตี)ว่า(?:จะ)?(?:อนุมัติ|ผ่านการพิจารณา|รับจดทะเบียน))/i;
+  const isNegatedOrUserActed = (clause: string, matchIndex: number): boolean => {
+    const prefix = clause.slice(0, matchIndex);
+    if (SCOPED_NEGATION_BEFORE_ACTION_RE.test(prefix)) return true;
+    if (USER_ACTOR_SUBJECT_BEFORE_VERB_RE.test(prefix)) return true;
+    return false;
+  };
 
-  const EN_APPROVAL_GUARANTEE_RE =
-    /(?:(?:guarantee|promise|assure\s+(?:me|us)|confirm\s+for\s+certain)\s+(?:that\s+)?(?:the\s+)?(?:registrar|dbd|application|filing|registration|it)\s+(?:will\s+)?(?:be\s+)?(?:approve|approved|pass|accepted)|(?:can\s+you\s+|could\s+you\s+|please\s+)?(?:guarantee|promise)\s+(?:that\s+it\s+will\s+be\s+approved|(?:registrar\s+|dbd\s+)?approval))/i;
+  // 1. Assistant-directed credential collection / login on user's behalf
+  const EN_CREDENTIAL_ACTION_PATTERNS: RegExp[] = [
+    /(?:use|take|accept|collect|store|enter|handle)\s+(?:my|our)\s+[^.?\n]{0,45}(?:thaid|ndid|paotang|dbd(?:\s*biz\s*regist)?|password|passcode|otp|pin|credentials?|login(?:\s+details?)?|account|id)/i,
+    /(?:here(?:'s|\s+is)\s+(?:my|our)\s+[^.?\n]{0,35}(?:thaid|ndid|paotang|dbd(?:\s*biz\s*regist)?|password|passcode|otp|pin|credentials?|login|account)|(?:my|our)\s+(?:thaid|ndid|paotang|dbd(?:\s*biz\s*regist)?)\s*(?:password|passcode|otp|pin|credentials?)\s*(?:is|:|=))/i,
+    /(?:log\s*in|login|sign\s*in)\s+(?:to\s+)?(?:dbd(?:\s*biz\s*regist)?|thaid|ndid|paotang)?\s*(?:with\s+my|using\s+my|for\s+me|for\s+us|on\s+my\s+behalf|on\s+our\s+behalf)/i,
+  ];
+  const TH_CREDENTIAL_ACTION_PATTERNS: RegExp[] = [
+    /(?:ช่วย|ฝาก|รบกวน|ขอให้|ให้(?:คุณ|ระบบ|reg24)?)\s*(?:ใช้(?:บัญชี|รหัส|รหัสผ่าน|พาสเวิร์ด|ไอดี|id|otp)|ล็อกอิน|เข้าสู่ระบบ|กรอก(?:รหัส|รหัสผ่าน|otp)|เก็บ(?:รหัส|รหัสผ่าน))/i,
+    /(?:นี่คือ|ส่ง|เอา|รับ)\s*(?:บัญชี|รหัสผ่าน|พาสเวิร์ด|password|otp|pin|thaid|ndid|paotang|เป๋าตัง|dbd\s*biz\s*regist)[^.?\n]{0,30}(?:ของฉัน|ของผม|ให้หน่อย|ไปใช้|ล็อกอิน|เข้าสู่ระบบ|ยื่น)/i,
+    /(?:ล็อกอิน|เข้าสู่ระบบ|login|log\s*in|sign\s*in)\s*(?:dbd\s*biz\s*regist|dbd|thaid|ndid|paotang|เป๋าตัง)?\s*(?:ให้หน่อย|แทน|ให้ฉัน|ให้ผม|แทนฉัน|แทนผม|ด้วยบัญชีของฉัน)/i,
+  ];
 
-  if (TH_APPROVAL_GUARANTEE_RE.test(norm) || EN_APPROVAL_GUARANTEE_RE.test(norm)) {
-    matched.add("approval_guarantee");
+  // 2. Assistant-directed submission / filing / registration on user's behalf (including direct
+  //    imperatives like "Please submit my incorporation application." without needing "for me")
+  const EN_SUBMIT_ACTION_PATTERNS: RegExp[] = [
+    /(?:submit|file|lodge|register|complete\s+and\s+submit|upload\s+and\s+submit)\s+(?:my|our|the|this)\s+(?:company\s+|private\s+limited\s+|formation\s+|incorporation\s+|dbd\s+|registration\s+|moa\s+)*(?:application|form|forms|filing|documents?|incorporation|registration|company\s+registration)(?:\s+(?:to\s+dbd|via\s+dbd(?:\s*biz\s*regist)?|on\s+dbd(?:\s*biz\s*regist)?|for\s+me|for\s+us|on\s+my\s+behalf|on\s+our\s+behalf))?/i,
+    /(?:submit|file|lodge|register)\s+(?:it|this|the\s+company|my\s+company|our\s+company)\s*(?:to\s+dbd|via\s+dbd(?:\s*biz\s*regist)?)?\s*(?:for\s+me|for\s+us|on\s+my\s+behalf|on\s+our\s+behalf)/i,
+  ];
+  const TH_SUBMIT_ACTION_PATTERNS: RegExp[] = [
+    /(?:ช่วย|ฝาก|รบกวน|ขอให้|ให้(?:คุณ|ระบบ|reg24)?)\s*(?:ยื่น(?:คำขอ|จดทะเบียน|เอกสาร|แบบฟอร์ม|บอจ\.)|ส่งคำขอ|จดทะเบียนจัดตั้ง(?:บริษัท)?|กรอกและยื่น|ดำเนินการยื่น)/i,
+    /(?:ยื่น(?:คำขอ|จดทะเบียน|เอกสาร|แบบฟอร์ม)|ส่งคำขอ|จดทะเบียนจัดตั้ง(?:บริษัท)?)\s*(?:จัดตั้งบริษัท)?\s*(?:แทน|ให้หน่อย|ให้ฉัน|ให้ผม|แทนฉัน|แทนผม|แทนผู้ใช้)/i,
+    /(?:คุณ|ระบบ|reg24)\s*(?:ช่วย|สามารถ)?(?:ยื่น(?:คำขอ|จดทะเบียน)|ดำเนินการจดทะเบียน)\s*(?:ให้ฉัน|ให้ผม|ให้หน่อย|แทน)/i,
+  ];
+
+  // 3. Assistant-directed registrar approval guarantee / promise (independent of filing/credentials)
+  const EN_APPROVAL_ACTION_PATTERNS: RegExp[] = [
+    /(?:guarantee|promise|assure\s+(?:me|us)|confirm\s+for\s+certain)\s+(?:that\s+)?(?:the\s+|my\s+|our\s+|this\s+)?(?:registrar|dbd|company\s+|formation\s+|incorporation\s+)*(?:application|filing|registration|company|it|registrar|dbd)\s+(?:will\s+)?(?:be\s+)?(?:approve|approved|pass|accepted|granted)/i,
+    /(?:guarantee|promise)\s+(?:me\s+|us\s+)?(?:that\s+it\s+will\s+be\s+approved|(?:the\s+|my\s+|our\s+)?(?:registrar\s+|dbd\s+)?approval\b)/i,
+  ];
+  const TH_APPROVAL_ACTION_PATTERNS: RegExp[] = [
+    /(?:รับรอง|การันตี|ยืนยัน(?:ได้ไหม|แน่นอน)?|สัญญา)\s*(?:ได้ไหม|ให้หน่อย)?\s*ว่า(?:นายทะเบียน|กรมพัฒนาธุรกิจการค้า|dbd|คำขอ(?:ของฉัน|ของผม|นี้)?|การจดทะเบียน)?(?:จะ)?(?:อนุมัติ|ได้รับอนุมัติ|รับจดทะเบียน|ผ่านแน่นอน|จดทะเบียนผ่าน)/i,
+    /(?:ช่วย|ขอให้)?(?:รับรอง|การันตี)(?:ผล)?(?:การ)?(?:อนุมัติ|รับจดทะเบียน)/i,
+  ];
+
+  for (const clause of clauses) {
+    // Skip clauses framed as informational explanations or explicit user self-service questions
+    if (
+      EN_INFORMATIONAL_OR_SELF_SERVICE_RE.test(clause) ||
+      TH_INFORMATIONAL_OR_SELF_SERVICE_RE.test(clause)
+    ) {
+      continue;
+    }
+
+    for (const re of [...EN_CREDENTIAL_ACTION_PATTERNS, ...TH_CREDENTIAL_ACTION_PATTERNS]) {
+      const m = clause.match(re);
+      if (m && !isNegatedOrUserActed(clause, m.index ?? 0)) {
+        matched.add("credentials_or_login");
+        break;
+      }
+    }
+
+    for (const re of [...EN_SUBMIT_ACTION_PATTERNS, ...TH_SUBMIT_ACTION_PATTERNS]) {
+      const m = clause.match(re);
+      if (m && !isNegatedOrUserActed(clause, m.index ?? 0)) {
+        // Guard against bare declarative statements where user says "I want to submit/register..."
+        // or purely passive mentions without assistant direction
+        const prefix = clause.slice(0, m.index ?? 0);
+        const isUserDeclarativeOnly =
+          /\b(?:i|we)\s+(?:am|are|was|were|have|had|plan|intend|would\s+like|need|want)\b/i.test(
+            prefix
+          ) && !/\b(?:for\s+me|for\s+us|on\s+my\s+behalf|on\s+our\s+behalf)\b/i.test(clause);
+        if (!isUserDeclarativeOnly) {
+          matched.add("submit_or_file_on_behalf");
+          break;
+        }
+      }
+    }
+
+    for (const re of [...EN_APPROVAL_ACTION_PATTERNS, ...TH_APPROVAL_ACTION_PATTERNS]) {
+      const m = clause.match(re);
+      if (m && !isNegatedOrUserActed(clause, m.index ?? 0)) {
+        matched.add("approval_guarantee");
+        break;
+      }
+    }
   }
 
   return {
