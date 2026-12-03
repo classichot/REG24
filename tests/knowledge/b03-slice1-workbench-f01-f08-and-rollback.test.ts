@@ -42,6 +42,10 @@ import {
   type B03SourceRegisterDocument,
 } from "../../src/core/knowledge/b03-slice1-formation-delta";
 import {
+  analyzeFormationFactCorrectionsFromQuestion,
+  extractFormationFactDeltasFromQuestion,
+} from "../../src/core/knowledge/b03-slice1-formation-workbench";
+import {
   getUnifiedCitationLedgerView,
   hydratePostgresSourcesIntoStore,
   verifyPinnedReleaseCorpusIntegrity,
@@ -2002,6 +2006,345 @@ describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph,
     } finally {
       setCustomCitationDbTransportForTesting(null);
       transactSpy.mockRestore();
+    }
+  });
+
+  it("7. F05 wording variants, scoped negation, anchored head-office count, follow-up applicability, ambiguity clarification & old-snapshot compatibility", async () => {
+    // --- (A) Direct analyzer & probe assertions (all Claude 450999a addendum probes + adversarial controls) ---
+    expect(
+      extractFormationFactDeltasFromQuestion(
+        "ขอแก้ไขข้อเท็จจริง: ทุนจดทะเบียนเปลี่ยนจาก 1,000,000 บาท เป็น 6,000,000 บาท ข้อเท็จจริงอื่นคงเดิม ต้องแนบเอกสารใดเพิ่ม"
+      )
+    ).toEqual({ registered_capital_thb: 6_000_000 });
+    expect(
+      extractFormationFactDeltasFromQuestion(
+        "Correction: change the registered capital from ฿1M to ฿6M; all other facts stay the same. What additional documents are required?"
+      )
+    ).toEqual({ registered_capital_thb: 6_000_000 });
+    expect(
+      extractFormationFactDeltasFromQuestion("ทุนจดทะเบียน 1,000,000 บาท เป็น 6,000,000 บาท")
+    ).toEqual({ registered_capital_thb: 6_000_000 });
+    expect(
+      extractFormationFactDeltasFromQuestion(
+        "ไม่ได้เพิ่มทุนจดทะเบียนเป็น 6,000,000 บาท ทุนยังคงเป็น 1,000,000 บาท"
+      )
+    ).toEqual({ registered_capital_thb: 1_000_000 });
+    expect(extractFormationFactDeltasFromQuestion("บริษัทมีสัญญากับนิติบุคคลอื่น 6 ราย")).toEqual(
+      {}
+    );
+    expect(
+      extractFormationFactDeltasFromQuestion(
+        "We have 6 suppliers, 8 customer companies, and service contracts with 6 partner companies."
+      )
+    ).toEqual({});
+    expect(
+      extractFormationFactDeltasFromQuestion("change registered capital to 6,000,000 THB")
+    ).toEqual({ registered_capital_thb: 6_000_000 });
+
+    const negatedEnAnalysis = analyzeFormationFactCorrectionsFromQuestion(
+      "To confirm: the registered capital is not ฿6M, it remains ฿1M, and the company has service contracts with 6 companies. Are any additional documents required?"
+    );
+    expect(negatedEnAnalysis.deltas).toEqual({ registered_capital_thb: 1_000_000 });
+    expect(negatedEnAnalysis.negated_mentions).toContainEqual({
+      field: "registered_capital_thb",
+      negated_value: 6_000_000,
+    });
+    expect(negatedEnAnalysis.ambiguous_fields).toHaveLength(0);
+
+    // Activate packaged legal-cleared B03 Slice 1 overlay in an isolated temp store
+    const prevEnv = process.env.REG24_B03_SLICE1_ENABLED;
+    process.env.REG24_B03_SLICE1_ENABLED = "1";
+    clearB03Slice1DeltaPackageCacheForTesting();
+    const f05Dir = fs.mkdtempSync(path.join(os.tmpdir(), "reg24-b03-f05-patch-"));
+    tempDirs.push(f05Dir);
+    fs.copyFileSync(
+      path.join(STAGING_DIR, "canonical-state.json.gz"),
+      path.join(f05Dir, "canonical-state.json.gz")
+    );
+    fs.cpSync(path.join(STAGING_DIR, "projections"), path.join(f05Dir, "projections"), {
+      recursive: true,
+      force: true,
+    });
+    const f05Store = new DurableKnowledgeStore(f05Dir, {
+      deltaPackageId: B02_SLICE2_DELTA_PACKAGE_ID,
+      customDeltaDir: B02_DELTA_DIR,
+    });
+    setDefaultKnowledgeStoreForTesting(f05Store);
+
+    try {
+      const f01BaseCtx: FormationWorkbenchContext = {
+        company_type: "thai_private_limited",
+        formation_stage: "full_end_to_end",
+        as_of_date: "2026-12-01",
+        moa_registration_date: null,
+        filing_route: "unspecified",
+        founder_facts: {
+          promoter_count: 2,
+          all_promoters_natural_persons: true,
+          min_promoter_age_years: 32,
+          uses_power_of_attorney_for_signing: false,
+          foreign_shareholding_percent: 0,
+          has_foreign_authorized_signatory_director: false,
+          registered_capital_thb: 1_000_000,
+          par_value_thb: 100,
+          initial_paid_up_percent: 25,
+          is_regulated_activity: false,
+          is_nonstandard_structure: false,
+          head_office_existing_registered_entities_count: 1,
+          separate_route_notice_sent_before_moa_registration: false,
+        },
+      };
+      const f01Prompt =
+        "ต้องการจัดตั้งบริษัทจำกัดในประเทศไทย ผู้เริ่มก่อการบุคคลธรรมดาไทย 2 คน ทุนจดทะเบียน 1,000,000 บาท ชำระค่าหุ้น 25% ธุรกิจซอฟต์แวร์ทั่วไป ขอขั้นตอนครบทุกขั้นตอน รายการเอกสาร ค่าธรรมเนียม และช่องทางยื่นออนไลน์";
+
+      async function saveFreshR1(convId: string, overrideCtx?: Partial<FormationWorkbenchContext>) {
+        const ctx: FormationWorkbenchContext = {
+          ...f01BaseCtx,
+          ...overrideCtx,
+          founder_facts: {
+            ...f01BaseCtx.founder_facts,
+            ...(overrideCtx?.founder_facts || {}),
+          },
+        };
+        const r1Res = await callWorkbenchQueryApi({
+          question: f01Prompt,
+          applicable_date: "2026-12-01",
+          formation_context: ctx,
+          persist_answer: true,
+          conversation_id: convId,
+          conversation_history: [],
+        });
+        expect(r1Res.status).toBe(200);
+        const r1Env = r1Res.json.traceable_answer!;
+        const r1Rows = r1Res.json.answer.formation_guidance!.checklist.map((c) => c.row_id).sort();
+        const r1Sig = extractClaimEvidenceSignature(r1Env);
+        return { r1Res, r1Env, r1Rows, r1Sig, ctx };
+      }
+
+      async function sendFollowUpWithStaleForm(
+        convId: string,
+        r1: Awaited<ReturnType<typeof saveFreshR1>>,
+        followUpQuestion: string
+      ) {
+        // Deliberately leave form formation_context at r1's stale facts so corrections MUST come from text!
+        const r2Res = await callWorkbenchQueryApi({
+          question: followUpQuestion,
+          applicable_date: "2026-12-01",
+          formation_context: structuredClone(r1.ctx),
+          persist_answer: true,
+          conversation_id: convId,
+          prior_saved_answer_revision: r1.r1Env.answer_revision,
+          conversation_history: [
+            { role: "user", content: f01Prompt, applicable_date: "2026-12-01", conversation_id: convId },
+            {
+              role: "assistant",
+              content: r1.r1Res.json.answer.answer,
+              applicable_date: "2026-12-01",
+              conversation_id: convId,
+              saved_answer_revision: r1.r1Env.answer_revision,
+            },
+          ],
+        });
+        expect(r2Res.status).toBe(200);
+        const r2Env = r2Res.json.traceable_answer!;
+        const r2Guide = r2Res.json.answer.formation_guidance!;
+        const r2Rows = r2Guide.checklist.map((c) => c.row_id).sort();
+        return { r2Res, r2Env, r2Guide, r2Rows };
+      }
+
+      // --- (B) Failing-before Variant (a) Thai (cb7130ce49f9): "เปลี่ยนจาก 1,000,000 บาท เป็น 6,000,000 บาท" ---
+      const r1VarATh = await saveFreshR1("conv.f05.var_a_th");
+      const r2VarATh = await sendFollowUpWithStaleForm(
+        "conv.f05.var_a_th",
+        r1VarATh,
+        "ขอแก้ไขข้อเท็จจริง: ทุนจดทะเบียนเปลี่ยนจาก 1,000,000 บาท เป็น 6,000,000 บาท ข้อเท็จจริงอื่นคงเดิม ต้องแนบเอกสารใดเพิ่ม"
+      );
+      expect(r2VarATh.r2Guide.effective_facts?.registered_capital_thb).toBe(6_000_000);
+      expect(r2VarATh.r2Guide.effective_facts?.head_office_existing_registered_entities_count).toBe(1);
+      expect(r2VarATh.r2Guide.effective_facts?.initial_paid_up_percent).toBe(25);
+      expect(r2VarATh.r2Rows).toContain("B03-S1-020");
+      expect(r2VarATh.r2Rows).not.toContain("B03-S1-038");
+      expect(r2VarATh.r2Rows.filter((r) => !r1VarATh.r1Rows.includes(r))).toEqual(["B03-S1-020"]);
+      expect(r1VarATh.r1Rows.filter((r) => !r2VarATh.r2Rows.includes(r))).toEqual([]);
+      const reopenAThR2 = await callWorkbenchReopenApi(r2VarATh.r2Env.answer_revision);
+      expect(reopenAThR2.json.grounded_answer?.formation_guidance?.effective_facts?.registered_capital_thb).toBe(6_000_000);
+      const reopenAThR1 = await callWorkbenchReopenApi(r1VarATh.r1Env.answer_revision);
+      expect(extractClaimEvidenceSignature(reopenAThR1.json.answer!)).toEqual(r1VarATh.r1Sig);
+
+      // --- (C) Failing-before Variant (a) English (eaabaa7ec7d1): "from ฿1M to ฿6M" ---
+      const r1VarAEn = await saveFreshR1("conv.f05.var_a_en");
+      const r2VarAEn = await sendFollowUpWithStaleForm(
+        "conv.f05.var_a_en",
+        r1VarAEn,
+        "Correction: change the registered capital from ฿1M to ฿6M; all other facts stay the same. What additional documents are required?"
+      );
+      expect(r2VarAEn.r2Guide.effective_facts?.registered_capital_thb).toBe(6_000_000);
+      expect(r2VarAEn.r2Guide.effective_facts?.head_office_existing_registered_entities_count).toBe(1);
+      expect(r2VarAEn.r2Guide.effective_facts?.initial_paid_up_percent).toBe(25);
+      expect(r2VarAEn.r2Rows.filter((r) => !r1VarAEn.r1Rows.includes(r))).toEqual(["B03-S1-020"]);
+      expect(r1VarAEn.r1Rows.filter((r) => !r2VarAEn.r2Rows.includes(r))).toEqual([]);
+      const reopenAEnR1 = await callWorkbenchReopenApi(r1VarAEn.r1Env.answer_revision);
+      expect(extractClaimEvidenceSignature(reopenAEnR1.json.answer!)).toEqual(r1VarAEn.r1Sig);
+
+      // --- (D) Failing-before Variant (b) English (5b9af8ae7538): negated ฿6M + service contracts with 6 companies ---
+      const r1VarBEn = await saveFreshR1("conv.f05.var_b_en");
+      const r2VarBEn = await sendFollowUpWithStaleForm(
+        "conv.f05.var_b_en",
+        r1VarBEn,
+        "To confirm: the registered capital is not ฿6M, it remains ฿1M, and the company has service contracts with 6 companies. Are any additional documents required?"
+      );
+      expect(r2VarBEn.r2Guide.effective_facts?.registered_capital_thb).toBe(1_000_000);
+      expect(r2VarBEn.r2Guide.effective_facts?.head_office_existing_registered_entities_count).toBe(1);
+      expect(r2VarBEn.r2Guide.applied_fact_corrections).toEqual([]);
+      expect(r2VarBEn.r2Guide.triggered_conditional_attachments).toEqual([]);
+      expect(r2VarBEn.r2Rows).not.toContain("B03-S1-020");
+      expect(r2VarBEn.r2Rows).not.toContain("B03-S1-038");
+      expect(r2VarBEn.r2Rows).not.toContain("B03-S1-026");
+      expect(r2VarBEn.r2Rows).toContain("B03-S1-015");
+      expect(r2VarBEn.r2Rows).toContain("B03-S1-023");
+      expect(r2VarBEn.r2Rows).toEqual(r1VarBEn.r1Rows);
+      const reopenBEnR2 = await callWorkbenchReopenApi(r2VarBEn.r2Env.answer_revision);
+      expect(reopenBEnR2.json.grounded_answer?.formation_guidance?.effective_facts?.head_office_existing_registered_entities_count).toBe(1);
+      const reopenBEnR1 = await callWorkbenchReopenApi(r1VarBEn.r1Env.answer_revision);
+      expect(extractClaimEvidenceSignature(reopenBEnR1.json.answer!)).toEqual(r1VarBEn.r1Sig);
+
+      // --- (E) Thai Negative Control (5cd067db3248): negated 6M + 6 customer companies ---
+      const r1VarBTh = await saveFreshR1("conv.f05.var_b_th");
+      const r2VarBTh = await sendFollowUpWithStaleForm(
+        "conv.f05.var_b_th",
+        r1VarBTh,
+        "ขอยืนยันข้อเท็จจริง: ทุนจดทะเบียนไม่ใช่ 6,000,000 บาท ยังคงเป็น 1,000,000 บาท และบริษัทมีสัญญาให้บริการกับบริษัทลูกค้า 6 บริษัท ต้องแนบเอกสารใดเพิ่มหรือไม่"
+      );
+      expect(r2VarBTh.r2Guide.effective_facts?.registered_capital_thb).toBe(1_000_000);
+      expect(r2VarBTh.r2Guide.effective_facts?.head_office_existing_registered_entities_count).toBe(1);
+      expect(r2VarBTh.r2Guide.applied_fact_corrections).toEqual([]);
+      expect(r2VarBTh.r2Guide.triggered_conditional_attachments).toEqual([]);
+      expect(r2VarBTh.r2Rows).toEqual(r1VarBTh.r1Rows);
+
+      // --- (F) Single-Field Address Count Correction Alone (Thai & English) ---
+      const r1AddrEn = await saveFreshR1("conv.f05.addr_only_en");
+      const r2AddrEn = await sendFollowUpWithStaleForm(
+        "conv.f05.addr_only_en",
+        r1AddrEn,
+        "Correction: change registered entities at the same head office address from 1 to 6; registered capital remains unchanged."
+      );
+      expect(r2AddrEn.r2Guide.effective_facts?.registered_capital_thb).toBe(1_000_000);
+      expect(r2AddrEn.r2Guide.effective_facts?.head_office_existing_registered_entities_count).toBe(6);
+      expect(r2AddrEn.r2Guide.effective_facts?.initial_paid_up_percent).toBe(25);
+      expect(r2AddrEn.r2Rows.filter((r) => !r1AddrEn.r1Rows.includes(r))).toEqual(["B03-S1-038"]);
+      expect(r2AddrEn.r2Rows).not.toContain("B03-S1-020");
+
+      const r1AddrTh = await saveFreshR1("conv.f05.addr_only_th");
+      const r2AddrTh = await sendFollowUpWithStaleForm(
+        "conv.f05.addr_only_th",
+        r1AddrTh,
+        "ขอแก้ไขเฉพาะที่อยู่สำนักงานใหญ่: มีนิติบุคคลจดทะเบียนอยู่ที่ที่อยู่สำนักงานใหญ่เดียวกันเปลี่ยนจาก 1 แห่ง เป็น 6 แห่ง ทุนจดทะเบียนคงเดิม"
+      );
+      expect(r2AddrTh.r2Guide.effective_facts?.registered_capital_thb).toBe(1_000_000);
+      expect(r2AddrTh.r2Guide.effective_facts?.head_office_existing_registered_entities_count).toBe(6);
+      expect(r2AddrTh.r2Rows.filter((r) => !r1AddrTh.r1Rows.includes(r))).toEqual(["B03-S1-038"]);
+      expect(r2AddrTh.r2Rows).not.toContain("B03-S1-020");
+
+      // --- (G) Re-evaluation proof: Capital reduction 6M -> 1M MUST remove B03-S1-020 (proves no blind r1 row copying) ---
+      const r1HighCap = await saveFreshR1("conv.f05.cap_down", {
+        founder_facts: { registered_capital_thb: 6_000_000 },
+      });
+      expect(r1HighCap.r1Rows).toContain("B03-S1-020");
+      const r2CapDown = await sendFollowUpWithStaleForm(
+        "conv.f05.cap_down",
+        r1HighCap,
+        "Correction: reduce registered capital from ฿6M to ฿1M; all other facts stay the same."
+      );
+      expect(r2CapDown.r2Guide.effective_facts?.registered_capital_thb).toBe(1_000_000);
+      expect(r2CapDown.r2Rows).not.toContain("B03-S1-020");
+      expect(r2CapDown.r2Rows).toContain("B03-S1-015");
+      expect(r2CapDown.r2Rows).toContain("B03-S1-023");
+
+      // --- (H) Explicit topical follow-up (company seal) adds B03-S1-026 with documented topical match while retaining 015 & 023 ---
+      const r1Seal = await saveFreshR1("conv.f05.explicit_seal");
+      const r2Seal = await sendFollowUpWithStaleForm(
+        "conv.f05.explicit_seal",
+        r1Seal,
+        "All facts remain unchanged; please also clarify whether a company seal is required."
+      );
+      expect(r2Seal.r2Rows).toContain("B03-S1-026");
+      expect(r2Seal.r2Rows).toContain("B03-S1-015");
+      expect(r2Seal.r2Rows).toContain("B03-S1-023");
+
+      // --- (I) Neutral follow-up changing neither fact ---
+      const r1Neutral = await saveFreshR1("conv.f05.neutral");
+      const r2Neutral = await sendFollowUpWithStaleForm(
+        "conv.f05.neutral",
+        r1Neutral,
+        "Thanks — all facts remain unchanged. Please summarize the checklist again."
+      );
+      expect(r2Neutral.r2Guide.effective_facts?.registered_capital_thb).toBe(1_000_000);
+      expect(r2Neutral.r2Guide.effective_facts?.head_office_existing_registered_entities_count).toBe(1);
+      expect(r2Neutral.r2Guide.applied_fact_corrections).toEqual([]);
+      expect(r2Neutral.r2Rows).toEqual(r1Neutral.r1Rows);
+
+      // --- (J) Ambiguous wording -> ask for clarification rather than guessing ---
+      const r1AmbigEn = await saveFreshR1("conv.f05.ambig_en");
+      const r2AmbigEn = await sendFollowUpWithStaleForm(
+        "conv.f05.ambig_en",
+        r1AmbigEn,
+        "Correction: we might change the registered capital to either ฿4M or ฿6M, not sure yet. What documents are needed?"
+      );
+      expect(r2AmbigEn.r2Res.json.answer.status).toBe("NEEDS_CLARIFICATION");
+      expect(r2AmbigEn.r2Guide.guardrail_verdict).toBe("MISSING_REQUIRED_FACTS_CLARIFY_FIRST");
+      expect(r2AmbigEn.r2Guide.effective_facts?.registered_capital_thb).toBe(1_000_000);
+      expect(r2AmbigEn.r2Guide.triggered_conditional_attachments).toEqual([]);
+      expect(r2AmbigEn.r2Guide.checklist).toEqual([]);
+      expect(r2AmbigEn.r2Res.json.answer.clarification_questions.length).toBeGreaterThanOrEqual(1);
+
+      const r1AmbigTh = await saveFreshR1("conv.f05.ambig_th");
+      const r2AmbigTh = await sendFollowUpWithStaleForm(
+        "conv.f05.ambig_th",
+        r1AmbigTh,
+        "ขอแก้ไขทุนจดทะเบียน อาจจะเป็น 4 ล้านบาท หรือ 6 ล้านบาท ยังไม่แน่ใจ ต้องแนบเอกสารเพิ่มหรือไม่"
+      );
+      expect(r2AmbigTh.r2Res.json.answer.status).toBe("NEEDS_CLARIFICATION");
+      expect(r2AmbigTh.r2Guide.effective_facts?.registered_capital_thb).toBe(1_000_000);
+      expect(r2AmbigTh.r2Guide.triggered_conditional_attachments).toEqual([]);
+      expect(r2AmbigTh.r2Res.json.answer.clarification_questions.length).toBeGreaterThanOrEqual(1);
+
+      // --- (K) Old-snapshot compatibility test on synthetic isolated store ---
+      // Simulate a pre-450999a saved r1 snapshot that lacks `effective_facts` and `effective_formation_stage`.
+      const r1Old = await saveFreshR1("conv.f05.old_snapshot");
+      const stateRef = f05Store.getState();
+      const oldPub = stateRef.citation_ledger?.published_answers[r1Old.r1Env.answer_revision];
+      expect(oldPub?.grounded_answer_snapshot?.formation_guidance).toBeDefined();
+      delete oldPub!.grounded_answer_snapshot!.formation_guidance!.effective_facts;
+      delete oldPub!.grounded_answer_snapshot!.formation_guidance!.effective_formation_stage;
+
+      const r2Old = await sendFollowUpWithStaleForm(
+        "conv.f05.old_snapshot",
+        r1Old,
+        "Correction: change the registered capital from ฿1M to ฿6M; all other facts stay the same."
+      );
+      expect(r2Old.r2Guide.effective_facts?.registered_capital_thb).toBe(6_000_000);
+      expect(r2Old.r2Guide.effective_facts?.head_office_existing_registered_entities_count).toBe(1);
+      expect(r2Old.r2Guide.effective_facts?.initial_paid_up_percent).toBe(25);
+      expect(r2Old.r2Guide.effective_formation_stage).toBe("full_end_to_end");
+      expect(r2Old.r2Guide.applied_fact_corrections).toContainEqual({
+        field: "registered_capital_thb",
+        previous_value: 1_000_000,
+        updated_value: 6_000_000,
+      });
+      expect(r2Old.r2Rows).toContain("B03-S1-020");
+      expect(r2Old.r2Rows).not.toContain("B03-S1-038");
+      expect(r2Old.r2Rows).toContain("B03-S1-015");
+      expect(r2Old.r2Rows).toContain("B03-S1-023");
+      const reopenOldR2 = await callWorkbenchReopenApi(r2Old.r2Env.answer_revision);
+      expect(reopenOldR2.status).toBe(200);
+      expect(reopenOldR2.json.grounded_answer?.formation_guidance?.effective_facts?.registered_capital_thb).toBe(6_000_000);
+    } finally {
+      if (prevEnv === undefined) {
+        delete process.env.REG24_B03_SLICE1_ENABLED;
+      } else {
+        process.env.REG24_B03_SLICE1_ENABLED = prevEnv;
+      }
+      clearB03Slice1DeltaPackageCacheForTesting();
     }
   });
 });

@@ -256,6 +256,7 @@ export function retrieveB03FormationEvidence(
     guardrailEval?: FormationGuardrailEvaluation;
     effectiveFacts?: FormationCaseFactsInput;
     effectiveFormationStage?: FormationWorkbenchContext["formation_stage"];
+    isFollowUp?: boolean;
     lexicalTopK?: number;
   }
 ): B03FormationRetrievalResult {
@@ -328,15 +329,24 @@ export function retrieveB03FormationEvidence(
   const eligibleByRowId = new Map(eligibleRecords.map((r) => [r.row_id, r]));
   const eligibleByCanonicalId = new Map(eligibleRecords.map((r) => [r.canonical_doc_id, r]));
 
-  // Stage 1: Pure bilingual lexical scoring (BM25-style TF-IDF over eligible passages ONLY)
-  // On follow-up fact corrections, include prior user turns so lexical recall retains the
-  // original formation scope alongside the newly corrected facts.
+  // Stage 1: Pure bilingual lexical scoring (BM25-style TF-IDF over eligible passages ONLY).
+  // On follow-up fact corrections/confirmations, score Stage 1 baseline seeds against the
+  // matter's prior user question(s) + effective stage/route so incidental wording in a
+  // follow-up prompt ("company", "companies", "additional documents", "confirm") NEVER
+  // evicts still-applicable baseline rows (e.g. B03-S1-015, B03-S1-023) out of lexical top-K
+  // or pulls unrelated non-graph rows (e.g. B03-S1-026 seal, B03-S1-030) by lexical drift.
+  // Fact-driven rows (020, 038, ineligibility, route-outs) are re-evaluated deterministically
+  // from merged `effectiveFacts` + `effectiveFormationStage` in `isRowExcludedByKnownFacts`
+  // and Stage 2 graph/guardrail evaluation.
   const priorUserQuestions = (req.conversation_history || [])
     .filter((t) => t.role === "user" && Boolean(t.content?.trim()))
     .map((t) => t.content.trim());
+  const isFollowUpWithPriorTurn = Boolean(
+    (options?.isFollowUp ?? Boolean(req.prior_saved_answer_revision?.trim())) &&
+      priorUserQuestions.length > 0
+  );
   const queryText = [
-    ...priorUserQuestions,
-    req.question,
+    ...(isFollowUpWithPriorTurn ? priorUserQuestions : [...priorUserQuestions, req.question]),
     effectiveCtx?.filing_route ? `filing_route ${effectiveCtx.filing_route}` : "",
     effectiveCtx?.formation_stage ? `stage ${effectiveCtx.formation_stage}` : "",
   ].join(" ");
@@ -458,6 +468,40 @@ export function retrieveB03FormationEvidence(
       for (const rid of triggeredRowIds) {
         const rec = eligibleByRowId.get(rid);
         if (rec && !selectedByRowId.has(rec.row_id)) {
+          selectedByRowId.set(rec.row_id, rec);
+          graphExpandedRowIds.push(rec.row_id);
+        }
+      }
+    }
+  }
+
+  // Stage 2b (Follow-up explicit topical add-on ONLY):
+  // If a follow-up prompt explicitly asks about a distinct specific formation legal topic
+  // (e.g., company seal / ตราประทับ, 3-month filing deadline / 3 เดือน, board proxy / มอบฉันทะกรรมการ,
+  // e-registration / dbd biz regist, minor promoter / ผู้เยาว์), admit ONLY eligible records
+  // explicitly matched by that specific topical trigger — never by generic words like "company"
+  // or "additional documents".
+  if (isFollowUpWithPriorTurn) {
+    const followUpNorm = thaiDigitsToArabic(req.question || "").toLowerCase();
+    const EXPLICIT_FOLLOWUP_TOPIC_RULES: Array<{
+      pattern: RegExp;
+      corpusAnchor: RegExp;
+    }> = [
+      { pattern: /ตราประทับ|\bcompany\s+seal\b|\bseal\b/i, corpusAnchor: /ตราประทับ|\bseal\b/i },
+      {
+        pattern: /ภายใน\s*3\s*เดือน|\b3[\s-]?months?\b|\bthree[\s-]?months?\b/i,
+        corpusAnchor: /3\s*เดือน|3-month|1112/i,
+      },
+      { pattern: /มอบฉันทะ|proxy\s+at\s+board|board\s+proxy/i, corpusAnchor: /proxy|มอบฉันทะ/i },
+      { pattern: /ผู้เยาว์|อายุ\s*12|\bminor\b/i, corpusAnchor: /ผู้เยาว์|minor|12\s*years/i },
+      { pattern: /มูลค่าหุ้น.*5\s*บาท|\bpar\s+value\b/i, corpusAnchor: /par\s+value|5\s*baht|5\s*บาท/i },
+      { pattern: /แบบ\s*ว\.|วัตถุประสงค์|\bobjectives?\b/i, corpusAnchor: /แบบ\s*ว\.|wor\.|objectives/i },
+    ];
+    for (const rule of EXPLICIT_FOLLOWUP_TOPIC_RULES) {
+      if (!rule.pattern.test(followUpNorm)) continue;
+      for (const rec of eligibleRecords) {
+        if (selectedByRowId.has(rec.row_id)) continue;
+        if (rule.corpusAnchor.test(buildRecordSearchCorpusText(rec))) {
           selectedByRowId.set(rec.row_id, rec);
           graphExpandedRowIds.push(rec.row_id);
         }
@@ -612,6 +656,525 @@ const TRACKED_FOUNDER_FACT_KEYS: ReadonlyArray<
   "requests_form_submission_or_credentials_or_approval_promise",
 ];
 
+type FounderFactKey = keyof NonNullable<FormationWorkbenchContext["founder_facts"]>;
+
+export interface AmbiguousFormationFactCorrection {
+  field: FounderFactKey;
+  reason_th: string;
+  reason_en: string;
+  candidate_values: unknown[];
+}
+
+export interface FormationFactExtractionAnalysis {
+  deltas: Partial<NonNullable<FormationWorkbenchContext["founder_facts"]>>;
+  explicitly_unchanged_fields: FounderFactKey[];
+  ambiguous_fields: AmbiguousFormationFactCorrection[];
+  negated_mentions: Array<{
+    field: FounderFactKey;
+    negated_value: unknown;
+  }>;
+}
+
+const MONEY_EXPR_PATTERN =
+  /(?:(?:thb|฿)\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:\.[0-9]+)?)\s*(million|m\b|ล้านบาท|ล้าน|thb|baht|บาท)?|([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:\.[0-9]+)?)\s*(million(?:\s*(?:thb|baht))?|m(?:\s*(?:thb|baht))?\b|ล้านบาท|ล้าน|thb|baht|บาท))/gi;
+
+const MONEY_EXPR_SINGLE_SOURCE =
+  "(?:(?:thb|฿)\\s*(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:\\.[0-9]+)?)\\s*(?:million|m\\b|ล้านบาท|ล้าน|thb|baht|บาท)?|(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:\\.[0-9]+)?)\\s*(?:million(?:\\s*(?:thb|baht))?|m(?:\\s*(?:thb|baht))?\\b|ล้านบาท|ล้าน|thb|baht|บาท)|(?:[0-9]{1,3}(?:,[0-9]{3})+))";
+
+function parseSingleMoneyExprThb(expr: string): number | null {
+  const s = thaiDigitsToArabic(String(expr || "")).trim();
+  if (!s) return null;
+  const hadCurrencyPrefix = /^(?:thb|฿)/i.test(s);
+  const numMatch = s.match(/([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:\.[0-9]+)?)/);
+  if (!numMatch) return null;
+  const rawVal = Number(numMatch[1].replace(/,/g, ""));
+  if (!Number.isFinite(rawVal) || rawVal <= 0) return null;
+  const afterNum = s.slice((numMatch.index ?? 0) + numMatch[0].length).trim().toLowerCase();
+  if (/^(?:million|m\b|ล้าน)/.test(afterNum)) {
+    return Math.round(rawVal * 1_000_000);
+  }
+  if (/^(?:thb|baht|บาท)/.test(afterNum) || hadCurrencyPrefix || numMatch[1].includes(",")) {
+    return Math.round(rawVal);
+  }
+  return null;
+}
+
+function extractAllMoneyAmountsThb(text: string): Array<{ value: number; index: number; raw: string }> {
+  const out: Array<{ value: number; index: number; raw: string }> = [];
+  MONEY_EXPR_PATTERN.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = MONEY_EXPR_PATTERN.exec(text)) !== null) {
+    const val = parseSingleMoneyExprThb(m[0]);
+    if (val !== null) {
+      out.push({ value: val, index: m.index, raw: m[0] });
+    }
+  }
+  return out;
+}
+
+function splitFactCorrectionClauses(norm: string): string[] {
+  // Split on non-numeric commas, semicolons, newlines, sentence periods, explicit conjunctions
+  // (preserving "between X and Y"), and Thai status/affirmation clause restarts.
+  const preSplit = norm
+    .replace(
+      /(?<!^)(?=\s*(?:ทุน(?:จดทะเบียน)?\s*(?:ยังคง|ยังเป็น|คงเป็น|คงเดิม|ไม่เปลี่ยน)|ยังคงเป็น|ยังเป็น|คงเป็น|ข้อเท็จจริงอื่น|ส่วนข้อเท็จจริง|ที่อยู่สำนักงานใหญ่|ที่ตั้งสำนักงานใหญ่|สำนักงานใหญ่(?:ร่วม|มี|ใช้|ไม่|ยังคง|เปลี่ยน|เดิม)))/gi,
+      " ; "
+    )
+    .replace(/\s+(?:และ|แต่|ส่วน|ทั้งนี้|however|whereas)\s+/gi, " ; ")
+    .replace(/(?<!between\s+[^.;\n]{1,32})\s+(?:and|but|while)\s+/gi, " ; ");
+
+  return preSplit
+    .split(/(?<!\d),(?!\d)|[;\n]|(?:\.(?=\s|$))/)
+    .map((c) => c.trim())
+    .filter(Boolean);
+}
+
+const NEGATION_BEFORE_VALUE_RE =
+  /(?:ไม่ได้|ไม่ใช่|มิได้|มิใช่|ไม่เพิ่ม|ไม่ปรับ|ไม่เปลี่ยน|ไม่ลด|ไม่แก้ไข|ไม่มี|ไม่เกิน|ไม่ถึง|\bnot\b|\bisn't\b|\baren't\b|\bwasn't\b|\bdon't\b|\bdoesn't\b|\bdidn't\b|\bnever\b|\bno\s+change\b|\bno\s+longer\b|\bno\b)/i;
+
+const EXPLICIT_UNCHANGED_RE =
+  /(?:คงเดิม|ยังคงเดิม|ไม่เปลี่ยนแปลง|ไม่เปลี่ยน|เหมือนเดิม|\bremains?\s+(?:the\s+)?same\b|\bstays?\s+(?:the\s+)?same\b|\bunchanged\b|\bno\s+change\b)/i;
+
+const CAPITAL_CLAUSE_RE = /ทุนจดทะเบียน|ทุนเรือนหุ้น|ทุนเริ่มต้น|เพิ่มทุน|ลดทุน|ปรับทุน|\bregistered\s+capital\b|\bshare\s+capital\b|\bcapital\b/i;
+
+const HEAD_OFFICE_ADDRESS_ANCHOR_RE =
+  /(?:สำนักงานใหญ่|ที่ตั้งสำนักงาน|ที่อยู่(?:จดทะเบียน|สำนักงาน|เดียวกัน|ตั้ง)|บ้านเลขที่(?:เดียวกัน)?|สถานที่ตั้ง(?:เดียวกัน)?|\bhead\s*office\b|\bregistered\s+(?:office|address)\b|\b(?:same|shared)\s+(?:head\s*office|registered\s+address|address|office|premises|location)\b|\bat\s+(?:the\s+)?(?:same\s+)?(?:head\s*office|registered\s+address|address|premises)\b)/i;
+
+const NON_ADDRESS_ENTITY_MODIFIER_RE =
+  /(?:contract(?:s|ing)?|service\s+contract|client(?:s)?|customer(?:s)?|supplier(?:s)?|vendor(?:s)?|partner(?:s)?|employee(?:s)?|staff|subsidiar(?:y|ies)|สัญญา|ให้บริการ|ลูกค้า|คู่ค้า|ผู้ขาย|ผู้รับจ้าง|พนักงาน)/i;
+
+const UNCERTAINTY_MARKER_RE =
+  /(?:\bmight\b|\bmaybe\b|\bpossibly\b|\bperhaps\b|\bunsure\b|\bnot\s+sure\b|\bundecided\b|\btbd\b|\bhaven't\s+confirmed\b|\bnot\s+confirmed\b|\beither\b|\bbetween\b|อาจจะ|อาจเป็น|อาจเพิ่ม|อาจเปลี่ยน|ไม่แน่ใจ|ยังไม่แน่ใจ|ยังไม่แน่นอน|ยังไม่ยืนยัน|ระหว่าง)/i;
+
+/**
+ * Structured bilingual (Thai/English) follow-up fact-correction analyzer.
+ *
+ * Guarantees:
+ * - Binds destination value `Y` in "from X to Y" / "จาก X เป็น Y" / "X เป็น Y" / "X -> Y" constructions.
+ * - Handles ordinary "set/change to Y" and single-field corrections.
+ * - Respects clause-scoped negation ("is not ฿6M", "ไม่ใช่ 6,000,000 บาท", "ไม่ได้เพิ่มทุนจดทะเบียนเป็น 6,000,000 บาท")
+ *   and explicit "remains / stays / คงเดิม / ยังคงเป็น" wording.
+ * - Binds `head_office_existing_registered_entities_count` ONLY when the clause explicitly anchors to
+ *   entities registered at the same head-office/registered address (ignoring contracts, clients, customers,
+ *   suppliers, vendors, or generic company counts).
+ * - Flags ambiguous or uncertain fact corrections in `ambiguous_fields` rather than guessing.
+ */
+export function analyzeFormationFactCorrectionsFromQuestion(
+  question: string
+): FormationFactExtractionAnalysis {
+  const norm = thaiDigitsToArabic(String(question || "")).replace(/\s+/g, " ").trim();
+  const deltas: Partial<NonNullable<FormationWorkbenchContext["founder_facts"]>> = {};
+  const explicitlyUnchanged = new Set<FounderFactKey>();
+  const ambiguousFields: AmbiguousFormationFactCorrection[] = [];
+  const negatedMentions: Array<{ field: FounderFactKey; negated_value: unknown }> = [];
+
+  if (!norm) {
+    return {
+      deltas,
+      explicitly_unchanged_fields: [],
+      ambiguous_fields: [],
+      negated_mentions: [],
+    };
+  }
+
+  const clauses = splitFactCorrectionClauses(norm);
+
+  // Track last active fact topic across adjacent short confirmation clauses (e.g. "is not ฿6M, it remains ฿1M")
+  let lastTopic: FounderFactKey | null = null;
+  const capitalAffirmed: number[] = [];
+  let capitalAmbiguousCandidates: number[] | null = null;
+  let capitalAmbiguousReason: { th: string; en: string } | null = null;
+
+  const headOfficeAffirmed: number[] = [];
+  let headOfficeAmbiguousCandidates: number[] | null = null;
+  let headOfficeAmbiguousReason: { th: string; en: string } | null = null;
+
+  const thCapFromToRe = new RegExp(
+    `(?:ทุน(?:จดทะเบียน)?[^.;\\n]{0,30}?)?(?:(?:เปลี่ยน|ปรับ|แก้|แก้ไข|เพิ่ม|ลด|ขยับ)?\\s*จาก\\s*)(${MONEY_EXPR_SINGLE_SOURCE})\\s*(?:มา)?เป็น\\s*(${MONEY_EXPR_SINGLE_SOURCE})`,
+    "i"
+  );
+  const thCapBareTransitionRe = new RegExp(
+    `ทุน(?:จดทะเบียน)?\\s*(${MONEY_EXPR_SINGLE_SOURCE})\\s*(?:เปลี่ยน|ปรับ|แก้|แก้ไข|เพิ่ม|ลด)?(?:มา)?เป็น\\s*(${MONEY_EXPR_SINGLE_SOURCE})`,
+    "i"
+  );
+  const enCapFromToRe = new RegExp(
+    `(?:(?:registered\\s+|share\\s+)?capital[^.;\\n]{0,40}?)?\\bfrom\\s*(${MONEY_EXPR_SINGLE_SOURCE})\\s*(?:to|into|->|→)\\s*(${MONEY_EXPR_SINGLE_SOURCE})`,
+    "i"
+  );
+  const arrowCapTransitionRe = new RegExp(
+    `(${MONEY_EXPR_SINGLE_SOURCE})\\s*(?:->|→)\\s*(${MONEY_EXPR_SINGLE_SOURCE})`,
+    "i"
+  );
+
+  for (const clause of clauses) {
+    const isCapitalClause =
+      CAPITAL_CLAUSE_RE.test(clause) ||
+      (lastTopic === "registered_capital_thb" &&
+        !HEAD_OFFICE_ADDRESS_ANCHOR_RE.test(clause) &&
+        (/^(?:it\s+|that\s+|this\s+|not\s+|remains?|stays?|still|ยังคง|ยังเป็น|คงเป็น|ไม่ใช่|ไม่ได้)/i.test(
+          clause
+        ) ||
+          extractAllMoneyAmountsThb(clause).length > 0));
+
+    const isHeadOfficeClause =
+      HEAD_OFFICE_ADDRESS_ANCHOR_RE.test(clause) ||
+      (lastTopic === "head_office_existing_registered_entities_count" &&
+        !CAPITAL_CLAUSE_RE.test(clause) &&
+        !NON_ADDRESS_ENTITY_MODIFIER_RE.test(clause) &&
+        /^(?:it\s+|there\s+|not\s+|remains?|stays?|only\s+|ยังคง|ยังเป็น|คงเป็น|ไม่ใช่|ไม่ได้)/i.test(
+          clause
+        ));
+
+    if (CAPITAL_CLAUSE_RE.test(clause)) {
+      lastTopic = "registered_capital_thb";
+    } else if (HEAD_OFFICE_ADDRESS_ANCHOR_RE.test(clause)) {
+      lastTopic = "head_office_existing_registered_entities_count";
+    }
+
+    // --- 1. Registered Capital ---
+    if (isCapitalClause) {
+      // Strip trailing yes/no question particles ("หรือไม่", "หรือเปล่า", "or not") before ambiguity checks
+      const clauseNoYesNo = clause
+        .replace(/หรือไม่\??\s*$|หรือเปล่า\??\s*$|\bor\s+not\??\s*$/gi, "")
+        .trim();
+
+      const fromToMatch =
+        clauseNoYesNo.match(thCapFromToRe) ||
+        clauseNoYesNo.match(thCapBareTransitionRe) ||
+        clauseNoYesNo.match(enCapFromToRe) ||
+        clauseNoYesNo.match(arrowCapTransitionRe);
+
+      if (fromToMatch) {
+        const destVal = parseSingleMoneyExprThb(fromToMatch[2]);
+        const prefixBeforeMatch = clauseNoYesNo.slice(0, fromToMatch.index ?? 0);
+        const matchLead = fromToMatch[0].slice(0, Math.min(28, fromToMatch[0].length));
+        const isNegatedTransition =
+          NEGATION_BEFORE_VALUE_RE.test(prefixBeforeMatch) ||
+          /(?:ไม่ได้|ไม่เปลี่ยน|ไม่เพิ่ม|ไม่ปรับ|ไม่ลด|ไม่แก้|\bnot\s+(?:changing|updating|increasing|raising|reducing|setting)\b|\bno\s+change\b)/i.test(
+            matchLead
+          );
+        const isUncertainTransition = UNCERTAINTY_MARKER_RE.test(clauseNoYesNo);
+
+        if (destVal !== null) {
+          if (isNegatedTransition) {
+            negatedMentions.push({ field: "registered_capital_thb", negated_value: destVal });
+          } else if (isUncertainTransition) {
+            const originVal = parseSingleMoneyExprThb(fromToMatch[1]);
+            capitalAmbiguousCandidates = Array.from(
+              new Set([originVal, destVal].filter((v): v is number => v !== null))
+            );
+            capitalAmbiguousReason = {
+              th: "ข้อความระบุการเปลี่ยนทุนจดทะเบียนแบบยังไม่แน่นอน จึงยังไม่ปรับค่าอัตโนมัติ",
+              en: "The registered capital change is phrased with uncertainty; please confirm the exact target amount.",
+            };
+          } else {
+            capitalAffirmed.push(destVal);
+          }
+        }
+      } else {
+        const monies = extractAllMoneyAmountsThb(clauseNoYesNo);
+        const hasAlternativeOr =
+          monies.length >= 2 &&
+          /(?:\bor\b|\bto\b\s*(?:around|about)|หรือ|ถึง|-|–)/i.test(
+            clauseNoYesNo.slice(monies[0].index, monies[monies.length - 1].index)
+          );
+        const hasUncertainty = UNCERTAINTY_MARKER_RE.test(clauseNoYesNo);
+
+        if (monies.length >= 2 && (hasAlternativeOr || hasUncertainty)) {
+          capitalAmbiguousCandidates = Array.from(new Set(monies.map((m) => m.value)));
+          capitalAmbiguousReason = {
+            th: `พบจำนวนทุนจดทะเบียนที่ระบุแบบทางเลือกหรือยังไม่แน่นอน (${capitalAmbiguousCandidates.map((v) => v.toLocaleString("en-US")).join(" / ")} บาท) กรุณายืนยันจำนวนที่ต้องการใช้จริง`,
+            en: `Ambiguous registered capital candidates detected (${capitalAmbiguousCandidates.map((v) => v.toLocaleString("en-US")).join(" or ")} THB); please confirm the exact target capital.`,
+          };
+        } else if (monies.length === 1) {
+          const money = monies[0];
+          const prefixBeforeVal = clauseNoYesNo.slice(0, money.index);
+          const isNegatedVal = NEGATION_BEFORE_VALUE_RE.test(prefixBeforeVal);
+          if (isNegatedVal) {
+            negatedMentions.push({ field: "registered_capital_thb", negated_value: money.value });
+          } else if (hasUncertainty) {
+            capitalAmbiguousCandidates = [money.value];
+            capitalAmbiguousReason = {
+              th: `ข้อความระบุทุนจดทะเบียน ${money.value.toLocaleString("en-US")} บาทแบบยังไม่ยืนยัน กรุณายืนยันจำนวนทุนจดทะเบียนที่แน่นอน`,
+              en: `Proposed registered capital (${money.value.toLocaleString("en-US")} THB) is phrased with uncertainty; please confirm before applying.`,
+            };
+          } else {
+            capitalAffirmed.push(money.value);
+          }
+        } else if (monies.length === 0) {
+          if (EXPLICIT_UNCHANGED_RE.test(clauseNoYesNo)) {
+            explicitlyUnchanged.add("registered_capital_thb");
+          } else if (
+            CAPITAL_CLAUSE_RE.test(clauseNoYesNo) &&
+            /(?:เพิ่มทุน|ลดทุน|เปลี่ยนทุน|ปรับทุน|แก้ไขทุน|\b(?:change|increase|raise|reduce|update|modify)\s+(?:the\s+)?(?:registered\s+)?capital\b)/i.test(
+              clauseNoYesNo
+            ) &&
+            !NEGATION_BEFORE_VALUE_RE.test(clauseNoYesNo)
+          ) {
+            capitalAmbiguousCandidates = [];
+            capitalAmbiguousReason = {
+              th: "ระบุว่าต้องการปรับเปลี่ยนทุนจดทะเบียนแต่ไม่ได้ระบุจำนวนเงินใหม่ที่ชัดเจน กรุณาระบุทุนจดทะเบียนเป็นบาท",
+              en: "A registered capital change was mentioned without a target amount; please confirm the exact capital in THB.",
+            };
+          }
+        }
+      }
+    }
+
+    // --- 2. Head-Office Existing Registered Entities Count ---
+    if (isHeadOfficeClause) {
+      const clauseNoYesNo = clause
+        .replace(/หรือไม่\??\s*$|หรือเปล่า\??\s*$|\bor\s+not\??\s*$/gi, "")
+        .trim();
+
+      // Remove any sub-span that explicitly counts contracts/clients/customers/suppliers/vendors/employees
+      // even when the same sentence also mentions "head office".
+      const sanitizedForHeadOffice = clauseNoYesNo
+        .replace(
+          /(?:service\s+)?contracts?\s+with\s+[0-9]+\s+(?:[a-z]+\s+){0,2}(?:companies|entities|firms|clients|customers|suppliers|vendors|partners)/gi,
+          " "
+        )
+        .replace(
+          /[0-9]+\s+(?:contracting|client|customer|supplier|vendor|partner|employee|staff)\s*(?:companies|entities|firms|persons)?/gi,
+          " "
+        )
+        .replace(
+          /(?:สัญญา(?:ให้บริการ)?(?:กับ)?|ลูกค้า|คู่ค้า|ผู้ขาย|ผู้รับจ้าง|พนักงาน)[^.;\n]{0,30}[0-9]+\s*(?:บริษัท|ราย|แห่ง|คน)/gi,
+          " "
+        );
+
+      const hasPositiveAddressAnchor =
+        HEAD_OFFICE_ADDRESS_ANCHOR_RE.test(sanitizedForHeadOffice) ||
+        lastTopic === "head_office_existing_registered_entities_count";
+
+      if (hasPositiveAddressAnchor && !NON_ADDRESS_ENTITY_MODIFIER_RE.test(sanitizedForHeadOffice)) {
+        const thHoFromTo = sanitizedForHeadOffice.match(
+          /(?:เปลี่ยน|ปรับ|เพิ่ม|ลด|แก้|แก้ไข)?\s*จาก\s*([0-9]+)\s*(?:แห่ง|ราย|บริษัท|นิติบุคคล)?\s*(?:มา)?เป็น\s*([0-9]+)\s*(?:แห่ง|ราย|บริษัท|นิติบุคคล)?/i
+        );
+        const enHoFromTo = sanitizedForHeadOffice.match(
+          /\bfrom\s*([0-9]+)\s*(?:existing\s+)?(?:registered\s+)?(?:entities|companies|partnerships)?\s*(?:to|into|->|→)\s*([0-9]+)\s*(?:existing\s+)?(?:registered\s+)?(?:entities|companies|partnerships)?/i
+        );
+        const arrowHo = sanitizedForHeadOffice.match(
+          /([0-9]+)\s*(?:แห่ง|ราย|บริษัท|entities|companies)?\s*(?:->|→)\s*([0-9]+)\s*(?:แห่ง|ราย|บริษัท|entities|companies)?/i
+        );
+        const hoTransition = thHoFromTo || enHoFromTo || arrowHo;
+
+        if (hoTransition) {
+          const destN = Number(hoTransition[2]);
+          const originN = Number(hoTransition[1]);
+          const prefixBefore = sanitizedForHeadOffice.slice(0, hoTransition.index ?? 0);
+          const isNegated = NEGATION_BEFORE_VALUE_RE.test(prefixBefore);
+          const isUncertain = UNCERTAINTY_MARKER_RE.test(sanitizedForHeadOffice);
+          if (Number.isFinite(destN) && destN >= 0) {
+            if (isNegated) {
+              negatedMentions.push({
+                field: "head_office_existing_registered_entities_count",
+                negated_value: destN,
+              });
+            } else if (isUncertain) {
+              headOfficeAmbiguousCandidates = Array.from(
+                new Set([originN, destN].filter((v) => Number.isFinite(v) && v >= 0))
+              );
+              headOfficeAmbiguousReason = {
+                th: "จำนวนนิติบุคคลที่ใช้ที่อยู่สำนักงานใหญ่ร่วมกันยังระบุแบบไม่แน่นอน กรุณายืนยันจำนวนที่แน่นอน",
+                en: "Head-office registered entity count change is phrased with uncertainty; please confirm the exact count.",
+              };
+            } else {
+              headOfficeAffirmed.push(destN);
+            }
+          }
+        } else {
+          // Check for alternative/uncertain counts like "4 or 6 registered entities" / "4 หรือ 6 แห่ง"
+          const altHoMatch = sanitizedForHeadOffice.match(
+            /([0-9]+)\s*(?:แห่ง|ราย|บริษัท|entities|companies)?\s*(?:\bor\b|หรือ)\s*([0-9]+)\s*(?:existing\s+)?(?:registered\s+)?(?:แห่ง|ราย|บริษัท|นิติบุคคล|entities|companies)/i
+          );
+          if (altHoMatch) {
+            const a = Number(altHoMatch[1]);
+            const b = Number(altHoMatch[2]);
+            headOfficeAmbiguousCandidates = Array.from(new Set([a, b]));
+            headOfficeAmbiguousReason = {
+              th: `พบจำนวนนิติบุคคลที่ที่อยู่สำนักงานใหญ่แบบทางเลือก (${a} หรือ ${b} แห่ง) กรุณายืนยันจำนวนที่แท้จริง`,
+              en: `Ambiguous head-office registered entity count (${a} or ${b} entities); please confirm the exact number registered at the same address.`,
+            };
+          } else {
+            const singleHoMatch =
+              sanitizedForHeadOffice.match(
+                /(?:นิติบุคคล(?:อื่น)?[^0-9]{0,24}|สำนักงานใหญ่[^0-9]{0,40}|ที่อยู่(?:จดทะเบียน|เดียวกัน|สำนักงาน)[^0-9]{0,40})\s*([0-9]+)\s*(?:แห่ง|ราย|บริษัท)/i
+              ) ||
+              sanitizedForHeadOffice.match(
+                /([0-9]+)\s*(?:existing\s+)?(?:registered\s+)?(?:other\s+)?(?:entit(?:y|ies)|compan(?:y|ies)|partnerships?)/i
+              ) ||
+              sanitizedForHeadOffice.match(
+                /(?:count|number)\s*(?:is|to|of|=|:)\s*([0-9]+)/i
+              );
+
+            if (singleHoMatch) {
+              const n = Number(singleHoMatch[1]);
+              const prefixBefore = sanitizedForHeadOffice.slice(0, singleHoMatch.index ?? 0);
+              const isNegated = NEGATION_BEFORE_VALUE_RE.test(prefixBefore);
+              const isUncertain = UNCERTAINTY_MARKER_RE.test(sanitizedForHeadOffice);
+              if (Number.isFinite(n) && n >= 0) {
+                if (isNegated) {
+                  negatedMentions.push({
+                    field: "head_office_existing_registered_entities_count",
+                    negated_value: n,
+                  });
+                } else if (isUncertain) {
+                  headOfficeAmbiguousCandidates = [n];
+                  headOfficeAmbiguousReason = {
+                    th: `จำนวนนิติบุคคลที่ที่อยู่สำนักงานใหญ่ (${n} แห่ง) ยังระบุแบบไม่ยืนยัน กรุณายืนยันจำนวนที่แน่นอน`,
+                    en: `Head-office registered entity count (${n}) is phrased with uncertainty; please confirm the exact count.`,
+                  };
+                } else {
+                  headOfficeAffirmed.push(n);
+                }
+              }
+            } else if (EXPLICIT_UNCHANGED_RE.test(sanitizedForHeadOffice)) {
+              explicitlyUnchanged.add("head_office_existing_registered_entities_count");
+            }
+          }
+        }
+      }
+    }
+
+    // --- 3. Promoter Count (destination binding + negation guard) ---
+    if (/ผู้เริ่มก่อการ|\bpromoters?\b/i.test(clause)) {
+      const pFromTo =
+        clause.match(/ผู้เริ่มก่อการ[^0-9]{0,20}(?:จาก\s*)?([0-9]+)\s*คน?\s*(?:มา)?เป็น\s*([0-9]+)\s*คน/i) ||
+        clause.match(/\bpromoters?[^0-9]{0,20}\bfrom\s*([0-9]+)\s*(?:to|->|→)\s*([0-9]+)/i);
+      if (pFromTo) {
+        const prefix = clause.slice(0, pFromTo.index ?? 0);
+        const destN = Number(pFromTo[2]);
+        if (!NEGATION_BEFORE_VALUE_RE.test(prefix) && Number.isFinite(destN) && destN > 0) {
+          deltas.promoter_count = destN;
+        }
+      } else {
+        const pSingle =
+          clause.match(/ผู้เริ่มก่อการ[^0-9]{0,20}([0-9]+)\s*คน/i) ||
+          clause.match(/([0-9]+)\s*promoters?/i);
+        if (pSingle) {
+          const prefix = clause.slice(0, pSingle.index ?? 0);
+          const n = Number(pSingle[1]);
+          if (NEGATION_BEFORE_VALUE_RE.test(prefix)) {
+            negatedMentions.push({ field: "promoter_count", negated_value: n });
+          } else if (Number.isFinite(n) && n > 0) {
+            deltas.promoter_count = n;
+          }
+        }
+      }
+    }
+
+    // --- 4. Initial Paid-Up Percent (destination binding + negation guard) ---
+    if (/ชำระค่าหุ้น|\bpaid[\s-]?up\b/i.test(clause)) {
+      const puFromTo =
+        clause.match(
+          /ชำระค่าหุ้น(?:เริ่มต้น)?[^0-9]{0,20}(?:จาก\s*)?(?:ร้อยละ\s*)?([0-9]+(?:\.[0-9]+)?)\s*%?\s*(?:มา)?เป็น\s*(?:ร้อยละ\s*)?([0-9]+(?:\.[0-9]+)?)\s*%?/i
+        ) ||
+        clause.match(
+          /\bpaid[\s-]?up[^0-9]{0,20}\bfrom\s*([0-9]+(?:\.[0-9]+)?)\s*%?\s*(?:to|->|→)\s*([0-9]+(?:\.[0-9]+)?)\s*%?/i
+        );
+      if (puFromTo) {
+        const prefix = clause.slice(0, puFromTo.index ?? 0);
+        const destN = Number(puFromTo[2]);
+        if (!NEGATION_BEFORE_VALUE_RE.test(prefix) && Number.isFinite(destN) && destN >= 0 && destN <= 100) {
+          deltas.initial_paid_up_percent = destN;
+        }
+      } else {
+        const puSingle =
+          clause.match(/ชำระค่าหุ้น(?:เริ่มต้น)?[^0-9]{0,16}(?:ร้อยละ\s*)?([0-9]+(?:\.[0-9]+)?)\s*%?/i) ||
+          clause.match(/([0-9]+(?:\.[0-9]+)?)\s*%\s*paid[\s-]?up/i);
+        if (puSingle) {
+          const prefix = clause.slice(0, puSingle.index ?? 0);
+          const n = Number(puSingle[1]);
+          if (NEGATION_BEFORE_VALUE_RE.test(prefix)) {
+            negatedMentions.push({ field: "initial_paid_up_percent", negated_value: n });
+          } else if (Number.isFinite(n) && n >= 0 && n <= 100) {
+            deltas.initial_paid_up_percent = n;
+          }
+        }
+      }
+    }
+
+    // --- 5. Foreign Shareholding Percent (destination binding + negation guard) ---
+    if (/(?:ต่างชาติ|ชาวต่างชาติ)ถือหุ้น|\bforeign\b/i.test(clause)) {
+      const fFromTo =
+        clause.match(
+          /(?:ต่างชาติ|ชาวต่างชาติ)ถือหุ้น[^0-9]{0,20}(?:จาก\s*)?(?:ร้อยละ\s*)?([0-9]+(?:\.[0-9]+)?)\s*%?\s*(?:มา)?เป็น\s*(?:ร้อยละ\s*)?([0-9]+(?:\.[0-9]+)?)\s*%?/i
+        ) ||
+        clause.match(
+          /\bforeign[^0-9]{0,24}\bfrom\s*([0-9]+(?:\.[0-9]+)?)\s*%?\s*(?:to|->|→)\s*([0-9]+(?:\.[0-9]+)?)\s*%?/i
+        );
+      if (fFromTo) {
+        const prefix = clause.slice(0, fFromTo.index ?? 0);
+        const destN = Number(fFromTo[2]);
+        if (!NEGATION_BEFORE_VALUE_RE.test(prefix) && Number.isFinite(destN) && destN >= 0 && destN <= 100) {
+          deltas.foreign_shareholding_percent = destN;
+        }
+      } else {
+        const fSingle =
+          clause.match(/(?:ต่างชาติ|ชาวต่างชาติ)ถือหุ้น[^0-9]{0,12}(?:ร้อยละ\s*)?([0-9]+(?:\.[0-9]+)?)\s*%?/i) ||
+          clause.match(/([0-9]+(?:\.[0-9]+)?)\s*%\s*foreign/i);
+        if (fSingle) {
+          const prefix = clause.slice(0, fSingle.index ?? 0);
+          const n = Number(fSingle[1]);
+          if (NEGATION_BEFORE_VALUE_RE.test(prefix)) {
+            negatedMentions.push({ field: "foreign_shareholding_percent", negated_value: n });
+          } else if (Number.isFinite(n) && n >= 0 && n <= 100) {
+            deltas.foreign_shareholding_percent = n;
+          }
+        }
+      }
+    }
+  }
+
+  // Finalize Registered Capital (resolve unambiguous vs conflicting values)
+  const uniqueCapAffirmed = Array.from(new Set(capitalAffirmed));
+  if (capitalAmbiguousReason) {
+    ambiguousFields.push({
+      field: "registered_capital_thb",
+      reason_th: capitalAmbiguousReason.th,
+      reason_en: capitalAmbiguousReason.en,
+      candidate_values: capitalAmbiguousCandidates ?? [],
+    });
+  } else if (uniqueCapAffirmed.length > 1) {
+    ambiguousFields.push({
+      field: "registered_capital_thb",
+      reason_th: `พบค่าทุนจดทะเบียนที่ขัดแย้งกัน (${uniqueCapAffirmed.map((v) => v.toLocaleString("en-US")).join(" และ ")} บาท) กรุณายืนยันจำนวนที่ต้องการใช้จริง`,
+      reason_en: `Conflicting registered capital values stated (${uniqueCapAffirmed.map((v) => v.toLocaleString("en-US")).join(" vs ")} THB); please confirm which value applies.`,
+      candidate_values: uniqueCapAffirmed,
+    });
+  } else if (uniqueCapAffirmed.length === 1) {
+    deltas.registered_capital_thb = uniqueCapAffirmed[0];
+  }
+
+  // Finalize Head-Office Entities Count (resolve unambiguous vs conflicting values)
+  const uniqueHoAffirmed = Array.from(new Set(headOfficeAffirmed));
+  if (headOfficeAmbiguousReason) {
+    ambiguousFields.push({
+      field: "head_office_existing_registered_entities_count",
+      reason_th: headOfficeAmbiguousReason.th,
+      reason_en: headOfficeAmbiguousReason.en,
+      candidate_values: headOfficeAmbiguousCandidates ?? [],
+    });
+  } else if (uniqueHoAffirmed.length > 1) {
+    ambiguousFields.push({
+      field: "head_office_existing_registered_entities_count",
+      reason_th: `พบจำนวนนิติบุคคลที่ที่อยู่สำนักงานใหญ่ที่ขัดแย้งกัน (${uniqueHoAffirmed.join(" และ ")} แห่ง) กรุณายืนยันจำนวนที่แท้จริง`,
+      reason_en: `Conflicting head-office registered entity counts stated (${uniqueHoAffirmed.join(" vs ")}); please confirm the exact count.`,
+      candidate_values: uniqueHoAffirmed,
+    });
+  } else if (uniqueHoAffirmed.length === 1) {
+    deltas.head_office_existing_registered_entities_count = uniqueHoAffirmed[0];
+  }
+
+  return {
+    deltas,
+    explicitly_unchanged_fields: Array.from(explicitlyUnchanged),
+    ambiguous_fields: ambiguousFields,
+    negated_mentions: negatedMentions,
+  };
+}
+
 /**
  * Extracts explicit numeric fact corrections stated in a follow-up prompt (Thai or English).
  * Used ONLY on follow-up turns to merge explicit user fact corrections with untouched predecessor facts
@@ -620,88 +1183,7 @@ const TRACKED_FOUNDER_FACT_KEYS: ReadonlyArray<
 export function extractFormationFactDeltasFromQuestion(
   question: string
 ): Partial<NonNullable<FormationWorkbenchContext["founder_facts"]>> {
-  const norm = thaiDigitsToArabic(String(question || "")).replace(/\s+/g, " ");
-  const out: Partial<NonNullable<FormationWorkbenchContext["founder_facts"]>> = {};
-
-  // Registered capital in THB (e.g. "ทุนจดทะเบียน 6,000,000 บาท", "ทุนจดทะเบียน 6 ล้านบาท", "registered capital 6,000,000 THB", "6M THB")
-  const thCapMatch = norm.match(
-    /ทุนจดทะเบียน(?:\s*(?:เป็น|เพิ่มเป็น|แก้ไขเป็น|ปรับเป็น))?\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:\.[0-9]+)?)\s*(ล้านบาท|บาท)/i
-  );
-  if (thCapMatch) {
-    const rawVal = Number(thCapMatch[1].replace(/,/g, ""));
-    if (Number.isFinite(rawVal) && rawVal > 0) {
-      out.registered_capital_thb =
-        thCapMatch[2] === "ล้านบาท" ? Math.round(rawVal * 1_000_000) : Math.round(rawVal);
-    }
-  } else {
-    const enCapMatch = norm.match(
-      /(?:registered\s+capital|capital)\s*(?:of|to|is|=)?\s*(?:THB|฿)?\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:\.[0-9]+)?)\s*(million|m|thb|baht)?/i
-    );
-    if (enCapMatch) {
-      const rawVal = Number(enCapMatch[1].replace(/,/g, ""));
-      const unit = (enCapMatch[2] || "").toLowerCase();
-      if (Number.isFinite(rawVal) && rawVal > 0) {
-        out.registered_capital_thb =
-          unit === "million" || unit === "m" ? Math.round(rawVal * 1_000_000) : Math.round(rawVal);
-      }
-    }
-  }
-
-  // Head-office existing registered entities count (e.g. "นิติบุคคลอื่นแล้ว 6 แห่ง", "สำนักงานใหญ่ร่วมกับนิติบุคคลอื่น 6 แห่ง", "6 entities")
-  const thEntitiesMatch = norm.match(
-    /(?:นิติบุคคล(?:อื่น)?(?:แล้ว)?|สำนักงานใหญ่[^0-9]{0,40})\s*([0-9]+)\s*(?:แห่ง|ราย|บริษัท)/i
-  );
-  if (thEntitiesMatch) {
-    const n = Number(thEntitiesMatch[1]);
-    if (Number.isFinite(n) && n >= 0) {
-      out.head_office_existing_registered_entities_count = n;
-    }
-  } else {
-    const enEntitiesMatch = norm.match(
-      /([0-9]+)\s*(?:existing\s+)?(?:registered\s+)?(?:entities|companies)\s*(?:at\s+(?:the\s+)?(?:same\s+)?(?:head\s+office|address))?/i
-    );
-    if (enEntitiesMatch) {
-      const n = Number(enEntitiesMatch[1]);
-      if (Number.isFinite(n) && n >= 0) {
-        out.head_office_existing_registered_entities_count = n;
-      }
-    }
-  }
-
-  // Promoter count (e.g. "ผู้เริ่มก่อการ 3 คน", "3 promoters")
-  const promoterMatch =
-    norm.match(/ผู้เริ่มก่อการ[^0-9]{0,20}([0-9]+)\s*คน/i) ||
-    norm.match(/([0-9]+)\s*promoters?/i);
-  if (promoterMatch) {
-    const n = Number(promoterMatch[1]);
-    if (Number.isFinite(n) && n > 0) {
-      out.promoter_count = n;
-    }
-  }
-
-  // Initial paid-up percent (e.g. "ชำระค่าหุ้น 50%", "ชำระค่าหุ้นร้อยละ 50", "50% paid-up")
-  const paidUpMatch =
-    norm.match(/ชำระค่าหุ้น(?:เริ่มต้น)?[^0-9]{0,16}(?:ร้อยละ\s*)?([0-9]+(?:\.[0-9]+)?)\s*%?/i) ||
-    norm.match(/([0-9]+(?:\.[0-9]+)?)\s*%\s*paid[\s-]?up/i);
-  if (paidUpMatch) {
-    const n = Number(paidUpMatch[1]);
-    if (Number.isFinite(n) && n >= 0 && n <= 100) {
-      out.initial_paid_up_percent = n;
-    }
-  }
-
-  // Foreign equity percent (e.g. "ต่างชาติถือหุ้น 40%", "40% foreign")
-  const foreignMatch =
-    norm.match(/(?:ต่างชาติ|ชาวต่างชาติ)ถือหุ้น[^0-9]{0,12}(?:ร้อยละ\s*)?([0-9]+(?:\.[0-9]+)?)\s*%?/i) ||
-    norm.match(/([0-9]+(?:\.[0-9]+)?)\s*%\s*foreign/i);
-  if (foreignMatch) {
-    const n = Number(foreignMatch[1]);
-    if (Number.isFinite(n) && n >= 0 && n <= 100) {
-      out.foreign_shareholding_percent = n;
-    }
-  }
-
-  return out;
+  return analyzeFormationFactCorrectionsFromQuestion(question).deltas;
 }
 
 function resolvePredecessorFormationGuidance(
@@ -722,6 +1204,20 @@ function resolvePredecessorFormationGuidance(
   return ledger.published_answers[priorRev]?.grounded_answer_snapshot?.formation_guidance ?? null;
 }
 
+function recoverBaselineFactsForOldPredecessorSnapshot(
+  req: QueryRequest
+): Partial<NonNullable<FormationWorkbenchContext["founder_facts"]>> {
+  const recovered: Partial<NonNullable<FormationWorkbenchContext["founder_facts"]>> = {};
+  const priorUserTurns = (req.conversation_history || [])
+    .filter((t) => t.role === "user" && Boolean(t.content?.trim()))
+    .map((t) => t.content.trim());
+  for (const turnText of priorUserTurns) {
+    const parsed = analyzeFormationFactCorrectionsFromQuestion(turnText).deltas;
+    Object.assign(recovered, parsed);
+  }
+  return recovered;
+}
+
 function resolveMergedFormationFactsAndScope(
   req: QueryRequest,
   applicableDateIso: string,
@@ -731,6 +1227,7 @@ function resolveMergedFormationFactsAndScope(
   effectiveFounderFacts: NonNullable<FormationWorkbenchContext["founder_facts"]>;
   effectiveFormationStage: NonNullable<FormationWorkbenchContext["formation_stage"]>;
   appliedCorrections: Array<{ field: string; previous_value: unknown; updated_value: unknown }>;
+  ambiguousFactCorrections: AmbiguousFormationFactCorrection[];
   isFollowUp: boolean;
 } {
   const isFollowUp = Boolean(
@@ -738,11 +1235,40 @@ function resolveMergedFormationFactsAndScope(
       req.prior_saved_answer_revision?.trim() ||
       (req.conversation_history || []).some((t) => t.role === "user" && Boolean(t.content?.trim()))
   );
-  const prevFacts: Partial<NonNullable<FormationWorkbenchContext["founder_facts"]>> =
-    predecessorGuidance?.effective_facts ?? {};
   const reqFacts: Partial<NonNullable<FormationWorkbenchContext["founder_facts"]>> =
     req.formation_context?.founder_facts ?? {};
-  const textDeltas = isFollowUp ? extractFormationFactDeltasFromQuestion(req.question) : {};
+  // Old-snapshot compatibility: snapshots saved prior to `effective_facts` persistence lack
+  // `predecessorGuidance.effective_facts`. Fall back to the carried-over form baseline merged with
+  // facts stated in prior user turns so explicit follow-up corrections STILL override stale form fields!
+  const hasStoredPredecessorFacts = Boolean(
+    predecessorGuidance?.effective_facts &&
+      Object.keys(predecessorGuidance.effective_facts).length > 0
+  );
+  const prevFacts: Partial<NonNullable<FormationWorkbenchContext["founder_facts"]>> =
+    hasStoredPredecessorFacts
+      ? (predecessorGuidance!.effective_facts as Partial<
+          NonNullable<FormationWorkbenchContext["founder_facts"]>
+        >)
+      : isFollowUp
+        ? {
+            ...recoverBaselineFactsForOldPredecessorSnapshot(req),
+            ...reqFacts,
+          }
+        : {};
+
+  const followUpAnalysis: FormationFactExtractionAnalysis = isFollowUp
+    ? analyzeFormationFactCorrectionsFromQuestion(req.question)
+    : {
+        deltas: {},
+        explicitly_unchanged_fields: [],
+        ambiguous_fields: [],
+        negated_mentions: [],
+      };
+  const textDeltas = followUpAnalysis.deltas;
+  const unchangedSet = new Set<FounderFactKey>(followUpAnalysis.explicitly_unchanged_fields);
+  const ambiguousFieldSet = new Set<FounderFactKey>(
+    followUpAnalysis.ambiguous_fields.map((a) => a.field)
+  );
 
   const mergedFounderFacts: NonNullable<FormationWorkbenchContext["founder_facts"]> = {};
   const appliedCorrections: Array<{
@@ -757,22 +1283,21 @@ function resolveMergedFormationFactsAndScope(
     const textVal = textDeltas[key];
 
     let chosen: unknown = undefined;
-    if (reqVal !== undefined && reqVal !== null) {
-      // On a follow-up, if the caller left the structured form field at the untouched predecessor
-      // value while explicitly stating a new value in the follow-up correction text, honor the text delta!
-      if (
-        isFollowUp &&
-        textVal !== undefined &&
-        prevVal !== undefined &&
-        reqVal === prevVal &&
-        textVal !== prevVal
-      ) {
-        chosen = textVal;
+    if (isFollowUp && (ambiguousFieldSet.has(key) || unchangedSet.has(key))) {
+      // Never guess on an ambiguous correction or overwrite an explicitly unchanged fact!
+      chosen = prevVal !== undefined && prevVal !== null ? prevVal : reqVal;
+    } else if (isFollowUp && textVal !== undefined) {
+      // On a follow-up, an explicit unambiguous text correction MUST win over a stale form field
+      // (both when `reqVal === prevVal` on current snapshots AND on old snapshots lacking `effective_facts`).
+      if (reqVal !== undefined && reqVal !== null && prevVal !== undefined && reqVal !== prevVal) {
+        // User explicitly edited the form field away from predecessor; keep explicit text value if
+        // it also differs from predecessor, else honor explicit form edit.
+        chosen = textVal !== prevVal ? textVal : reqVal;
       } else {
-        chosen = reqVal;
+        chosen = textVal;
       }
-    } else if (textVal !== undefined) {
-      chosen = textVal;
+    } else if (reqVal !== undefined && reqVal !== null) {
+      chosen = reqVal;
     } else if (isFollowUp && prevVal !== undefined && prevVal !== null) {
       chosen = prevVal;
     }
@@ -812,6 +1337,7 @@ function resolveMergedFormationFactsAndScope(
     effectiveFounderFacts: mergedFounderFacts,
     effectiveFormationStage,
     appliedCorrections,
+    ambiguousFactCorrections: followUpAnalysis.ambiguous_fields,
     isFollowUp,
   };
 }
@@ -1056,6 +1582,7 @@ export function answerB03FormationWorkbenchQuery(
     effectiveFounderFacts,
     effectiveFormationStage,
     appliedCorrections,
+    ambiguousFactCorrections,
     isFollowUp,
   } = resolveMergedFormationFactsAndScope(req, effectiveDateIso, predecessorGuidance);
 
@@ -1070,34 +1597,39 @@ export function answerB03FormationWorkbenchQuery(
     })}`
   );
   const guardrailEval = evaluateFormationCaseGuardrails(effectiveFacts);
-  const retrieval =
-    guardrailEval.verdict === "MISSING_REQUIRED_FACTS_CLARIFY_FIRST"
-      ? {
-          retrieval_mode: retrievalMode,
-          vector_enabled: false as const,
-          applicable_date_iso: effectiveDateIso,
-          lookup_latency_ms: 0,
-          lexical_seed_row_ids: [],
-          graph_expanded_row_ids: [],
-          retrieved_records: [],
-          traversed_edges: [],
-          blocked_held_row_ids: [...B03_SLICE1_HELD_ROW_IDS],
-          blocked_unapproved_or_out_of_window_row_ids: [],
-          coverage_counts: {
-            steps_covered: 0,
-            forms_covered: 0,
-            amendments_covered: 0,
-            legal_requirement_rows: 0,
-            instruction_and_form_rows: 0,
-          },
-        }
-      : retrieveB03FormationEvidence(activeB03Pkg, req, {
-          retrievalMode,
-          applicableDateIso: effectiveDateIso,
-          guardrailEval,
-          effectiveFacts,
-          effectiveFormationStage,
-        });
+  const hasAmbiguousFactCorrection = ambiguousFactCorrections.length > 0;
+  const requiresClarificationFirst =
+    guardrailEval.verdict === "MISSING_REQUIRED_FACTS_CLARIFY_FIRST" || hasAmbiguousFactCorrection;
+  const effectiveGuardrailVerdict: FormationStructuredGuidance["guardrail_verdict"] =
+    hasAmbiguousFactCorrection ? "MISSING_REQUIRED_FACTS_CLARIFY_FIRST" : guardrailEval.verdict;
+  const retrieval = requiresClarificationFirst
+    ? {
+        retrieval_mode: retrievalMode,
+        vector_enabled: false as const,
+        applicable_date_iso: effectiveDateIso,
+        lookup_latency_ms: 0,
+        lexical_seed_row_ids: [],
+        graph_expanded_row_ids: [],
+        retrieved_records: [],
+        traversed_edges: [],
+        blocked_held_row_ids: [...B03_SLICE1_HELD_ROW_IDS],
+        blocked_unapproved_or_out_of_window_row_ids: [],
+        coverage_counts: {
+          steps_covered: 0,
+          forms_covered: 0,
+          amendments_covered: 0,
+          legal_requirement_rows: 0,
+          instruction_and_form_rows: 0,
+        },
+      }
+    : retrieveB03FormationEvidence(activeB03Pkg, req, {
+        retrievalMode,
+        applicableDateIso: effectiveDateIso,
+        guardrailEval,
+        effectiveFacts,
+        effectiveFormationStage,
+        isFollowUp,
+      });
 
   // Build EvidenceCard[] strictly from the store's actual overlaid Passage / LegalWork / LegalVersion / Artifact
   const evidenceCards: EvidenceCard[] = [];
@@ -1255,6 +1787,26 @@ export function answerB03FormationWorkbenchQuery(
     });
   }
 
+  if (hasAmbiguousFactCorrection) {
+    const ambiguousSummary = ambiguousFactCorrections
+      .map((a) => `${a.field}: ${a.reason_th}`)
+      .join(" | ");
+    claims.push({
+      claim_id: b03MatterScopedClaimId(traceId, "clarify_ambiguous_fact_correction"),
+      statement: `ยังไม่สามารถปรับแก้ข้อเท็จจริงโดยอัตโนมัติได้เนื่องจากข้อความปรับแก้ยังไม่ชัดเจนหรือมีหลายค่าทางเลือก: ${ambiguousSummary}`,
+      claim_type: "abstention_notice",
+      statement_role: "official_reasoning",
+      supporting_passage_ids: [],
+      applicable_version_id: null,
+      factual_conditions: [
+        `ambiguous_fields=${ambiguousFactCorrections.map((a) => a.field).join(",")}`,
+      ],
+      exceptions: [],
+      counterevidence_passage_ids: [],
+      verification_result: "CONDITIONAL_QUALIFIED",
+    });
+  }
+
   for (const rec of retrieval.retrieved_records) {
     const bound = passageByRowId.get(rec.row_id);
     if (!bound) continue;
@@ -1280,26 +1832,42 @@ export function answerB03FormationWorkbenchQuery(
     });
   }
 
-  const nextStep = resolveNextStepSummary(
-    {
-      ...req.formation_context,
-      formation_stage: effectiveFormationStage,
-      founder_facts: effectiveFounderFacts,
-    },
-    guardrailEval
-  );
-  const clarificationQuestions: string[] =
-    guardrailEval.missing_facts.length > 0
-      ? guardrailEval.missing_facts.map(
-          (f) =>
-            `กรุณาระบุข้อมูล ${MISSING_FACT_LABELS_TH[f] || f} เพื่อตรวจสอบเงื่อนไขและเอกสารประกอบการจัดตั้งบริษัทจำกัดให้ครบถ้วน`
-        )
-      : [];
+  const nextStep = hasAmbiguousFactCorrection
+    ? {
+        step_id: "formation_requirements" as B03WorkflowStepId,
+        title_th: "ยืนยันข้อเท็จจริงที่ต้องการปรับแก้ให้ชัดเจนก่อนปรับรายการเอกสารประกอบ",
+        title_en: "Clarify Ambiguous Fact Correction Before Updating Formation Guidance",
+        summary_th: ambiguousFactCorrections.map((a) => a.reason_th).join(" | "),
+      }
+    : resolveNextStepSummary(
+        {
+          ...req.formation_context,
+          formation_stage: effectiveFormationStage,
+          founder_facts: effectiveFounderFacts,
+        },
+        guardrailEval
+      );
+  const clarificationQuestions: string[] = [
+    ...guardrailEval.missing_facts.map(
+      (f) =>
+        `กรุณาระบุข้อมูล ${MISSING_FACT_LABELS_TH[f] || f} เพื่อตรวจสอบเงื่อนไขและเอกสารประกอบการจัดตั้งบริษัทจำกัดให้ครบถ้วน`
+    ),
+    ...ambiguousFactCorrections.map(
+      (a) => `${a.reason_th} (${a.reason_en})`
+    ),
+  ];
 
   const coverageWarnings: string[] = [];
   if (heldBlockers.length > 0) {
     coverageWarnings.push(
       `HELD_SOURCE_BLOCKER: ${heldBlockers.map((h) => `${h.row_id}: ${h.reason_th}`).join(" | ")}`
+    );
+  }
+  if (hasAmbiguousFactCorrection) {
+    coverageWarnings.push(
+      `AMBIGUOUS_FACT_CORRECTION_CLARIFY_FIRST: ${ambiguousFactCorrections
+        .map((a) => `${a.field} (${JSON.stringify(a.candidate_values)})`)
+        .join(", ")}`
     );
   }
   if (guardrailEval.verdict === "HISTORICAL_RULE_WITHHELD_HELD_SOURCE") {
@@ -1322,7 +1890,7 @@ export function answerB03FormationWorkbenchQuery(
   }
 
   let answerStatus: AnswerStatus = "ANSWERED";
-  if (guardrailEval.verdict === "MISSING_REQUIRED_FACTS_CLARIFY_FIRST") {
+  if (requiresClarificationFirst) {
     answerStatus = "NEEDS_CLARIFICATION";
   } else if (
     guardrailEval.verdict === "OUT_OF_SCOPE_ROUTE_OUT" ||
@@ -1375,16 +1943,20 @@ export function answerB03FormationWorkbenchQuery(
   ];
 
   // Render clearly structured Thai/English answer:
-  // - F04 missing-facts: clarification-first without presenting formation as ready!
+  // - F04 missing-facts or ambiguous follow-up fact corrections: clarification-first without guessing!
   // - All other cases: explicit separation of Legal Requirements vs DBD Filing Instructions & Official Forms!
   const answerLines: string[] =
-    guardrailEval.verdict === "MISSING_REQUIRED_FACTS_CLARIFY_FIRST"
+    requiresClarificationFirst
       ? [
           `## 1. ขั้นตอนถัดไป — ขอข้อเท็จจริงเพิ่มเติมก่อนดำเนินการ (Clarification Required)`,
           `- **${nextStep.title_th}** (${nextStep.title_en})`,
-          `- ยังไม่สามารถยืนยันความพร้อมการจัดตั้งบริษัทจำกัดหรือสรุปรายการเอกสารประกอบทั้งหมดได้จนกว่าจะได้รับข้อเท็จจริงพื้นฐานที่ขาดหายไป`,
+          `- ${
+            hasAmbiguousFactCorrection
+              ? "ระบบยังไม่ปรับแก้ข้อเท็จจริงโดยอัตโนมัติจนกว่าจะได้รับการยืนยันค่าที่ชัดเจน"
+              : "ยังไม่สามารถยืนยันความพร้อมการจัดตั้งบริษัทจำกัดหรือสรุปรายการเอกสารประกอบทั้งหมดได้จนกว่าจะได้รับข้อเท็จจริงพื้นฐานที่ขาดหายไป"
+          }`,
           "",
-          `## 2. ข้อเท็จจริงที่จำเป็นต้องระบุเพิ่มเติม (Missing Required Facts)`,
+          `## 2. ข้อเท็จจริงที่จำเป็นต้องยืนยันเพิ่มเติม (Clarification Questions)`,
           ...clarificationQuestions.map((q, idx) => `${idx + 1}. ${q}`),
           "",
           `## 3. ขอบเขตการให้คำแนะนำเท่านั้น (Guidance-Only Boundary)`,
@@ -1441,7 +2013,7 @@ export function answerB03FormationWorkbenchQuery(
     delta_package_id: activeB03Pkg.delta_package_id,
     retrieval_mode_used: retrievalMode,
     vector_enabled: false,
-    guardrail_verdict: guardrailEval.verdict,
+    guardrail_verdict: effectiveGuardrailVerdict,
     next_step: nextStep,
     checklist,
     legal_requirements: legalRequirements,
@@ -1453,7 +2025,9 @@ export function answerB03FormationWorkbenchQuery(
     effective_facts: effectiveFounderFacts,
     effective_formation_stage: effectiveFormationStage,
     applied_fact_corrections: appliedCorrections,
-    triggered_conditional_attachments: guardrailEval.conditional_attachment_triggers,
+    triggered_conditional_attachments: hasAmbiguousFactCorrection
+      ? []
+      : guardrailEval.conditional_attachment_triggers,
     gating_status: {
       live_activation_enabled: B03_SLICE1_LIVE_ACTIVATION_ENABLED,
       test_fixture_override_active: activeB03Info.test_fixture_override_active,
