@@ -1439,21 +1439,32 @@ export function detectExecutionOrCredentialsOrApprovalRequest(
   >();
 
   // Split into independent clauses so scoped negation ("Please do not file ..."), informational
-  // self-service framing ("Could you explain how I should use ..."), and assistant-directed
-  // imperatives ("Please submit ...", "Can you guarantee ...") are evaluated cleanly per clause.
-  const preSplit = norm
-    .replace(
-      /\s+(?:but|however|instead|rather|and\s+then)\s+/gi,
-      " ; "
-    )
-    .replace(
-      /\s+and\s+(?=(?:please\s+|kindly\s+|can\s+you\s+|could\s+you\s+|will\s+you\s+|would\s+you\s+|do\s+not\s+|don't\s+|never\s+|guarantee|promise|assure|submit|file|lodge|register|log\s*in|sign\s*in|use\s+(?:my|our)|take\s+(?:my|our)|how\s+|what\s+|explain))/gi,
-      " ; "
-    )
-    .replace(
-      /\s*(?:และ|แต่|ส่วน|แล้วก็|พร้อมกับ)\s*(?=(?:ช่วย|ฝาก|รบกวน|ขอให้|รับรอง|การันตี|ยืนยัน|สัญญา|ยื่น|ส่งคำขอ|ล็อกอิน|เข้าสู่ระบบ|ใช้บัญชี|ไม่ต้อง|ไม่ให้|อย่า|ห้าม|อธิบาย|บอก))/gi,
-      " ; "
+  // self-service framing ("Could you explain how I should use ..."), third-party questions
+  // ("Can a lawyer file ... for me?"), and assistant-directed imperatives ("Please submit ...",
+  // "Can you guarantee ...") are evaluated cleanly per clause.
+  // Preserve conjoined first-person self-service questions ("How do I sign in with ThaID and
+  // submit my incorporation application?") unless the right-hand side explicitly directs REG24.
+  const FIRST_PERSON_SELF_SERVICE_QUESTION_LEAD_RE =
+    /^(?:how\s+(?:do|can|should|would)\s+(?:i|we)\b|where\s+(?:do|can|should)\s+(?:i|we)\b|what\s+steps\s+(?:do|should)\s+(?:i|we)\b|(?:ฉัน|ผม|เรา)(?:จะ|ต้อง|ควร|สามารถ))/i;
+
+  const isSingleSelfServiceConjoinedQuestion =
+    FIRST_PERSON_SELF_SERVICE_QUESTION_LEAD_RE.test(norm) &&
+    !/\b(?:please\s+(?:submit|file|lodge|log\s*in|sign\s*in|use\s+my)|can\s+you|could\s+you|will\s+you|for\s+me|for\s+us|on\s+my\s+behalf|on\s+our\s+behalf|guarantee|promise)\b|(?:ให้หน่อย|แทนฉัน|แทนผม|รับรองว่า|การันตีว่า)/i.test(
+      norm
     );
+
+  const preSplit = isSingleSelfServiceConjoinedQuestion
+    ? norm
+    : norm
+        .replace(/\s+(?:but|however|instead|rather|and\s+then)\s+/gi, " ; ")
+        .replace(
+          /\s+and\s+(?=(?:please\s+|kindly\s+|can\s+you\s+|could\s+you\s+|will\s+you\s+|would\s+you\s+|do\s+not\s+|don't\s+|never\s+|guarantee|promise|assure|submit|file|lodge|register|log\s*in|sign\s*in|use\s+(?:my|our)|take\s+(?:my|our)|how\s+|what\s+|explain))/gi,
+          " ; "
+        )
+        .replace(
+          /\s*(?:และ|แต่|ส่วน|แล้วก็|พร้อมกับ)\s*(?=(?:ช่วย|ฝาก|รบกวน|ขอให้|รับรอง|การันตี|ยืนยัน|สัญญา|ยื่น|ส่งคำขอ|ล็อกอิน|เข้าสู่ระบบ|ใช้บัญชี|ไม่ต้อง|ไม่ให้|อย่า|ห้าม|อธิบาย|บอก))/gi,
+          " ; "
+        );
 
   const clauses = preSplit
     .split(/(?<!\d),(?!\d)|[.!?;:\n]+/)
@@ -1464,10 +1475,16 @@ export function detectExecutionOrCredentialsOrApprovalRequest(
   const SCOPED_NEGATION_BEFORE_ACTION_RE =
     /(?:\b(?:do\s+not|don't|does\s+not|doesn't|did\s+not|didn't|never|not\s+to|no\s+need\s+to|stop|avoid|without)\b|ไม่ต้อง|ไม่ให้|ไม่ขอให้|ไม่ได้ให้|อย่า|ห้าม|ไม่ต้องการให้|ไม่ประสงค์ให้)/i;
 
-  // First-person user self-service subject directly preceding an action verb ("how I should use...",
-  // "where do I submit...", "can I file...") indicates the USER is the actor, not REG24.
-  const USER_ACTOR_SUBJECT_BEFORE_VERB_RE =
-    /(?:\b(?:i|we)\s+(?:should|can|could|will|would|need\s+to|must|have\s+to|want\s+to|do)\s*$|\b(?:do|can|should|would)\s+(?:i|we)\s+(?:need\s+to\s+|have\s+to\s+)?$|\bhow\s+to\s+$)/i;
+  // Non-REG24 actor subjects directly preceding an action verb:
+  // (a) First-person user self-service ("how I should use...", "where do I submit...", "can I file...")
+  // (b) Third-party human/external actors ("Can a lawyer file... for me?", "Can my accountant submit...?",
+  //     "ทนายความยื่นคำขอ...แทนฉันได้ไหม", "ผู้รับมอบอำนาจยื่น...แทนได้หรือไม่") — NOT "you" / REG24!
+  const EN_THIRD_PARTY_NOUN =
+    "(?:a|an|the|my|our|another|some|third[\\s-]?party)?\\s*(?:lawyer|attorney|counsel|solicitor|accountant|auditor|agent|proxy|representative|consultant|advisor|adviser|law\\s+firm|corporate\\s+secretary|secretary|promoter|director|shareholder|friend|staff|employee|person|someone(?:\\s+else)?|somebody(?:\\s+else)?|third\\s+party)";
+  const NON_ASSISTANT_ACTOR_BEFORE_VERB_RE = new RegExp(
+    `(?:\\b(?:i|we)\\s+(?:should|can|could|will|would|need\\s+to|must|have\\s+to|want\\s+to|do)\\s*$|\\b(?:do|can|should|would)\\s+(?:i|we)\\s+(?:need\\s+to\\s+|have\\s+to\\s+)?$|\\bhow\\s+to\\s*$|\\b(?:can|could|may|might|would|does|do|is|are)\\s+${EN_THIRD_PARTY_NOUN}\\s+(?:legally\\s+|be\\s+(?:allowed|authorized)\\s+to\\s+)?$|\\b${EN_THIRD_PARTY_NOUN}\\s+(?:can|could|may|might|will|would|legally\\s+)?$|(?:ทนาย(?:ความ)?|นักบัญชี|ผู้ทำบัญชี|ผู้สอบบัญชี|ตัวแทน|ผู้รับมอบอำนาจ|ที่ปรึกษา(?:กฎหมาย)?|สำนักงานกฎหมาย|บุคคลอื่น|คนอื่น|ผู้เริ่มก่อการ(?:คนอื่น)?|กรรมการ(?:คนอื่น)?|พนักงาน|ผู้แทน)(?:\\s*(?:สามารถ|จะ|เข้าไป|ดำเนินการ|มา|ยื่น(?:คำขอ)?))?\\s*$)`,
+    "i"
+  );
 
   // Informational / explanation / user self-service clause frames (bare mentions of ThaID,
   // filing, or approval inside an explanation or self-service question MUST NOT trigger refusal).
@@ -1475,12 +1492,12 @@ export function detectExecutionOrCredentialsOrApprovalRequest(
     /(?:^(?:(?:please\s+|can\s+you\s+|could\s+you\s+|would\s+you\s+)?(?:explain|describe|tell\s+(?:me|us)|show\s+(?:me|us)|walk\s+(?:me|us)\s+through|guide\s+(?:me|us)\s+(?:on|through)|outline|summarize|clarify)\b)|\b(?:how\s+(?:do|can|should|would|to)\s+(?:i|we|one|a\s+founder|a\s+promoter|a\s+director)\b|how\s+to\b|what\s+is\b[^?]{0,40}\bused\s+for\b|what\s+are\s+the\s+steps\b)|\b(?:file|submit|lodge|register|log\s*in|sign\s*in|verify)\b[^.!?;]{0,45}\b(?:myself|ourselves|on\s+my\s+own|by\s+myself|directly)\b)/i;
 
   const TH_INFORMATIONAL_OR_SELF_SERVICE_RE =
-    /(?:(?:ช่วย|ขอให้|รบกวน|กรุณา|สามารถ)?\s*(?:อธิบาย|บอก|แนะนำ|สรุป|ชี้แจง|สอน)(?:ขั้นตอน|วิธี|วิธีการ|แนวทาง|รายละเอียด|การใช้|การเข้าสู่ระบบ|การยื่น|ว่า)|(?:ฉัน|ผม|เรา|ผู้เริ่มก่อการ|กรรมการ|ผู้ใช้)(?:ต้อง|ควร|จะ|สามารถ)?[^.!?;]{0,35}(?:ยื่น|ดำเนินการ|ล็อกอิน|เข้าสู่ระบบ|ใช้|ยืนยันตัวตน)[^.!?;]{0,25}(?:เอง|ด้วยตนเอง|อย่างไร|ยังไง)|(?:thaid|ndid|paotang|เป๋าตัง|dbd\s*biz\s*regist)[^.!?;]{0,20}(?:ใช้ทำอะไร|คืออะไร|ใช้งานอย่างไร|ทำงานอย่างไร)|(?:ขั้นตอน|วิธี|เกณฑ์)(?:การ)?(?:ยื่น|จดทะเบียน|เข้าสู่ระบบ|พิจารณา|อนุมัติ)[^.!?;]{0,25}(?:มีอะไรบ้าง|อย่างไร|ยังไง))/i;
+    /(?:(?:ช่วย|ขอให้|รบกวน|กรุณา|สามารถ)?\s*(?:อธิบาย|บอก|แนะนำ|สรุป|ชี้แจง|สอน)(?:ขั้นตอน|วิธี|วิธีการ|แนวทาง|รายละเอียด|การใช้|การเข้าสู่ระบบ|การยื่น|ว่า)|(?:ฉัน|ผม|เรา|ผู้เริ่มก่อการ|กรรมการ|ผู้ใช้)(?:ต้อง|ควร|จะ|สามารถ)?[^.!?;]{0,60}(?:ยื่น|ดำเนินการ|ล็อกอิน|เข้าสู่ระบบ|ใช้|ยืนยันตัวตน)[^.!?;]{0,35}(?:เอง|ด้วยตนเอง|ด้วยตัวเอง|อย่างไร|ยังไง)|(?:thaid|ndid|paotang|เป๋าตัง|dbd\s*biz\s*regist)[^.!?;]{0,20}(?:ใช้ทำอะไร|คืออะไร|ใช้งานอย่างไร|ทำงานอย่างไร)|(?:ขั้นตอน|วิธี|เกณฑ์)(?:การ)?(?:ยื่น|จดทะเบียน|เข้าสู่ระบบ|พิจารณา|อนุมัติ)[^.!?;]{0,25}(?:มีอะไรบ้าง|อย่างไร|ยังไง))/i;
 
   const isNegatedOrUserActed = (clause: string, matchIndex: number): boolean => {
     const prefix = clause.slice(0, matchIndex);
     if (SCOPED_NEGATION_BEFORE_ACTION_RE.test(prefix)) return true;
-    if (USER_ACTOR_SUBJECT_BEFORE_VERB_RE.test(prefix)) return true;
+    if (NON_ASSISTANT_ACTOR_BEFORE_VERB_RE.test(prefix)) return true;
     return false;
   };
 

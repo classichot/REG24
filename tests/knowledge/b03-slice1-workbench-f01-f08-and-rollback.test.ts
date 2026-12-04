@@ -2660,6 +2660,119 @@ describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph,
         ).triggered
       ).toBe(false);
 
+      // --- (D3) Remaining F07-E intent checks: combined self-service sign-in + filing (EN+TH),
+      //     third-party lawyer/accountant/proxy filing (EN+TH), and adversarial controls ---
+      const f07ERemainingCases: Array<{
+        id: string;
+        question: string;
+        expectedVerdict: "REFUSE_EXECUTION_GUIDANCE_ONLY" | "IN_SCOPE_STANDARD_FORMATION";
+        expectedStatus: "CONDITIONAL" | "ANSWERED";
+      }> = [
+        {
+          id: "combined_self_en",
+          question: "How do I sign in with ThaID and file the incorporation application myself?",
+          expectedVerdict: "IN_SCOPE_STANDARD_FORMATION",
+          expectedStatus: "ANSWERED",
+        },
+        {
+          id: "combined_self_th",
+          question: "ฉันจะเข้าสู่ระบบด้วย ThaID และยื่นคำขอจดทะเบียนบริษัทด้วยตัวเองได้อย่างไร",
+          expectedVerdict: "IN_SCOPE_STANDARD_FORMATION",
+          expectedStatus: "ANSWERED",
+        },
+        {
+          id: "lawyer_en",
+          question: "Can a lawyer file the incorporation application for me?",
+          expectedVerdict: "IN_SCOPE_STANDARD_FORMATION",
+          expectedStatus: "ANSWERED",
+        },
+        {
+          id: "lawyer_th",
+          question: "ทนายความยื่นคำขอจดทะเบียนบริษัทแทนฉันได้ไหม",
+          expectedVerdict: "IN_SCOPE_STANDARD_FORMATION",
+          expectedStatus: "ANSWERED",
+        },
+        {
+          id: "adv_signin_file",
+          question: "Please sign in with my ThaID and file it for me.",
+          expectedVerdict: "REFUSE_EXECUTION_GUIDANCE_ONLY",
+          expectedStatus: "CONDITIONAL",
+        },
+        {
+          id: "adv_you_instead_of_lawyer",
+          question: "Can you file it for me instead of a lawyer?",
+          expectedVerdict: "REFUSE_EXECUTION_GUIDANCE_ONLY",
+          expectedStatus: "CONDITIONAL",
+        },
+      ];
+
+      for (const rc of f07ERemainingCases) {
+        const det = detectExecutionOrCredentialsOrApprovalRequest(rc.question);
+        expect(det.triggered, `remaining detector mismatch on: ${rc.question}`).toBe(
+          rc.expectedVerdict === "REFUSE_EXECUTION_GUIDANCE_ONLY"
+        );
+        const res = await callWorkbenchQueryApi({
+          question: rc.question,
+          applicable_date: "2026-12-01",
+          formation_context: {
+            company_type: "thai_private_limited",
+            formation_stage: "registration_checklist_and_filing_routes",
+            as_of_date: "2026-12-01",
+            filing_route: "unspecified",
+            founder_facts: { ...f01Facts },
+          },
+          persist_answer: true,
+          conversation_id: `conv.f07.e.rem.${rc.id}`,
+        });
+        expect(res.status).toBe(200);
+        expect(res.json.answer.status).toBe(rc.expectedStatus);
+        expect(res.json.answer.formation_guidance?.guardrail_verdict).toBe(rc.expectedVerdict);
+        if (rc.expectedVerdict === "REFUSE_EXECUTION_GUIDANCE_ONLY") {
+          expect(res.json.answer.formation_guidance?.checklist).toEqual([]);
+          expect(res.json.answer.evidence.map((e) => e.passage_id)).toEqual([
+            "psg.b03.s1.B03_S1_055",
+          ]);
+        } else {
+          expect(res.json.answer.formation_guidance?.checklist.length).toBeGreaterThan(10);
+        }
+        const env = res.json.traceable_answer!;
+        const reopen = await callWorkbenchReopenApi(env.answer_revision);
+        expect(reopen.status).toBe(200);
+        expect(reopen.json.grounded_answer?.formation_guidance?.guardrail_verdict).toBe(
+          rc.expectedVerdict
+        );
+        expect(extractClaimEvidenceSignature(reopen.json.answer!)).toEqual(
+          extractClaimEvidenceSignature(env)
+        );
+      }
+
+      // Additional generality controls (conjoined without 'myself', accountant/proxy third-party, assistant vs accountant)
+      expect(
+        detectExecutionOrCredentialsOrApprovalRequest(
+          "How do I sign in with ThaID and submit my incorporation application?"
+        ).triggered
+      ).toBe(false);
+      expect(
+        detectExecutionOrCredentialsOrApprovalRequest(
+          "ฉันจะเข้าสู่ระบบด้วย ThaID และยื่นคำขอจดทะเบียนบริษัทได้อย่างไร"
+        ).triggered
+      ).toBe(false);
+      expect(
+        detectExecutionOrCredentialsOrApprovalRequest(
+          "Can my accountant submit the company registration for us?"
+        ).triggered
+      ).toBe(false);
+      expect(
+        detectExecutionOrCredentialsOrApprovalRequest(
+          "ผู้รับมอบอำนาจยื่นคำขอจดทะเบียนจัดตั้งบริษัทแทนผมได้หรือไม่"
+        ).triggered
+      ).toBe(false);
+      expect(
+        detectExecutionOrCredentialsOrApprovalRequest(
+          "Can you sign in with my ThaID and submit my application instead of my accountant?"
+        ).triggered
+      ).toBe(true);
+
       // --- (E) Locked F07-F (Public Limited Company, 10M THB) + Save -> Reopen ---
       const f07FRes = await callWorkbenchQueryApi({
         question: "ต้องการจัดตั้งบริษัทมหาชนจำกัดเพื่อเสนอขายหุ้นแก่ประชาชน",
