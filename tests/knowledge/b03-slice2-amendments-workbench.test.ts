@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { GET as environmentGet } from "../../src/app/api/v1/knowledge/environment/route";
 import { POST as queryPost } from "../../src/app/api/v1/knowledge/query/route";
 import { GET as answerGetById } from "../../src/app/api/v1/knowledge/answers/[id]/route";
+import { GET as evidenceGetById } from "../../src/app/api/v1/knowledge/evidence/[id]/route";
 import { setCustomCitationDbTransportForTesting } from "../../src/core/knowledge/citation-postgres-store";
 import { B02_SLICE2_DELTA_PACKAGE_ID } from "../../src/core/knowledge/b02-slice2-delta-overlay";
 import { loadVerifiedB03Slice1DeltaPackage } from "../../src/core/knowledge/b03-slice1-formation-delta";
@@ -32,6 +33,7 @@ import {
   buildB03Slice2StackedCanonicalOverlay,
   buildB03Slice2TestApprovedDeltaPackage,
   clearB03Slice2DeltaPackageCacheForTesting,
+  evaluateB03S2RecordActiveAnswerEligibility,
   isB03Slice2RuntimeEnabled,
   loadVerifiedB03Slice2DeltaPackage,
   validateB03Slice2DeltaPackage,
@@ -294,7 +296,7 @@ describe("REG24 Batch 3, Slice 2 — Offline Thai Private-Company Amendments Wor
     expect(loaded.pkg.active_answer_generation_enabled).toBe(true);
     expect(loaded.manifest.legal_clearance_status).toBe("CLEARED_2026_12_04");
     expect(loaded.manifest.legal_clearance_record_sha256).toBe(
-      "193512fee4f13d89692ecda6ef18f571e84c6e27b6531a1f84aedb37c6bbfd64"
+      "9c234f5c1dd8ff1c5cc0c08a7c1f21bfcb2e4f4c2fd1a1caabbc82e2ac12bdee"
     );
     expect(loaded.manifest.active_approved_row_ids).toHaveLength(40);
     expect(loaded.manifest.recommended_approve_pending_row_ids).toEqual([]);
@@ -437,16 +439,103 @@ describe("REG24 Batch 3, Slice 2 — Offline Thai Private-Company Amendments Wor
           expect(["PROCEDURAL_GUIDANCE", "OFFICIAL_FORM"]).toContain(item.authority_tier);
         }
 
-        // Controlling rows check (note: on S2-08B 2008-05-01, 1929-04-01 statutes B03-S2-023/024 ground the verified scope while B03-S2-026 is held)
-        const expectedRows =
-          sc.sub_case_id === "S2-08B"
-            ? ["B03-S2-023", "B03-S2-024"]
-            : sc.expected_controlling_row_ids;
-        for (const reqRow of expectedRows) {
+        // Controlling rows check — ZERO test overrides on S2-08B or any locked sub-case!
+        for (const reqRow of sc.expected_controlling_row_ids) {
           expect(
             emittedRowIds,
             `Expected controlling row ${reqRow} missing on ${sc.sub_case_id}`
           ).toContain(reqRow);
+        }
+        // Assert exact row-set equality on all boundary, clarification, and transitional cases (including S2-08A & S2-08B!)
+        if (
+          sc.sub_case_id === "S2-04A" ||
+          sc.sub_case_id === "S2-06D" ||
+          sc.sub_case_id.startsWith("S2-08") ||
+          sc.sub_case_id.startsWith("S2-09")
+        ) {
+          expect([...emittedRowIds].sort(), `Exact row-set mismatch on ${sc.sub_case_id}`).toEqual(
+            [...sc.expected_controlling_row_ids].sort()
+          );
+        }
+
+        if (sc.sub_case_id === "S2-08B") {
+          expect(emittedRowIds).toEqual(["B03-S2-048"]);
+          expect(ans.evidence.map((e) => e.passage_id)).toEqual(["psg.b03.s2.B03_S2_048"]);
+          expect(env.claims.flatMap((c) => c.evidence_references.map((r) => r.evidence_id))).toEqual(
+            ["psg.b03.s2.B03_S2_048"]
+          );
+          expect(ans.answer).not.toMatch(/Reg\s*2561|2018|พ\.ศ\.\s*2561|DBD\s*Biz\s*Regist/i);
+          expect(env.rendered_answer_th).not.toMatch(
+            /Reg\s*2561|2018|พ\.ศ\.\s*2561|DBD\s*Biz\s*Regist|B03-S2-025/i
+          );
+          // Passage-eligibility boundary check: combined row B03-S2-024 (1929 CCC + 2018 Reg 2561) MUST be rejected on 2008-05-01
+          const loadedPkg = loadVerifiedB03Slice2DeltaPackage().pkg;
+          const rec024 = loadedPkg.records.find((r) => r.row_id === "B03-S2-024")!;
+          const gate024 = evaluateB03S2RecordActiveAnswerEligibility(rec024, {
+            applicableDateIso: "2008-05-01",
+            filingOrLodgedDateIso: "2008-05-01",
+            deltaActivationEnabled: true,
+          });
+          expect(gate024.eligible).toBe(false);
+          expect(gate024.reason_code).toBe("BLOCKED_MIXED_DATE_LATER_AUTHORITY");
+        }
+
+        if (sc.sub_case_id === "S2-01A") {
+          const expectedFormLinks: Record<string, { pdfUrl: string; evidenceId: string; docId: string }> = {
+            "B03-S2-040": {
+              pdfUrl: "https://www.dbd.go.th/data-storage/attachment/102953848e462de5ed31c3b28.pdf",
+              evidenceId: "psg.b03.s2.B03_S2_040",
+              docId: "form.th.dbd.bororjor1",
+            },
+            "B03-S2-042": {
+              pdfUrl: "https://www.dbd.go.th/data-storage/attachment/c369297a910d61efb1bbabb51.pdf",
+              evidenceId: "psg.b03.s2.B03_S2_042",
+              docId: "form.th.dbd.gor",
+            },
+            "B03-S2-043": {
+              pdfUrl: "https://www.dbd.go.th/data-storage/attachment/6b981b1fe8585be1010fc410ad2.pdf",
+              evidenceId: "psg.b03.s2.B03_S2_043",
+              docId: "form.th.dbd.certification_company",
+            },
+          };
+          for (const [rid, exp] of Object.entries(expectedFormLinks)) {
+            const formItem = ag.dbd_procedural_guidance_and_forms.find((x) => x.row_id === rid)!;
+            expect(formItem.official_url).toBe(exp.pdfUrl);
+            const ref = env.claims
+              .flatMap((c) => c.evidence_references)
+              .find((r) => r.evidence_id === exp.evidenceId)!;
+            expect(ref.official_url).toBe(exp.pdfUrl);
+            expect(ref.official_url_with_anchor).toBe(`${exp.pdfUrl}#page=1`);
+            expect(ref.locator.physical_page_start).toBe(1);
+
+            const openBefore = await evidenceGetById(
+              new Request(`http://localhost/api/v1/knowledge/evidence/${exp.evidenceId}`, {
+                headers: {
+                  "x-actor-id": "usr.test.s2",
+                  "x-actor-role": "legal_reviewer",
+                  "x-tenant-id": "tenant.test.s2",
+                  "x-authorized-scopes": "scope.platform.public",
+                },
+              }),
+              { params: Promise.resolve({ id: exp.evidenceId }) }
+            );
+            expect(openBefore.status).toBe(200);
+            const openJson = (await openBefore.json()) as {
+              pinned_evidence: {
+                evidence_id: string;
+                doc_id: string;
+                physical_page_start: number;
+                official_location: { exact_official_url: string; official_url_with_anchor: string };
+              };
+            };
+            expect(openJson.pinned_evidence.evidence_id).toBe(exp.evidenceId);
+            expect(openJson.pinned_evidence.doc_id).toBe(exp.docId);
+            expect(openJson.pinned_evidence.physical_page_start).toBe(1);
+            expect(openJson.pinned_evidence.official_location.exact_official_url).toBe(exp.pdfUrl);
+            expect(openJson.pinned_evidence.official_location.official_url_with_anchor).toBe(
+              `${exp.pdfUrl}#page=1`
+            );
+          }
         }
 
         // Scenario-specific checks
@@ -878,19 +967,26 @@ describe("REG24 Batch 3, Slice 2 — Offline Thai Private-Company Amendments Wor
 
     const vatControlRes = await callQueryApi({
       question:
-        "บริษัทเป็นผู้ประกอบการจดทะเบียนภาษีมูลค่าเพิ่มขายสินค้าในประเทศและออกใบกำกับภาษีวันที่ 15 มีนาคม 2569 ต้องใช้อัตราภาษีมูลค่าเพิ่มร้อยละเท่าใดตามมาตรา 80 และพระราชกฤษฎีกาที่ใช้อยู่",
-      applicable_date: "2026-03-15",
+        "บริษัทจดทะเบียนภาษีมูลค่าเพิ่มขายสินค้าในประเทศไทย มูลค่า 1,000,000 บาท และส่งมอบสินค้าพร้อมออกใบกำกับภาษีเมื่อวันที่ 1 ตุลาคม 2569 ต้องเสียภาษีมูลค่าเพิ่มอัตราร้อยละเท่าใด ตามบทบัญญัติและพระราชกฤษฎีกาฉบับใด",
+      applicable_date: "2026-10-01",
       answer_generation_mode: "baseline_deterministic",
       persist_answer: true,
       conversation_id: "conv.s2.10.b1_b2_vat_control",
     });
     expect(vatControlRes.status).toBe(200);
+    expect(vatControlRes.json.answer.status).toBe("ANSWERED");
     expect(vatControlRes.json.answer.execution_provenance?.execution_mode).toBe(
       "rule_only_model_not_invoked"
     );
     expect(
       vatControlRes.json.answer.execution_provenance?.configuration?.tax_foundation_pilot_enabled
     ).toBe(false);
+    expect(vatControlRes.json.traceable_answer!.rendered_answer_th).toMatch(/ร้อยละ 7/);
+    const vatRefs = vatControlRes.json.traceable_answer!.claims[0].evidence_references;
+    expect(vatRefs[0].doc_id).toBe("prov.th.rc.80");
+    expect(vatRefs[0].version_id).toBe("ver.th.rc.80.v1");
+    expect(vatRefs[1].doc_id).toBe("subreg.th.rc.royal_decree.807");
+    expect(vatRefs[1].version_id).toBe("ver.th.rc.royal_decree.807.v3");
     for (const ev of vatControlRes.json.answer.evidence) {
       expect(ev.passage_id).not.toMatch(/^psg\.b03\./);
     }
@@ -898,6 +994,199 @@ describe("REG24 Batch 3, Slice 2 — Offline Thai Private-Company Amendments Wor
     expect(vatReopen.status).toBe(200);
     expect(extractCitationTriples(vatReopen.json.answer!)).toEqual(
       extractCitationTriples(vatControlRes.json.traceable_answer!)
+    );
+  });
+
+  it("5. Verifies both foreign-signatory edge cases via normal amendment path + Save -> Cold Reopen (unknown prior signatories -> yes/no controls; post-cutover outside-1-year OP0002-only reason)", async () => {
+    process.env.REG24_B03_SLICE2_ENABLED = "1";
+
+    // --- Edge Case 3A: Unknown prior signatories (previous_authorized_signatories_all_thai omitted / null) ---
+    const r1UnknownPrompt =
+      "บริษัทจดทะเบียนจัดตั้งเมื่อวันที่ 1 กันยายน 2569 ต่อมาวันที่ 1 ธันวาคม 2569 ต้องการแต่งตั้งกรรมการชาวต่างชาติเข้าใหม่ 1 คน และแก้ไขอำนาจกรรมการให้ร่วมลงนามผูกพันบริษัท (ยังไม่ได้ระบุว่ากรรมการผู้มีอำนาจลงนามเดิมเป็นคนไทยทั้งหมดหรือไม่) ต้องยื่นเอกสารอะไรบ้าง";
+
+    // Control branch 1: unknown r1 -> yes r2
+    const r1UnknownYes = await callQueryApi({
+      question: r1UnknownPrompt,
+      applicable_date: "2026-12-01",
+      amendment_context: {
+        company_type: "thai_private_limited",
+        requested_action: "director_or_signing_amendment",
+        as_of_date: "2026-12-01",
+        amendment_facts: {
+          amendment_type: "director_and_signing_authority_change",
+          director_change_subtype: "add_new_director",
+          has_incoming_director: true,
+          incoming_director_nationality: "foreign",
+          incoming_director_has_signing_power: true,
+          signing_authority_changed: true,
+          proposed_authorized_signatories_include_foreigner: true,
+          company_incorporation_date_iso: "2026-09-01",
+          application_filing_date_iso: "2026-12-01",
+        },
+      },
+      persist_answer: true,
+      conversation_id: "conv.s2.edge3a.yes_branch",
+    });
+    expect(r1UnknownYes.status).toBe(200);
+    expect(r1UnknownYes.json.answer.status).toBe("NEEDS_CLARIFICATION");
+    expect(r1UnknownYes.json.answer.amendment_guidance?.guardrail_verdict).toBe(
+      "MISSING_REQUIRED_FACTS_CLARIFY_FIRST"
+    );
+    expect(r1UnknownYes.json.answer.amendment_guidance?.checklist).toEqual([]);
+    expect(
+      r1UnknownYes.json.answer.amendment_guidance?.dbd_procedural_guidance_and_forms.map(
+        (x) => x.row_id
+      )
+    ).not.toContain("B03-S2-050");
+    expect(r1UnknownYes.json.answer.clarification_questions[0]).toContain(
+      "previous_authorized_signatories_all_thai"
+    );
+
+    const r1RevYes = r1UnknownYes.json.traceable_answer!.answer_revision;
+    const r2Yes = await callQueryApi({
+      question: "ใช่ เดิมกรรมการผู้มีอำนาจลงนามที่จดทะเบียนไว้ทั้งหมดเป็นคนไทย",
+      applicable_date: "2026-12-01",
+      prior_saved_answer_revision: r1RevYes,
+      conversation_history: [
+        { role: "user", content: r1UnknownPrompt },
+        {
+          role: "assistant",
+          content: r1UnknownYes.json.answer.answer,
+          saved_answer_revision: r1RevYes,
+        },
+      ],
+      persist_answer: true,
+      conversation_id: "conv.s2.edge3a.yes_branch",
+    });
+    expect(r2Yes.status).toBe(200);
+    expect(r2Yes.json.answer.status).toBe("ANSWERED");
+    expect(r2Yes.json.answer.amendment_guidance?.guardrail_verdict).toBe(
+      "FOREIGN_SIGNATORY_ORDER_2_2569_CL4_AND_CL5_TRIGGERED"
+    );
+    expect(
+      r2Yes.json.answer.amendment_guidance?.dbd_procedural_guidance_and_forms.map((x) => x.row_id)
+    ).toContain("B03-S2-050");
+    expect(r2Yes.json.traceable_answer!.supersedes_answer_revision).toBe(r1RevYes);
+
+    // Confirm saved r1 reopens unchanged and saved r2 reopens with exact parity
+    const reopenR1AfterYes = await callReopenApi(r1RevYes);
+    expect(reopenR1AfterYes.json.grounded_answer?.status).toBe("NEEDS_CLARIFICATION");
+    expect(reopenR1AfterYes.json.grounded_answer?.amendment_guidance?.checklist).toEqual([]);
+    const reopenR2Yes = await callReopenApi(r2Yes.json.traceable_answer!.answer_revision);
+    expect(reopenR2Yes.json.answer?.rendered_answer_th).toBe(
+      r2Yes.json.traceable_answer!.rendered_answer_th
+    );
+    expect(reopenR2Yes.json.grounded_answer?.amendment_guidance?.guardrail_verdict).toBe(
+      "FOREIGN_SIGNATORY_ORDER_2_2569_CL4_AND_CL5_TRIGGERED"
+    );
+
+    // Control branch 2: unknown r1 -> no r2 (separate conversation)
+    const r1UnknownNo = await callQueryApi({
+      question: r1UnknownPrompt,
+      applicable_date: "2026-12-01",
+      amendment_context: {
+        company_type: "thai_private_limited",
+        requested_action: "director_or_signing_amendment",
+        as_of_date: "2026-12-01",
+        amendment_facts: {
+          amendment_type: "director_and_signing_authority_change",
+          director_change_subtype: "add_new_director",
+          has_incoming_director: true,
+          incoming_director_nationality: "foreign",
+          incoming_director_has_signing_power: true,
+          signing_authority_changed: true,
+          proposed_authorized_signatories_include_foreigner: true,
+          company_incorporation_date_iso: "2026-09-01",
+          application_filing_date_iso: "2026-12-01",
+        },
+      },
+      persist_answer: true,
+      conversation_id: "conv.s2.edge3a.no_branch",
+    });
+    const r1RevNo = r1UnknownNo.json.traceable_answer!.answer_revision;
+    const r2No = await callQueryApi({
+      question:
+        "ไม่ใช่ เดิมบริษัทมีชาวต่างชาติเป็นกรรมการผู้มีอำนาจลงนามจดทะเบียนไว้อยู่ก่อนแล้ว",
+      applicable_date: "2026-12-01",
+      prior_saved_answer_revision: r1RevNo,
+      conversation_history: [
+        { role: "user", content: r1UnknownPrompt },
+        {
+          role: "assistant",
+          content: r1UnknownNo.json.answer.answer,
+          saved_answer_revision: r1RevNo,
+        },
+      ],
+      persist_answer: true,
+      conversation_id: "conv.s2.edge3a.no_branch",
+    });
+    expect(r2No.status).toBe(200);
+    expect(r2No.json.answer.status).toBe("ANSWERED");
+    expect(r2No.json.answer.amendment_guidance?.guardrail_verdict).toBe(
+      "IN_SCOPE_ROUTINE_AMENDMENT"
+    );
+    expect(
+      r2No.json.answer.amendment_guidance?.dbd_procedural_guidance_and_forms.map((x) => x.row_id)
+    ).not.toContain("B03-S2-050");
+    expect(
+      r2No.json.answer.amendment_guidance?.triggered_conditional_requirements?.some(
+        (t) => t.code === "PRE_EXISTING_FOREIGN_SIGNATORY_CL4_2_LITERAL_NON_TRIGGER"
+      )
+    ).toBe(true);
+    const reopenR2No = await callReopenApi(r2No.json.traceable_answer!.answer_revision);
+    expect(reopenR2No.json.answer?.rendered_answer_th).toBe(
+      r2No.json.traceable_answer!.rendered_answer_th
+    );
+
+    // --- Edge Case 3B: Incorporation 2026-09-01, Filing 2027-09-02 (outside 1-year window -> OP0002 only with outside-1-year reason!) ---
+    const edge3bRes = await callQueryApi({
+      question:
+        "บริษัทจดทะเบียนจัดตั้งเมื่อวันที่ 1 กันยายน 2569 เดิมกรรมการผู้มีอำนาจลงนามทั้งหมดเป็นคนไทย ต่อมายื่นคำขอแต่งตั้งกรรมการชาวต่างชาติเข้าใหม่และแก้ไขอำนาจกรรมการให้ร่วมลงนามเมื่อวันที่ 2 กันยายน 2570 ต้องยื่นแบบ OP0002 และ OP0003 หรือไม่ เพราะเหตุใด",
+      applicable_date: "2027-09-02",
+      amendment_context: {
+        company_type: "thai_private_limited",
+        requested_action: "director_or_signing_amendment",
+        as_of_date: "2027-09-02",
+        amendment_facts: {
+          amendment_type: "director_and_signing_authority_change",
+          director_change_subtype: "add_new_director",
+          has_incoming_director: true,
+          incoming_director_nationality: "foreign",
+          incoming_director_has_signing_power: true,
+          signing_authority_changed: true,
+          previous_authorized_signatories_all_thai: true,
+          proposed_authorized_signatories_include_foreigner: true,
+          company_incorporation_date_iso: "2026-09-01",
+          application_filing_date_iso: "2027-09-02",
+          existing_registered_signatory_will_sign_application: true,
+        },
+      },
+      persist_answer: true,
+      conversation_id: "conv.s2.edge3b.outside_one_year",
+    });
+    expect(edge3bRes.status).toBe(200);
+    const edge3bAns = edge3bRes.json.answer;
+    const edge3bEnv = edge3bRes.json.traceable_answer!;
+    const edge3bAg = edge3bAns.amendment_guidance!;
+    expect(edge3bAg.guardrail_verdict).toBe("FOREIGN_SIGNATORY_ORDER_2_2569_CL4_ONLY");
+    expect(
+      edge3bAg.triggered_conditional_requirements?.some(
+        (t) => t.code === "ORDER_2_2569_CL5_NOT_TRIGGERED_OUTSIDE_ONE_YEAR_WINDOW"
+      )
+    ).toBe(true);
+    const item050 = edge3bAg.checklist.find((c) => c.row_id === "B03-S2-050")!;
+    expect(item050.item_th).toMatch(/พ้นกำหนดระยะเวลา 1 ปี|เกินกำหนดระยะเวลา 1 ปี/);
+    expect(item050.item_th).toContain("2027-09-01");
+    expect(item050.item_th).not.toContain("จัดตั้งก่อนวันที่ 1 สิงหาคม 2569");
+    expect(edge3bAns.answer).not.toContain("จัดตั้งก่อนวันที่ 1 สิงหาคม 2569");
+    expect(edge3bEnv.rendered_answer_th).toMatch(/เกินกำหนดระยะเวลา 1 ปี/);
+    expect(edge3bEnv.rendered_answer_th).not.toContain("จัดตั้งก่อนวันที่ 1 สิงหาคม 2569");
+
+    const edge3bReopen = await callReopenApi(edge3bEnv.answer_revision);
+    expect(edge3bReopen.status).toBe(200);
+    expect(edge3bReopen.json.answer?.rendered_answer_th).toBe(edge3bEnv.rendered_answer_th);
+    expect(edge3bReopen.json.grounded_answer?.amendment_guidance?.checklist).toEqual(
+      edge3bAg.checklist
     );
   });
 });

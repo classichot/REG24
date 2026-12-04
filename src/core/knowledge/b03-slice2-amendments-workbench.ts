@@ -184,12 +184,14 @@ function extractQuestionAmendmentDeltas(
   inferred_company_type?: AmendmentWorkbenchContext["company_type"];
   inferred_requested_action?: AmendmentWorkbenchContext["requested_action"];
   explicit_unknown_shared_address_count?: boolean;
+  explicit_unknown_previous_signatories?: boolean;
 } {
   const norm = thaiDigitsToArabic(String(question || "")).replace(/\s+/g, " ").trim();
   const out: Partial<AmendmentWorkbenchFacts> & {
     inferred_company_type?: AmendmentWorkbenchContext["company_type"];
     inferred_requested_action?: AmendmentWorkbenchContext["requested_action"];
     explicit_unknown_shared_address_count?: boolean;
+    explicit_unknown_previous_signatories?: boolean;
   } = {};
   if (!norm) return out;
 
@@ -304,6 +306,67 @@ function extractQuestionAmendmentDeltas(
     out.resignation_effective_date_in_future = true;
   }
 
+  // Foreign signatory / co-signatory addition & prior authorized-signatory nationality extraction (incl. yes/no follow-ups)
+  const mentionsNoSigningPowerForForeign =
+    /(?:คนต่างด้าว|ชาวต่างชาติ|กรรมการต่างชาติ)[^.!?;]{0,45}ไม่มีอำนาจลงนาม|\bforeign\s+director\s+without\s+signing\s+(?:power|authority)\b/i.test(
+      norm
+    );
+  if (
+    !mentionsNoSigningPowerForForeign &&
+    (/(?:แต่งตั้ง|เพิ่ม)[^.!?;]{0,50}(?:คนต่างด้าว|ชาวต่างชาติ|กรรมการชาวต่างชาติ)[^.!?;]{0,60}(?:ผู้มีอำนาจลงนาม|ร่วมลงนาม|ลงนามผูกพันบริษัท)|แก้ไขอำนาจกรรมการให้(?:คนต่างด้าว|ชาวต่างชาติ|กรรมการชาวต่างชาติ)(?:เป็นกรรมการผู้มีอำนาจลงนาม|ร่วมลงนาม)|\b(?:add(?:ing)?|appoint(?:ing)?)\s+(?:a\s+|one\s+)?foreign\s+(?:authorized\s+)?(?:co-?signatory|signatory|signing\s+director)\b|\bforeign\s+director\s+(?:who\s+can|with\s+authority\s+to)\s+(?:sign|co-?sign)\b/i.test(
+      norm
+    ))
+  ) {
+    out.proposed_authorized_signatories_include_foreigner = true;
+    out.signing_authority_changed = true;
+    if (/(?:แต่งตั้ง|เพิ่ม|เข้าใหม่|\bappoint|\badd(?:ing)?\s+(?:a\s+)?foreign\s+director)/i.test(norm)) {
+      out.has_incoming_director = true;
+      out.incoming_director_nationality = "foreign";
+      out.incoming_director_has_signing_power = true;
+    }
+  }
+
+  if (
+    /(?:ยังไม่ทราบ|ไม่ทราบ|ไม่แน่ใจ|ไม่ได้ระบุ)[^.!?;]{0,80}(?:กรรมการ(?:ผู้มีอำนาจ)?ลงนาม(?:เดิม)?|คนไทยทั้งหมด)|\b(?:do\s+not\s+know|don't\s+know|unknown|unsure|not\s+specified)\s+whether\s+(?:all\s+)?(?:previous|prior|existing)\s+(?:registered\s+)?(?:authorized\s+)?signator/i.test(
+      norm
+    )
+  ) {
+    out.explicit_unknown_previous_signatories = true;
+    out.previous_authorized_signatories_all_thai = null;
+    out.previous_signing_group_all_thai = null;
+  } else if (
+    /(?:เดิม|ก่อนหน้านี้|ปัจจุบัน)?[^.!?;]{0,50}(?:มี(?:คนต่างด้าว|ชาวต่างชาติ|กรรมการชาวต่างชาติ|กรรมการต่างชาติ)เป็นกรรมการผู้มีอำนาจ(?:ร่วม)?ลงนาม(?:อยู่แล้ว|อยู่เดิม|อยู่ก่อนแล้ว|จดทะเบียนไว้อยู่แล้ว)|กรรมการผู้มีอำนาจลงนามเดิมไม่ได้เป็นคนไทยทั้งหมด)|\b(?:not\s+all\s+(?:previous|prior|existing)\s+(?:registered\s+)?(?:authorized\s+)?signatories\s+were\s+thai|already\s+had\s+a\s+(?:registered\s+)?foreign\s+(?:authorized\s+)?(?:co-?signatory|signatory|signing\s+director))\b/i.test(
+      norm
+    ) ||
+    (hasPriorFacts && /^(?:ไม่ใช่(?:ครับ|ค่ะ)?|ไม่ครับ|ไม่ค่ะ|no\b)(?:[\s,.:;-]|$)/i.test(norm))
+  ) {
+    out.previous_authorized_signatories_all_thai = false;
+    out.previous_signing_group_all_thai = false;
+  } else if (
+    /(?:เดิม|ก่อนหน้านี้)[^.!?;]{0,60}กรรมการ(?:ผู้มีอำนาจ)?ลงนาม(?:ผูกพันบริษัท)?(?:ที่จดทะเบียนไว้)?ทั้งหมด(?:มีสัญชาติไทย|เป็นคนไทย)|กรรมการ(?:ผู้มีอำนาจ)?ลงนาม(?:ที่จดทะเบียนไว้)?เดิมทั้งหมดเป็นคนไทย|\ball\s+(?:previous|prior|existing)\s+(?:registered\s+)?(?:authorized\s+)?signatories\s+were\s+thai\b/i.test(
+      norm
+    ) ||
+    (hasPriorFacts &&
+      /^(?:ใช่(?:ครับ|ค่ะ)?|yes\b)(?:[\s,.:;-]|$)/i.test(norm) &&
+      !/ไม่ใช่/.test(norm))
+  ) {
+    out.previous_authorized_signatories_all_thai = true;
+    out.previous_signing_group_all_thai = true;
+  }
+
+  const incIsoMatch =
+    norm.match(/(?:จัดตั้ง(?:บริษัท)?(?:เมื่อ)?วันที่|incorporat(?:ed|ion)(?:\s+date)?(?:\s+on)?)\s*(\d{4}-\d{2}-\d{2})/i);
+  if (incIsoMatch && isValidIsoDate(incIsoMatch[1])) {
+    out.company_incorporation_date_iso = incIsoMatch[1];
+    out.incorporation_date = incIsoMatch[1];
+  }
+  const filIsoMatch =
+    norm.match(/(?:ยื่น(?:คำขอ)?(?:แก้ไข)?(?:เมื่อ)?วันที่|fil(?:ed|ing)(?:\s+date)?(?:\s+on)?)\s*(\d{4}-\d{2}-\d{2})/i);
+  if (filIsoMatch && isValidIsoDate(filIsoMatch[1])) {
+    out.application_filing_date_iso = filIsoMatch[1];
+    out.filing_date = filIsoMatch[1];
+  }
+
   return out;
 }
 
@@ -375,6 +438,7 @@ export function resolveMergedAmendmentFactsAndScope(
       inferred_company_type: _ct,
       inferred_requested_action: _ra,
       explicit_unknown_shared_address_count,
+      explicit_unknown_previous_signatories,
       ...qFactPatch
     } = questionDeltas;
     applyPatch(qFactPatch);
@@ -392,11 +456,16 @@ export function resolveMergedAmendmentFactsAndScope(
       mergedRawFacts.existing_registered_entities_at_new_address_count = null;
       mergedRawFacts.proposed_address_existing_registered_entities_count = null;
     }
+    if (explicit_unknown_previous_signatories) {
+      mergedRawFacts.previous_authorized_signatories_all_thai = null;
+      mergedRawFacts.previous_signing_group_all_thai = null;
+    }
   } else {
     const {
       inferred_company_type: _ct,
       inferred_requested_action: _ra,
       explicit_unknown_shared_address_count,
+      explicit_unknown_previous_signatories,
       ...qFactPatch
     } = questionDeltas;
     applyPatch(qFactPatch);
@@ -404,6 +473,14 @@ export function resolveMergedAmendmentFactsAndScope(
     if (explicit_unknown_shared_address_count && explicitFacts.proposed_address_existing_registered_entities_count === undefined && explicitFacts.existing_registered_entities_at_new_address_count === undefined) {
       mergedRawFacts.existing_registered_entities_at_new_address_count = null;
       mergedRawFacts.proposed_address_existing_registered_entities_count = null;
+    }
+    if (
+      explicit_unknown_previous_signatories &&
+      explicitFacts.previous_authorized_signatories_all_thai === undefined &&
+      explicitFacts.previous_signing_group_all_thai === undefined
+    ) {
+      mergedRawFacts.previous_authorized_signatories_all_thai = null;
+      mergedRawFacts.previous_signing_group_all_thai = null;
     }
   }
 
@@ -752,7 +829,7 @@ export function evaluateAmendmentCaseGuardrails(
       ineligibility_triggers,
       route_out_triggers,
       conditional_triggers,
-      controlling_row_ids: facts.as_of_date_iso >= "2018-12-01" ? ["B03-S2-048"] : ["B03-S2-001"],
+      controlling_row_ids: ["B03-S2-048"],
       authority_vs_filer_distinction,
     };
   }
@@ -774,7 +851,7 @@ export function evaluateAmendmentCaseGuardrails(
       ineligibility_triggers,
       route_out_triggers,
       conditional_triggers,
-      controlling_row_ids: ["B03-S2-023", "B03-S2-024"],
+      controlling_row_ids: ["B03-S2-048"],
       authority_vs_filer_distinction,
     };
   }
@@ -801,7 +878,37 @@ export function evaluateAmendmentCaseGuardrails(
 
   // 5. Foreign signing-director applicability & transitional rules (S2-03A/B/C & S2-04A/B)
   const recordByRowId = new Map(pkg.records.map((r) => [r.row_id, r]));
-  if (facts.proposed_signatories_include_foreigner && facts.previous_signatories_all_thai !== false) {
+
+  // Keep unknown (`null`) prior authorized signatories strictly distinct from confirmed `true`!
+  if (
+    facts.proposed_signatories_include_foreigner &&
+    effectiveLodgedOrFilingDate >= B03_S2_ORDER_1_2569_FOREIGN_SIGNATORY_EFFECTIVE_DATE &&
+    facts.previous_signatories_all_thai === null
+  ) {
+    missing_facts.push("previous_authorized_signatories_all_thai");
+    if (
+      effectiveLodgedOrFilingDate >= B03_S2_ORDER_2_2569_FOREIGN_SIGNATORY_EFFECTIVE_DATE &&
+      !facts.incorporation_date_iso
+    ) {
+      missing_facts.push("company_incorporation_date_iso");
+    }
+    return {
+      verdict: "MISSING_REQUIRED_FACTS_CLARIFY_FIRST",
+      disposition: "NEEDS_CLARIFICATION",
+      missing_facts,
+      held_blockers,
+      ineligibility_triggers,
+      route_out_triggers,
+      conditional_triggers,
+      controlling_row_ids:
+        effectiveLodgedOrFilingDate >= B03_S2_ORDER_2_2569_FOREIGN_SIGNATORY_EFFECTIVE_DATE
+          ? ["B03-S2-046"]
+          : ["B03-S2-049"],
+      authority_vs_filer_distinction,
+    };
+  }
+
+  if (facts.proposed_signatories_include_foreigner && facts.previous_signatories_all_thai === true) {
     // Pre-cutover / already-lodged filing in 2026-04-01..2026-07-31 (incl. 2026-07-28 after Gazette pub 2026-07-27!)
     if (
       effectiveLodgedOrFilingDate >= B03_S2_ORDER_1_2569_FOREIGN_SIGNATORY_EFFECTIVE_DATE &&
@@ -896,9 +1003,9 @@ export function evaluateAmendmentCaseGuardrails(
 
       const incOnOrAfterCutover =
         facts.incorporation_date_iso >= B03_S2_ORDER_2_2569_FOREIGN_SIGNATORY_EFFECTIVE_DATE;
+      const oneYearCutoffIso = addOneYearIso(facts.incorporation_date_iso);
       const withinOneYear =
-        incOnOrAfterCutover &&
-        effectiveLodgedOrFilingDate <= addOneYearIso(facts.incorporation_date_iso);
+        incOnOrAfterCutover && effectiveLodgedOrFilingDate <= oneYearCutoffIso;
 
       conditional_triggers.push({
         code: "ORDER_2_2569_CL4_2_INVESTMENT_CONFIRMATION_OP0002",
@@ -912,6 +1019,12 @@ export function evaluateAmendmentCaseGuardrails(
           code: "ORDER_2_2569_CL5_AMEND_EXPLANATION_OP0003_AND_BANK_STATEMENT",
           row_id: "B03-S2-050",
           reason: `คำสั่งที่ 2/2569 ข้อ 5: บริษัทจดทะเบียนจัดตั้งตั้งแต่วันที่ 1 สิงหาคม 2569 เป็นต้นไป (${facts.incorporation_date_iso}) และยื่นแก้ไขตามข้อ 4 ไม่เกิน 1 ปี (${effectiveLodgedOrFilingDate}) ต้องส่งหนังสือชี้แจงการลงทุนกรณีแก้ไขเพิ่มเติม (OP0003) พร้อมรายการเดินบัญชีธนาคาร (Bank Statement) แสดงการรับชำระค่าหุ้นจัดตั้ง`,
+        });
+      } else if (incOnOrAfterCutover) {
+        conditional_triggers.push({
+          code: "ORDER_2_2569_CL5_NOT_TRIGGERED_OUTSIDE_ONE_YEAR_WINDOW",
+          row_id: "B03-S2-046",
+          reason: `คำสั่งที่ 2/2569 ข้อ 5: แม้บริษัทจดทะเบียนจัดตั้งตั้งแต่วันที่ 1 สิงหาคม 2569 เป็นต้นไป (${facts.incorporation_date_iso}) แต่วันยื่นคำขอแก้ไข (${effectiveLodgedOrFilingDate}) เกินกำหนดระยะเวลา 1 ปีนับแต่วันจดทะเบียนจัดตั้งบริษัท (ครบกำหนด 1 ปีวันที่ ${oneYearCutoffIso}) จึงไม่เข้าเงื่อนไขข้อ 5 ไม่ต้องส่งแบบ OP0003 หรือรายการเดินบัญชีธนาคาร (ส่งเฉพาะแบบ OP0002 ตามข้อ 4(2))`,
         });
       }
 
@@ -1142,6 +1255,8 @@ export function evaluateAmendmentCaseGuardrails(
 const MISSING_AMENDMENT_FACT_LABELS_TH: Record<string, string> = {
   existing_registered_entities_at_new_address_count:
     "จำนวนห้างหุ้นส่วนหรือบริษัทจำกัดที่จดทะเบียนใช้สถานที่ตั้งสำนักงานแห่งใหญ่แห่งใหม่นั้นอยู่แล้ว (ไม่นับรวมคู่สัญญาบริการ ลูกค้า หรือผู้รับจ้าง/ซัพพลายเออร์) เพื่อตรวจสอบเงื่อนไขคำสั่งที่ 4/2568 ข้อ 2",
+  previous_authorized_signatories_all_thai:
+    "กรรมการผู้มีอำนาจลงนามผูกพันบริษัทตามที่จดทะเบียนไว้เดิมทั้งหมดมีสัญชาติไทยใช่หรือไม่ (previous_authorized_signatories_all_thai: ใช่ / ไม่ใช่) — ยังไม่สรุปให้ต้องส่งเอกสารการลงทุนในชั้นนี้: (ก) หากเดิมเป็นคนไทยทั้งหมด จะเข้าเกณฑ์คำสั่งที่ 2/2569 ข้อ 4(2) (และข้อ 5 หากจัดตั้งตั้งแต่ 1 สิงหาคม 2569 และยื่นแก้ไขไม่เกิน 1 ปี); (ข) หากเดิมมีคนต่างด้าวเป็นกรรมการผู้มีอำนาจลงนามจดทะเบียนไว้อยู่ก่อนแล้ว จะไม่เข้าเกณฑ์คำสั่งที่ 2/2569 ข้อ 4(2) โดยอัตโนมัติ (ทั้งนี้นายทะเบียนยังมีดุลพินิจตรวจสอบตามระเบียบฯ พ.ศ. 2561 ข้อ 9 และข้อ 11)",
   company_incorporation_date_iso:
     "วันที่จดทะเบียนจัดตั้งบริษัทจำกัด (incorporation_date) เพื่อตรวจสอบว่าเข้าเกณฑ์คำสั่งที่ 2/2569 ข้อ 5 (จัดตั้งตั้งแต่วันที่ 1 สิงหาคม 2569 และยื่นแก้ไขไม่เกิน 1 ปี -> ต้องยื่น OP0003 และ Bank Statement) หรือเข้าเฉพาะข้อ 4(2) (ยื่นเฉพาะ OP0002)",
 };
@@ -1192,7 +1307,9 @@ export function answerB03AmendmentWorkbenchQuery(
     can_request_or_handle_credentials: false,
     can_promise_registrar_approval: false,
     notice_th:
-      "ขอบเขตการให้คำแนะนำเท่านั้น (Guidance Only): REG24 ให้คำแนะนำข้อกฎหมายและขั้นตอนการจดทะเบียนแก้ไขเพิ่มเติมบริษัทจำกัดเท่านั้น ไม่สามารถยื่นคำขอต่อกรมพัฒนาธุรกิจการค้า (DBD / DBD Biz Regist) แทนผู้ใช้ ไม่ขอหรือจัดเก็บข้อมูลยืนยันตัวตน/รหัสผ่าน (DBD Biz Regist, ThaID, NDID, Paotang) และไม่สามารถรับรองผลการอนุมัติของนายทะเบียนได้",
+      fallbackDateIso < "2018-12-01"
+        ? "ขอบเขตการให้คำแนะนำเท่านั้น (Guidance Only): REG24 ให้คำแนะนำข้อกฎหมายและขั้นตอนการจดทะเบียนแก้ไขเพิ่มเติมบริษัทจำกัดเท่านั้น ไม่สามารถยื่นคำขอต่อกรมพัฒนาธุรกิจการค้า (DBD) แทนผู้ใช้ ไม่ขอหรือจัดเก็บข้อมูลยืนยันตัวตนหรือรหัสผ่านของผู้ใช้ และไม่สามารถรับรองผลการอนุมัติของนายทะเบียนได้"
+        : "ขอบเขตการให้คำแนะนำเท่านั้น (Guidance Only): REG24 ให้คำแนะนำข้อกฎหมายและขั้นตอนการจดทะเบียนแก้ไขเพิ่มเติมบริษัทจำกัดเท่านั้น ไม่สามารถยื่นคำขอต่อกรมพัฒนาธุรกิจการค้า (DBD / DBD Biz Regist) แทนผู้ใช้ ไม่ขอหรือจัดเก็บข้อมูลยืนยันตัวตน/รหัสผ่าน (DBD Biz Regist, ThaID, NDID, Paotang) และไม่สามารถรับรองผลการอนุมัติของนายทะเบียนได้",
   };
 
   // FAIL-CLOSED DEFAULT GATE: When Slice 2 is OFF or unapproved (`B03_SLICE2_LIVE_ACTIVATION_ENABLED = false`),
@@ -1348,14 +1465,25 @@ export function answerB03AmendmentWorkbenchQuery(
       ? normalized.application_lodged_date_iso
       : normalized.filing_date_iso;
 
+  const isBoundaryVerdict =
+    guardrailEval.verdict === "OUT_OF_SCOPE_ROUTE_OUT" ||
+    guardrailEval.verdict === "REFUSE_EXECUTION_GUIDANCE_ONLY" ||
+    guardrailEval.verdict === "HISTORICAL_RULE_WITHHELD_HELD_SOURCE";
+
   const retrievedRecords: B03S2DeltaRecord[] = [];
   for (const r of activeB03S2Pkg.records) {
     if (heldSet.has(r.row_id) || oosSet.has(r.row_id)) continue;
     if (!controllingSet.has(r.row_id)) continue;
+    const candidatePassage = state.passages[r.passage_id];
     const gate = evaluateB03S2RecordActiveAnswerEligibility(r, {
       applicableDateIso: normalized.as_of_date_iso,
       filingOrLodgedDateIso: effectiveFilingOrLodgedDate,
       deltaActivationEnabled: activeB03S2Pkg.active_answer_generation_enabled,
+      passageText: candidatePassage?.exact_text ?? r.official_verbatim_thai_text,
+      evaluationRole:
+        isBoundaryVerdict && r.workflow_step === "out_of_scope_and_guidance_boundary"
+          ? "present_day_operational_boundary"
+          : "substantive_as_of_authority",
     });
     if (gate.eligible) {
       retrievedRecords.push(r);
@@ -1445,12 +1573,33 @@ export function answerB03AmendmentWorkbenchQuery(
         })),
     });
 
-    // Tailor B03-S2-050 summary cleanly when Cl. 4(2) OP0002 applies WITHOUT Cl. 5 OP0003 (S2-03C)
-    const effectiveSummary =
+    const isPre2018OperationalBoundary =
+      rec.row_id === "B03-S2-048" && normalized.as_of_date_iso < "2018-12-01";
+    const isPostCutoverOutsideOneYearOp0002Only =
       rec.row_id === "B03-S2-050" &&
-      guardrailEval.verdict === "FOREIGN_SIGNATORY_ORDER_2_2569_CL4_ONLY"
-        ? `ใช้เฉพาะหนังสือยืนยันการลงทุน (แบบ OP0002) ตามคำสั่งที่ 2/2569 ข้อ 4(2) เท่านั้น — ไม่ต้องส่งหนังสือชี้แจงการลงทุนกรณีแก้ไขเพิ่มเติม (OP0003) หรือ Bank Statement ตามข้อ 5 เนื่องจากบริษัทจดทะเบียนจัดตั้งก่อนวันที่ 1 สิงหาคม 2569 (${normalized.incorporation_date_iso}) | ${rec.required_fact}`
-        : rec.required_fact;
+      guardrailEval.verdict === "FOREIGN_SIGNATORY_ORDER_2_2569_CL4_ONLY" &&
+      Boolean(
+        normalized.incorporation_date_iso &&
+          normalized.incorporation_date_iso >= B03_S2_ORDER_2_2569_FOREIGN_SIGNATORY_EFFECTIVE_DATE
+      );
+
+    // Tailor B03-S2-050 summary cleanly from the ACTUAL Clause 5 sub-condition that failed:
+    // - pre-cutover incorporation (< 2026-08-01, e.g. S2-03C) vs.
+    // - post-cutover incorporation (>= 2026-08-01) filed outside the 1-year window (> addOneYearIso(inc)).
+    // Also strip post-2018 Reg 2561 / Biz Regist text when B03-S2-048 is cited strictly as the
+    // present-day operational guidance-only boundary on a pre-2018 historical query (S2-08B).
+    const effectiveSummary = isPre2018OperationalBoundary
+      ? "ขอบเขตการให้คำแนะนำของระบบในปัจจุบัน (Present-Day Operational Guidance Boundary — ไม่ใช่ข้อกฎหมายสารบัญญัติย้อนหลัง ณ วันที่พิจารณา): REG24 ให้คำแนะนำเท่านั้น ไม่รับรหัสผ่าน ไม่ยื่นคำขอแทน และไม่รับรองผลการอนุมัติ โดยนายทะเบียนมีอำนาจตรวจสอบและเรียกเอกสารเพิ่มเติมตามกฎหมาย"
+      : isPostCutoverOutsideOneYearOp0002Only
+        ? `ใช้เฉพาะหนังสือยืนยันการลงทุน (แบบ OP0002) ตามคำสั่งที่ 2/2569 ข้อ 4(2) เท่านั้น — ไม่ต้องส่งหนังสือชี้แจงการลงทุนกรณีแก้ไขเพิ่มเติม (OP0003) หรือ Bank Statement ตามข้อ 5 เนื่องจากยื่นคำขอแก้ไขเมื่อวันที่ ${effectiveFilingOrLodgedDate} ซึ่งพ้นกำหนดระยะเวลา 1 ปีนับแต่วันจดทะเบียนจัดตั้งบริษัท (${normalized.incorporation_date_iso}; ครบกำหนด 1 ปีวันที่ ${addOneYearIso(normalized.incorporation_date_iso!)}) | ${rec.required_fact}`
+        : rec.row_id === "B03-S2-050" &&
+            guardrailEval.verdict === "FOREIGN_SIGNATORY_ORDER_2_2569_CL4_ONLY"
+          ? `ใช้เฉพาะหนังสือยืนยันการลงทุน (แบบ OP0002) ตามคำสั่งที่ 2/2569 ข้อ 4(2) เท่านั้น — ไม่ต้องส่งหนังสือชี้แจงการลงทุนกรณีแก้ไขเพิ่มเติม (OP0003) หรือ Bank Statement ตามข้อ 5 เนื่องจากบริษัทจดทะเบียนจัดตั้งก่อนวันที่ 1 สิงหาคม 2569 (${normalized.incorporation_date_iso}) | ${rec.required_fact}`
+          : rec.required_fact;
+
+    const effectiveItemDate = isPre2018OperationalBoundary
+      ? null
+      : rec.validity_window.valid_from;
 
     const item: FormationAuthorityGuidanceItem = {
       row_id: rec.row_id,
@@ -1460,7 +1609,7 @@ export function answerB03AmendmentWorkbenchQuery(
       passage_id: psg.passage_id,
       version_id: ver.version_id,
       official_url: officialUrl,
-      effective_date: rec.validity_window.valid_from,
+      effective_date: effectiveItemDate,
       summary: effectiveSummary,
     };
 
@@ -1493,7 +1642,9 @@ export function answerB03AmendmentWorkbenchQuery(
       seenUrls.add(linkKey);
       officialLinks.push({
         row_id: rec.row_id,
-        label: `${rec.document_version} (${rec.row_id})`,
+        label: isPre2018OperationalBoundary
+          ? `Present-Day Operational Guidance Boundary (${rec.row_id})`
+          : `${rec.document_version} (${rec.row_id})`,
         authority_tier: rec.authority_tier,
         url: officialUrl,
         passage_id: psg.passage_id,
@@ -1501,9 +1652,15 @@ export function answerB03AmendmentWorkbenchQuery(
       });
     }
 
+    const claimStatement = isPre2018OperationalBoundary
+      ? `[Operational Boundary | ${rec.row_id} | ${rec.authority_tier}] ${effectiveSummary}`
+      : isPostCutoverOutsideOneYearOp0002Only
+        ? `[DBD Guidance/Form | ${rec.row_id} | ${rec.authority_tier}] การยื่นคำขอแก้ไขเกินกำหนดระยะเวลา 1 ปีนับแต่วันจดทะเบียนจัดตั้งบริษัท จึงไม่เข้าเงื่อนไขข้อ 5 ไม่ต้องส่งหนังสือชี้แจงการลงทุน OP0003 หรือรายการเดินบัญชีธนาคาร โดยใช้เฉพาะหนังสือยืนยันการลงทุน OP0002 ตามข้อ 4(2) เท่านั้น — ${rec.required_fact}`
+        : `[${isBindingAuthority ? "Binding Legal Authority" : "DBD Guidance/Form"} | ${rec.row_id} | ${rec.authority_tier}] ${rec.required_fact}`;
+
     claims.push({
       claim_id: b03S2MatterScopedClaimId(traceId, rec.row_id.replace(/[^a-zA-Z0-9]/g, "_")),
-      statement: `[${isBindingAuthority ? "Binding Legal Authority" : "DBD Guidance/Form"} | ${rec.row_id} | ${rec.authority_tier}] ${rec.required_fact}`,
+      statement: claimStatement,
       claim_type: "qualified_legal_synthesis",
       statement_role: isBindingAuthority ? "statutory_text" : "official_conclusion",
       supporting_passage_ids: [psg.passage_id],
@@ -1511,7 +1668,7 @@ export function answerB03AmendmentWorkbenchQuery(
       factual_conditions: [
         `workflow_step=${rec.workflow_step}`,
         `authority_tier=${rec.authority_tier}`,
-        `effective_from=${rec.validity_window.valid_from || "unknown"}`,
+        `effective_from=${effectiveItemDate || "operational_boundary"}`,
       ],
       exceptions: [],
       counterevidence_passage_ids: [],
@@ -1549,7 +1706,9 @@ export function answerB03AmendmentWorkbenchQuery(
             }
           : guardrailEval.verdict === "MISSING_REQUIRED_FACTS_CLARIFY_FIRST"
             ? {
-                step_id: "workflow_b_shared_office_verification",
+                step_id: normalized.is_head_office_move
+                  ? "workflow_b_shared_office_verification"
+                  : "workflow_a_foreign_signatory_director_and_transition",
                 title_th: "ขอข้อเท็จจริงจำเป็นเพิ่มเติมก่อนสรุปเอกสารประกอบ (Clarification Required)",
                 title_en: "Clarify Missing Amendment Facts Before Determining Checklist",
                 summary_th: clarificationQuestions.join(" | "),
@@ -1667,7 +1826,9 @@ export function answerB03AmendmentWorkbenchQuery(
                 `- **${nextStep.title_th}** (${nextStep.title_en})`,
                 ...guardrailEval.held_blockers.map((h) => `- **[${h.row_id} — HELD]** ${h.reason_th}`),
                 "",
-                `## 2. ข้อกฎหมายที่ยืนยันได้ ณ วันที่พิจารณา (Verified Authority Only — 0 Held Citations)`,
+                normalized.as_of_date_iso < "2018-12-01"
+                  ? `## 2. ขอบเขตการให้คำแนะนำของระบบในปัจจุบัน (Present-Day Operational Guidance Boundary — 0 Held Citations)`
+                  : `## 2. ข้อกฎหมายที่ยืนยันได้ ณ วันที่พิจารณา (Verified Authority Only — 0 Held Citations)`,
                 ...bindingLegalAuthority.map(
                   (i) =>
                     `- **[${i.authority_tier} | ${i.row_id}]** ${i.summary} _(${i.passage_id} · ${i.official_url})_`

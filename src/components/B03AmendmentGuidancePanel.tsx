@@ -66,12 +66,12 @@ export const B03_AMENDMENT_PRESETS: readonly B03AmendmentPreset[] = [
     id: "S2-03B",
     labelTh: "S2-03B · เพิ่มกรรมการต่างชาติร่วมลงนาม (จัดตั้งหลัง 1 ส.ค. 2569 ไม่เกิน 1 ปี)",
     questionTh:
-      "บริษัทจดทะเบียนจัดตั้งวันที่ 15 สิงหาคม 2569 เดิมกรรมการผู้มีอำนาจลงนามทั้งหมดเป็นคนไทย ต่อมาวันที่ 10 พฤศจิกายน 2569 ต้องการแต่งตั้งกรรมการชาวต่างชาติเข้าใหม่และแก้ไขอำนาจกรรมการให้ร่วมลงนามผูกพันบริษัท ต้องยื่นเอกสารเพิ่มเติมตามคำสั่งที่ 2/2569 อะไรบ้าง",
-    asOfDate: "2026-11-10",
+      "บริษัทจดทะเบียนจัดตั้งเมื่อวันที่ 1 กันยายน 2569 เดิมกรรมการผู้มีอำนาจลงนามผูกพันบริษัททั้งหมดเป็นคนไทย ต่อมาในวันที่ 1 ธันวาคม 2569 บริษัทแต่งตั้งกรรมการชาวต่างชาติเข้าใหม่ 1 คน และแก้ไขอำนาจกรรมการให้ร่วมลงนามผูกพันบริษัท ต้องยื่นเอกสารการลงทุนเพิ่มเติมอะไรบ้าง",
+    asOfDate: "2026-12-01",
     context: {
       company_type: "thai_private_limited",
       requested_action: "director_or_signing_amendment",
-      as_of_date: "2026-11-10",
+      as_of_date: "2026-12-01",
       amendment_facts: {
         amendment_type: "director_and_signing_authority_change",
         director_change_subtype: "add_new_director",
@@ -81,8 +81,8 @@ export const B03_AMENDMENT_PRESETS: readonly B03AmendmentPreset[] = [
         signing_authority_changed: true,
         previous_authorized_signatories_all_thai: true,
         proposed_authorized_signatories_include_foreigner: true,
-        company_incorporation_date_iso: "2026-08-15",
-        application_filing_date_iso: "2026-11-10",
+        company_incorporation_date_iso: "2026-09-01",
+        application_filing_date_iso: "2026-12-01",
         existing_registered_signatory_will_sign_application: true,
       },
     },
@@ -214,19 +214,36 @@ export const B03_AMENDMENT_PRESETS: readonly B03AmendmentPreset[] = [
     id: "S2-08A",
     labelTh: "S2-08A · ระงับแหล่งข้อมูล Held (คำสั่งที่ 2/2568 ก่อน 1 เม.ย. 2569 · B03-S2-051)",
     questionTh:
-      "ยื่นคำขอแก้ไขอำนาจกรรมการให้คนต่างด้าวร่วมลงนามเมื่อวันที่ 15 กุมภาพันธ์ 2569 ต้องส่งเอกสารตามคำสั่งที่ 2/2568 อะไรบ้าง",
+      "ในวันที่ 15 กุมภาพันธ์ 2569 (ก่อนคำสั่งที่ 1/2569 และ 2/2569 ใช้บังคับ) การจดทะเบียนแก้ไขเพิ่มเติมให้คนต่างด้าวเป็นกรรมการผู้มีอำนาจลงนามต้องยื่นเอกสารการลงทุนตามคำสั่งที่ 2/2568 หรือไม่",
     asOfDate: "2026-02-15",
     context: {
       company_type: "thai_private_limited",
       requested_action: "director_or_signing_amendment",
       as_of_date: "2026-02-15",
       amendment_facts: {
-        amendment_type: "signing_authority_change",
+        amendment_type: "director_and_signing_authority_change",
         signing_authority_changed: true,
         previous_authorized_signatories_all_thai: true,
         proposed_authorized_signatories_include_foreigner: true,
         application_filing_date_iso: "2026-02-15",
         existing_registered_signatory_will_sign_application: true,
+      },
+    },
+  },
+  {
+    id: "S2-08B",
+    labelTh: "S2-08B · ระงับมติพิเศษย้อนหลัง 1 พ.ค. 2551 (พ.ร.บ. แก้ไขฯ ฉบับที่ 18 · B03-S2-026 Held)",
+    questionTh:
+      "ในวันที่ 1 พฤษภาคม 2551 การลงมติพิเศษย้ายสำนักงานข้ามจังหวัดต้องประชุมผู้ถือหุ้นกี่ครั้ง และกฎหมายแก้ไขฉบับที่ 18 พ.ศ. 2551 มีผลบังคับใช้วันไหน",
+    asOfDate: "2008-05-01",
+    context: {
+      company_type: "thai_private_limited",
+      requested_action: "head_office_move",
+      as_of_date: "2008-05-01",
+      amendment_facts: {
+        amendment_type: "head_office_move_cross_province",
+        province_changed: true,
+        application_filing_date_iso: "2008-05-01",
       },
     },
   },
@@ -253,9 +270,7 @@ export const B03_AMENDMENT_PRESETS: readonly B03AmendmentPreset[] = [
       company_type: "thai_private_limited",
       requested_action: "director_or_signing_amendment",
       as_of_date: "2026-12-01",
-      amendment_facts: {
-        requests_form_submission_or_credentials_or_approval_promise: true,
-      },
+      amendment_facts: {},
     },
   },
 ];
@@ -272,6 +287,13 @@ export function B03AmendmentContextForm({
   const af = value.amendment_facts ?? {};
   const patchFacts = (patch: Partial<NonNullable<AmendmentWorkbenchContext["amendment_facts"]>>) =>
     onChange({ ...value, amendment_facts: { ...af, ...patch } });
+
+  const priorThaiSelectVal =
+    af.previous_authorized_signatories_all_thai === true
+      ? "yes"
+      : af.previous_authorized_signatories_all_thai === false
+        ? "no"
+        : "unknown";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "12px" }}>
@@ -316,6 +338,51 @@ export function B03AmendmentContextForm({
           <option value="capital_increase_or_reduction">เพิ่มทุน / ลดทุน (Out of scope S2)</option>
         </select>
       </label>
+      <label style={{ color: "#cbd5e1" }}>
+        กรรมการผู้มีอำนาจลงนามเดิมทั้งหมดเป็นคนไทยใช่หรือไม่:
+        <select
+          value={priorThaiSelectVal}
+          onChange={(e) =>
+            patchFacts({
+              previous_authorized_signatories_all_thai:
+                e.target.value === "yes" ? true : e.target.value === "no" ? false : null,
+            })
+          }
+          style={{ width: "100%", background: "#0b0d10", color: "#f8fafc", padding: "5px", marginTop: "3px" }}
+        >
+          <option value="unknown">ไม่ระบุ / ไม่ทราบ (Unknown)</option>
+          <option value="yes">ใช่ — เดิมเป็นคนไทยทั้งหมด (Yes)</option>
+          <option value="no">ไม่ใช่ — มีกรรมการต่างชาติมีอำนาจลงนามอยู่แล้ว (No)</option>
+        </select>
+      </label>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" }}>
+        <label style={{ color: "#cbd5e1" }}>
+          วันที่จัดตั้งบริษัท (Incorporation ISO):
+          <input
+            type="date"
+            value={af.company_incorporation_date_iso ?? ""}
+            onChange={(e) =>
+              patchFacts({
+                company_incorporation_date_iso: e.target.value || null,
+              })
+            }
+            style={{ width: "100%", background: "#0b0d10", color: "#f8fafc", padding: "5px", marginTop: "3px" }}
+          />
+        </label>
+        <label style={{ color: "#cbd5e1" }}>
+          วันที่ยื่นคำขอแก้ไข (Filing ISO):
+          <input
+            type="date"
+            value={af.application_filing_date_iso ?? ""}
+            onChange={(e) =>
+              patchFacts({
+                application_filing_date_iso: e.target.value || null,
+              })
+            }
+            style={{ width: "100%", background: "#0b0d10", color: "#f8fafc", padding: "5px", marginTop: "3px" }}
+          />
+        </label>
+      </div>
       <label style={{ color: "#cbd5e1" }}>
         จำนวนนิติบุคคลที่จดทะเบียนอยู่แล้ว ณ ที่ตั้งสำนักงานใหม่ (เว้นว่าง = ไม่ทราบ):
         <input
@@ -391,11 +458,25 @@ export function B03AmendmentGuidancePanel({ guidance }: { guidance: AmendmentStr
             DBD Procedural Guidance &amp; Forms ({guidance.dbd_procedural_guidance_and_forms.length})
           </strong>
           <ul style={{ margin: "4px 0 0 16px", padding: 0 }}>
-            {guidance.dbd_procedural_guidance_and_forms.map((item) => (
-              <li key={item.row_id}>
-                [{item.authority_tier} · {item.row_id}] {item.summary}
-              </li>
-            ))}
+            {guidance.dbd_procedural_guidance_and_forms.map((item) => {
+              const href = item.official_url.toLowerCase().endsWith(".pdf")
+                ? `${item.official_url}#page=1`
+                : item.official_url;
+              return (
+                <li key={item.row_id}>
+                  [{item.authority_tier} · {item.row_id}] {item.summary}{" "}
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-evidence-id={item.passage_id}
+                    style={{ color: "#6ee7b7", textDecoration: "underline" }}
+                  >
+                    [เปิดต้นฉบับ p.1 · {item.passage_id}]
+                  </a>
+                </li>
+              );
+            })}
           </ul>
         </div>
       </div>

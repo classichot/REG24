@@ -787,30 +787,38 @@ export async function queryKnowledge(
   }
 
   // Batch 3 Slice 2: Route explicit Thai private limited company amendment workbench requests
-  // cleanly on a separate structured path (`amendment_context`), leaving B01-B02 and B03-S1
-  // 100% untouched. Fail-closed when B03 Slice 2 is OFF (`0` unapproved rows, `0` held rows).
-  const activeAmendmentCtx = effectiveReq.amendment_context ?? req.amendment_context ?? null;
-  if (activeAmendmentCtx) {
-    let predecessorAmendmentGuidance: GroundedAnswer["amendment_guidance"] | null = null;
-    const priorRevCandidate =
-      req.prior_saved_answer_revision?.trim() ||
-      [...(req.conversation_history || [])]
-        .reverse()
-        .find((t) => t.role === "assistant" && t.saved_answer_revision?.trim())
-        ?.saved_answer_revision?.trim() ||
-      null;
-    if (priorRevCandidate) {
-      const localLedger = getUnifiedCitationLedgerView(store);
-      const localPrev = localLedger.published_answers[priorRevCandidate];
-      if (localPrev?.grounded_answer_snapshot?.amendment_guidance) {
-        predecessorAmendmentGuidance = localPrev.grounded_answer_snapshot.amendment_guidance;
-      } else {
-        const pgPrev = await loadSavedAnswerFromPostgres(priorRevCandidate, actor).catch(() => null);
-        if (pgPrev?.found && pgPrev.answer?.grounded_answer_snapshot?.amendment_guidance) {
-          predecessorAmendmentGuidance = pgPrev.answer.grounded_answer_snapshot.amendment_guidance;
-        }
+  // cleanly on a separate structured path (`amendment_context` or follow-ups whose saved predecessor
+  // carries `amendment_guidance`), leaving B01-B02 and B03-S1 100% untouched. Fail-closed when
+  // B03 Slice 2 is OFF (`0` unapproved rows, `0` held rows).
+  let activeAmendmentCtx = effectiveReq.amendment_context ?? req.amendment_context ?? null;
+  let predecessorAmendmentGuidance: GroundedAnswer["amendment_guidance"] | null = null;
+  const s2PriorRevCandidate =
+    req.prior_saved_answer_revision?.trim() ||
+    [...(req.conversation_history || [])]
+      .reverse()
+      .find((t) => t.role === "assistant" && t.saved_answer_revision?.trim())
+      ?.saved_answer_revision?.trim() ||
+    null;
+  if (s2PriorRevCandidate && !activeFormationCtx) {
+    const localLedger = getUnifiedCitationLedgerView(store);
+    const localPrev = localLedger.published_answers[s2PriorRevCandidate];
+    if (localPrev?.grounded_answer_snapshot?.amendment_guidance) {
+      predecessorAmendmentGuidance = localPrev.grounded_answer_snapshot.amendment_guidance;
+    } else {
+      const pgPrev = await loadSavedAnswerFromPostgres(s2PriorRevCandidate, actor).catch(() => null);
+      if (pgPrev?.found && pgPrev.answer?.grounded_answer_snapshot?.amendment_guidance) {
+        predecessorAmendmentGuidance = pgPrev.answer.grounded_answer_snapshot.amendment_guidance;
       }
     }
+    if (!activeAmendmentCtx && predecessorAmendmentGuidance) {
+      activeAmendmentCtx = {
+        company_type: "thai_private_limited",
+        requested_action: predecessorAmendmentGuidance.effective_requested_action ?? "unspecified",
+        as_of_date: req.applicable_date || undefined,
+      };
+    }
+  }
+  if (activeAmendmentCtx) {
     return answerB03AmendmentWorkbenchQuery(
       store,
       {

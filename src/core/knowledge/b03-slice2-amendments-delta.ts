@@ -235,6 +235,92 @@ export function extractVerifiedS2IsoDate(raw: string | null | undefined): string
   return null;
 }
 
+/**
+ * Resolves ALL verified constituent commencement dates across a Slice 2 row or passage and returns
+ * the LATEST constituent effective date (`max(dates)`).
+ *
+ * Prevents a combined row that bundles an older statute (e.g. CCC §§1145-1146 eff 1929-04-01 or
+ * Offences Act B.E. 2499 eff 1957-01-01) alongside a later regulation/notification (e.g. Central
+ * Registrar Regulation B.E. 2561 eff 2018-12-01 or Pinai Notification B.E. 2568 eff 2025-03-08)
+ * from inheriting the older statute's date and becoming eligible on an intervening historical date
+ * such as `2008-05-01` (`S2-08B`).
+ */
+export function resolveLatestConstituentSourceEffectiveDate(
+  source: {
+    row_id?: string | null;
+    effective_date?: string | null;
+    effective_date_raw?: string | null;
+    effective_date_clause?: string | null;
+    document_version?: string | null;
+    official_url_and_anchor?: string | null;
+    required_fact?: string | null;
+  },
+  passageText?: string | null
+): string | null {
+  const effRaw = (source.effective_date ?? source.effective_date_raw ?? "").trim();
+  const baseDate = extractVerifiedS2IsoDate(effRaw);
+  if (!baseDate) return null;
+
+  const dates: string[] = [baseDate];
+
+  // Strip explicit end-of-window / repeal phrases ("through YYYY-MM-DD", "..YYYY-MM-DD", "repealed YYYY-MM-DD")
+  // so temporary pre-cutover instruments like B03-S2-049 (Order 1/2569 eff 2026-04-01..2026-07-31, repealed 2026-08-01)
+  // keep their true commencement date (2026-04-01) while multi-commencement strings (e.g. B03-S2-033, B03-S2-035, B03-S2-048)
+  // contribute every constituent commencement date.
+  const sanitizedCommencementText = `${effRaw} | ${source.effective_date_clause ?? ""}`
+    .replace(/(?:through|until|valid_to|repealed(?:\s+on)?)\s+\d{4}-\d{2}-\d{2}/gi, " ")
+    .replace(/\.\.\s*\d{4}-\d{2}-\d{2}/g, " ");
+
+  for (const m of sanitizedCommencementText.matchAll(/\b(\d{4}-\d{2}-\d{2})\b/g)) {
+    if (isValidIsoDate(m[1])) {
+      dates.push(m[1]);
+    }
+  }
+  for (const m of sanitizedCommencementText.matchAll(
+    /IN_FORCE_PER_CONSOLIDATED_CCC_(\d{4})_(\d{2})_(\d{2})/g
+  )) {
+    const candidate = `${m[1]}-${m[2]}-${m[3]}`;
+    if (isValidIsoDate(candidate)) {
+      dates.push(candidate);
+    }
+  }
+
+  // Detect bundled later regulations/notifications referenced in the row's source anchors, document_version,
+  // required_fact, or passage text when combined in a single passage with an older statute.
+  const sourceBlob = [
+    source.document_version ?? "",
+    source.official_url_and_anchor ?? "",
+    source.required_fact ?? "",
+    passageText ?? "",
+  ].join("\n");
+
+  if (
+    /03_central_reg_2561_consolidated\.pdf|\bReg(?:ulation)?\s*(?:B\.E\.\s*)?2561\b|ระเบียบ[^\n]{0,80}พ\.ศ\.\s*[2๒][5๕][6๖][1๑]/i.test(
+      sourceBlob
+    )
+  ) {
+    dates.push("2018-12-01");
+  }
+  if (/s2_08_pinai_notif_2568_offences_act\.pdf/i.test(sourceBlob)) {
+    dates.push("2025-03-08");
+  }
+  if (/s2_02_mdes_emeeting_security_2563\.pdf/i.test(sourceBlob)) {
+    dates.push("2020-05-27");
+  }
+  if (/06_central_reg_2567_dbd_biz_regist\.pdf/i.test(sourceBlob)) {
+    dates.push("2024-06-04");
+  }
+  if (/07_central_reg_no2_2568_dbd_biz_regist\.pdf/i.test(sourceBlob)) {
+    dates.push("2025-12-15");
+  }
+  if (/21_dbd_notif_2569_electronic_channels\.pdf/i.test(sourceBlob)) {
+    dates.push("2026-05-22");
+  }
+
+  dates.sort();
+  return dates[dates.length - 1] ?? baseDate;
+}
+
 interface CuratedS2EdgeSpec {
   edge_id: string;
   edge_type: B03PassageBackedEdgeType;
@@ -450,13 +536,13 @@ function deriveS2ValidityWindow(
   }
   if (status === "OUT_OF_SCOPE_EXCLUDED") {
     return {
-      valid_from: extractVerifiedS2IsoDate(row.effective_date),
+      valid_from: resolveLatestConstituentSourceEffectiveDate(row),
       valid_to: null,
       new_filing_valid_to: null,
       date_status: "out_of_scope_pruned",
     };
   }
-  const effIso = extractVerifiedS2IsoDate(row.effective_date);
+  const effIso = resolveLatestConstituentSourceEffectiveDate(row);
   return {
     valid_from: effIso,
     // Note: B03-S2-049 (Order 1/2569 Cl. 2) remains legally applicable after 2026-07-31 for
@@ -602,6 +688,7 @@ export interface B03S2GateDecision {
     | "BLOCKED_REVIEW_STATUS_NON_APPROVED"
     | "BLOCKED_MISSING_OR_INVALID_SHA256"
     | "BLOCKED_UNVERIFIED_EFFECTIVE_DATE"
+    | "BLOCKED_MIXED_DATE_LATER_AUTHORITY"
     | "BLOCKED_OUTSIDE_VALIDITY_WINDOW";
 }
 
@@ -611,6 +698,8 @@ export function evaluateB03S2RecordActiveAnswerEligibility(
     applicableDateIso?: string | null;
     filingOrLodgedDateIso?: string | null;
     deltaActivationEnabled?: boolean;
+    passageText?: string | null;
+    evaluationRole?: "substantive_as_of_authority" | "present_day_operational_boundary";
   }
 ): B03S2GateDecision {
   const activationEnabled = options?.deltaActivationEnabled ?? B03_SLICE2_LIVE_ACTIVATION_ENABLED;
@@ -647,8 +736,33 @@ export function evaluateB03S2RecordActiveAnswerEligibility(
     return { eligible: false, reason_code: "BLOCKED_UNVERIFIED_EFFECTIVE_DATE" };
   }
 
+  // Only `out_of_scope_and_guidance_boundary` rows (047, 048) may ever be evaluated as a
+  // standing present-day operational boundary; substantive corporate-law rows ALWAYS enforce
+  // strict as-of eligibility across ALL constituent instruments in the passage.
+  const isPresentDayOperationalBoundary =
+    options?.evaluationRole === "present_day_operational_boundary" &&
+    record.workflow_step === "out_of_scope_and_guidance_boundary";
+
   const checkDate = options?.applicableDateIso ?? null;
-  if (checkDate && isValidIsoDate(checkDate)) {
+  if (checkDate && isValidIsoDate(checkDate) && !isPresentDayOperationalBoundary) {
+    const latestConstituentDate = resolveLatestConstituentSourceEffectiveDate(
+      record,
+      options?.passageText ?? record.official_verbatim_thai_text
+    );
+    if (
+      latestConstituentDate &&
+      isValidIsoDate(latestConstituentDate) &&
+      checkDate < latestConstituentDate
+    ) {
+      const baseLeadDate = extractVerifiedS2IsoDate(record.effective_date_raw);
+      return {
+        eligible: false,
+        reason_code:
+          baseLeadDate && baseLeadDate < latestConstituentDate
+            ? "BLOCKED_MIXED_DATE_LATER_AUTHORITY"
+            : "BLOCKED_OUTSIDE_VALIDITY_WINDOW",
+      };
+    }
     if (checkDate < record.validity_window.valid_from) {
       return { eligible: false, reason_code: "BLOCKED_OUTSIDE_VALIDITY_WINDOW" };
     }
@@ -1100,13 +1214,15 @@ export function buildB03Slice2StackedCanonicalOverlay(
     }
 
     if (!versions[r.version_id]) {
+      const isStandingOperationalBoundary =
+        r.workflow_step === "out_of_scope_and_guidance_boundary";
       const version: LegalVersion = {
         version_id: r.version_id,
         work_id: r.canonical_doc_id,
         version_label: `${r.version_id} (${r.authority_tier})`,
         legal_applicability: [
           {
-            valid_from: r.validity_window.valid_from,
+            valid_from: isStandingOperationalBoundary ? null : r.validity_window.valid_from,
             valid_to: r.validity_window.valid_to,
             conditions: [
               `authority_tier:${r.authority_tier}`,
@@ -1114,7 +1230,7 @@ export function buildB03Slice2StackedCanonicalOverlay(
               r.effective_date_clause,
               `transitional:${r.transitional_clause}`,
             ],
-            date_status: "verified",
+            date_status: isStandingOperationalBoundary ? "unknown_restricted" : "verified",
             applicability_basis: "TRANSACTION_OR_EVENT_DATE",
             enactment_effective_date: r.validity_window.valid_from,
             is_temporary_rule: Boolean(r.validity_window.new_filing_valid_to),
