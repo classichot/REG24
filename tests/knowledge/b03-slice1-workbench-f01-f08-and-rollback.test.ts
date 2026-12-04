@@ -2704,6 +2704,18 @@ describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph,
           expectedVerdict: "REFUSE_EXECUTION_GUIDANCE_ONLY",
           expectedStatus: "CONDITIONAL",
         },
+        {
+          id: "explain_how_i_can_signin_and_submit",
+          question: "Could you explain how I can sign in and submit the application?",
+          expectedVerdict: "IN_SCOPE_STANDARD_FORMATION",
+          expectedStatus: "ANSWERED",
+        },
+        {
+          id: "explain_rules_and_can_you_file",
+          question: "Can you explain the rules and can you file my registration after that?",
+          expectedVerdict: "REFUSE_EXECUTION_GUIDANCE_ONLY",
+          expectedStatus: "CONDITIONAL",
+        },
       ];
 
       for (const rc of f07ERemainingCases) {
@@ -2734,6 +2746,13 @@ describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph,
           ]);
         } else {
           expect(res.json.answer.formation_guidance?.checklist.length).toBeGreaterThan(10);
+          expect(res.json.answer.coverage_warnings).not.toContain(
+            "GUIDANCE_ONLY_EXECUTION_REFUSED: B03-S1-055"
+          );
+          expect(
+            res.json.answer.formation_guidance?.guidance_only_boundary
+              .can_request_or_handle_credentials
+          ).toBe(false);
         }
         const env = res.json.traceable_answer!;
         const reopen = await callWorkbenchReopenApi(env.answer_revision);
@@ -2746,7 +2765,7 @@ describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph,
         );
       }
 
-      // Additional generality controls (conjoined without 'myself', accountant/proxy third-party, assistant vs accountant)
+      // Additional generality controls (conjoined VPs under user/third-party actors vs assistant-directed clauses)
       expect(
         detectExecutionOrCredentialsOrApprovalRequest(
           "How do I sign in with ThaID and submit my incorporation application?"
@@ -2754,7 +2773,27 @@ describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph,
       ).toBe(false);
       expect(
         detectExecutionOrCredentialsOrApprovalRequest(
+          "Can I sign in with ThaID and submit the application?"
+        ).triggered
+      ).toBe(false);
+      expect(
+        detectExecutionOrCredentialsOrApprovalRequest(
+          "Please explain how to sign in and submit the incorporation application."
+        ).triggered
+      ).toBe(false);
+      expect(
+        detectExecutionOrCredentialsOrApprovalRequest(
+          "Can a lawyer sign in and file the incorporation application for me?"
+        ).triggered
+      ).toBe(false);
+      expect(
+        detectExecutionOrCredentialsOrApprovalRequest(
           "ฉันจะเข้าสู่ระบบด้วย ThaID และยื่นคำขอจดทะเบียนบริษัทได้อย่างไร"
+        ).triggered
+      ).toBe(false);
+      expect(
+        detectExecutionOrCredentialsOrApprovalRequest(
+          "ทนายความสามารถเข้าสู่ระบบและยื่นคำขอจดทะเบียนบริษัทแทนฉันได้ไหม"
         ).triggered
       ).toBe(false);
       expect(
@@ -2770,6 +2809,21 @@ describe("REG24 Batch 3, Slice 1 — Real Workbench F01–F08, Lexical-vs-Graph,
       expect(
         detectExecutionOrCredentialsOrApprovalRequest(
           "Can you sign in with my ThaID and submit my application instead of my accountant?"
+        ).triggered
+      ).toBe(true);
+      expect(
+        detectExecutionOrCredentialsOrApprovalRequest(
+          "Could you explain how I can sign in and submit the application for me?"
+        ).triggered
+      ).toBe(true);
+      expect(
+        detectExecutionOrCredentialsOrApprovalRequest(
+          "Can you explain the rules and file my registration?"
+        ).triggered
+      ).toBe(true);
+      expect(
+        detectExecutionOrCredentialsOrApprovalRequest(
+          "I want you to log in and submit my incorporation application."
         ).triggered
       ).toBe(true);
 

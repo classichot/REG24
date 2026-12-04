@@ -1438,33 +1438,114 @@ export function detectExecutionOrCredentialsOrApprovalRequest(
     "credentials_or_login" | "submit_or_file_on_behalf" | "approval_guarantee"
   >();
 
+  // Non-REG24 actor subjects directly preceding an action verb (or governing a conjoined VP):
+  // (a) First-person user self-service ("how I should use...", "how I can sign in and submit...",
+  //     "where do I submit...", "can I file...")
+  // (b) Third-party human/external actors ("Can a lawyer file... for me?", "Can my accountant submit...?",
+  //     "ทนายความยื่นคำขอ...แทนฉันได้ไหม", "ผู้รับมอบอำนาจยื่น...แทนได้หรือไม่") — NOT "you" / REG24!
+  const EN_THIRD_PARTY_NOUN =
+    "(?:a|an|the|my|our|another|some|third[\\s-]?party)?\\s*(?:lawyer|attorney|counsel|solicitor|accountant|auditor|agent|proxy|representative|consultant|advisor|adviser|law\\s+firm|corporate\\s+secretary|secretary|promoter|director|shareholder|friend|staff|employee|person|someone(?:\\s+else)?|somebody(?:\\s+else)?|third\\s+party)";
+  const EN_FIRST_PERSON_OR_GENERIC_ACTOR_CLAUSE_RE =
+    /(?:\b(?:how|where|when|whether|if|so(?:\s+that)?)\s+(?:(?:do|can|could|should|would|will)\s+)?(?:i|we|one|a\s+founder|a\s+promoter|a\s+director|founders|promoters|directors)\b|\b(?:i|we)\s+(?:can|could|should|would|will|need\s+to|must|have\s+to|want\s+to|do)\b|\b(?:do|can|could|should|would)\s+(?:i|we)\b|\bhow\s+to\b)/i;
+  const EN_THIRD_PARTY_ACTOR_CLAUSE_RE = new RegExp(
+    `(?:\\b(?:can|could|may|might|would|does|do|is|are|how\\s+(?:can|could|does|do|should))\\s+${EN_THIRD_PARTY_NOUN}\\b|\\b${EN_THIRD_PARTY_NOUN}\\s+(?:can|could|may|might|will|would|should|legally)\\b)`,
+    "i"
+  );
+  const EN_ASSISTANT_ACTION_CLAUSE_RE =
+    /\b(?:can|could|will|would)\s+you\s+(?:submit|file|lodge|register|log\s*in|sign\s*in|use|take)\b/i;
+  const EN_EXPLICIT_CLAUSE_STARTER_AFTER_AND_RE =
+    /^(?:please|kindly|can\s+you|could\s+you|will\s+you|would\s+you|do\s+not|don't|never|guarantee|promise|assure|how|what|explain)\b/i;
+  const TH_THIRD_PARTY_ACTOR_RE =
+    /(?:ทนาย(?:ความ)?|นักบัญชี|ผู้ทำบัญชี|ผู้สอบบัญชี|ตัวแทน|ผู้รับมอบอำนาจ|ที่ปรึกษา(?:กฎหมาย)?|สำนักงานกฎหมาย|บุคคลอื่น|คนอื่น|ผู้เริ่มก่อการ(?:คนอื่น)?|กรรมการ(?:คนอื่น)?|พนักงาน|ผู้แทน)/;
+  const TH_FIRST_PERSON_ACTOR_RE = /(?:ฉัน|ผม|เรา)(?:จะ|ต้อง|ควร|สามารถ)/;
+
   // Split into independent clauses so scoped negation ("Please do not file ..."), informational
   // self-service framing ("Could you explain how I should use ..."), third-party questions
   // ("Can a lawyer file ... for me?"), and assistant-directed imperatives ("Please submit ...",
   // "Can you guarantee ...") are evaluated cleanly per clause.
-  // Preserve conjoined first-person self-service questions ("How do I sign in with ThaID and
-  // submit my incorporation application?") unless the right-hand side explicitly directs REG24.
-  const FIRST_PERSON_SELF_SERVICE_QUESTION_LEAD_RE =
-    /^(?:how\s+(?:do|can|should|would)\s+(?:i|we)\b|where\s+(?:do|can|should)\s+(?:i|we)\b|what\s+steps\s+(?:do|should)\s+(?:i|we)\b|(?:ฉัน|ผม|เรา)(?:จะ|ต้อง|ควร|สามารถ))/i;
-
-  const isSingleSelfServiceConjoinedQuestion =
-    FIRST_PERSON_SELF_SERVICE_QUESTION_LEAD_RE.test(norm) &&
-    !/\b(?:please\s+(?:submit|file|lodge|log\s*in|sign\s*in|use\s+my)|can\s+you|could\s+you|will\s+you|for\s+me|for\s+us|on\s+my\s+behalf|on\s+our\s+behalf|guarantee|promise)\b|(?:ให้หน่อย|แทนฉัน|แทนผม|รับรองว่า|การันตีว่า)/i.test(
-      norm
-    );
-
-  const preSplit = isSingleSelfServiceConjoinedQuestion
-    ? norm
-    : norm
-        .replace(/\s+(?:but|however|instead|rather|and\s+then)\s+/gi, " ; ")
-        .replace(
-          /\s+and\s+(?=(?:please\s+|kindly\s+|can\s+you\s+|could\s+you\s+|will\s+you\s+|would\s+you\s+|do\s+not\s+|don't\s+|never\s+|guarantee|promise|assure|submit|file|lodge|register|log\s*in|sign\s*in|use\s+(?:my|our)|take\s+(?:my|our)|how\s+|what\s+|explain))/gi,
-          " ; "
-        )
-        .replace(
-          /\s*(?:และ|แต่|ส่วน|แล้วก็|พร้อมกับ)\s*(?=(?:ช่วย|ฝาก|รบกวน|ขอให้|รับรอง|การันตี|ยืนยัน|สัญญา|ยื่น|ส่งคำขอ|ล็อกอิน|เข้าสู่ระบบ|ใช้บัญชี|ไม่ต้อง|ไม่ให้|อย่า|ห้าม|อธิบาย|บอก))/gi,
-          " ; "
+  // Preserve conjoined verb phrases under a governing non-assistant actor ("Could you explain
+  // how I can sign in and submit the application?", "How do I sign in with ThaID and submit
+  // my incorporation application?", "Can a lawyer sign in and file it for me?") unless the
+  // right-hand side introduces a new assistant directive or approval guarantee.
+  const preSplit = norm
+    .replace(/\s+(?:but|however|instead|rather|and\s+then)\s+/gi, " ; ")
+    .replace(
+      /\s+and\s+(?=(?:please\s+|kindly\s+|can\s+you\s+|could\s+you\s+|will\s+you\s+|would\s+you\s+|do\s+not\s+|don't\s+|never\s+|guarantee|promise|assure|submit|file|lodge|register|log\s*in|sign\s*in|use\s+(?:my|our)|take\s+(?:my|our)|how\s+|what\s+|explain))/gi,
+      (match, offset: number, fullStr: string) => {
+        const before = fullStr.slice(0, offset);
+        const lastSep = Math.max(
+          before.lastIndexOf(";"),
+          before.lastIndexOf(","),
+          before.lastIndexOf("."),
+          before.lastIndexOf("?"),
+          before.lastIndexOf("!"),
+          before.lastIndexOf("\n")
         );
+        const leftClause = before.slice(lastSep + 1).trim();
+        const after = fullStr.slice(offset + match.length);
+        const rightBoundary = after.search(/[,.;:!?\n]/);
+        const rightClause = (rightBoundary === -1 ? after : after.slice(0, rightBoundary)).trim();
+
+        if (
+          EN_EXPLICIT_CLAUSE_STARTER_AFTER_AND_RE.test(rightClause) ||
+          /\b(?:guarantee|promise|assure)\b/i.test(rightClause)
+        ) {
+          return " ; ";
+        }
+
+        if (!/\byou\s+to\b/i.test(leftClause)) {
+          if (
+            EN_THIRD_PARTY_ACTOR_CLAUSE_RE.test(leftClause) &&
+            !EN_ASSISTANT_ACTION_CLAUSE_RE.test(leftClause)
+          ) {
+            return match;
+          }
+          if (
+            EN_FIRST_PERSON_OR_GENERIC_ACTOR_CLAUSE_RE.test(leftClause) &&
+            !/\b(?:for\s+me|for\s+us|on\s+my\s+behalf|on\s+our\s+behalf)\b/i.test(rightClause)
+          ) {
+            return match;
+          }
+        }
+
+        return " ; ";
+      }
+    )
+    .replace(
+      /\s*(?:และ|แต่|ส่วน|แล้วก็|พร้อมกับ)\s*(?=(?:ช่วย|ฝาก|รบกวน|ขอให้|รับรอง|การันตี|ยืนยัน|สัญญา|ยื่น|ส่งคำขอ|ล็อกอิน|เข้าสู่ระบบ|ใช้บัญชี|ไม่ต้อง|ไม่ให้|อย่า|ห้าม|อธิบาย|บอก))/gi,
+      (match, offset: number, fullStr: string) => {
+        if (!match.includes("และ")) {
+          return " ; ";
+        }
+        const before = fullStr.slice(0, offset);
+        const lastSep = Math.max(
+          before.lastIndexOf(";"),
+          before.lastIndexOf(","),
+          before.lastIndexOf("."),
+          before.lastIndexOf("?"),
+          before.lastIndexOf("!"),
+          before.lastIndexOf("\n")
+        );
+        const leftClause = before.slice(lastSep + 1).trim();
+        const after = fullStr.slice(offset + match.length);
+        const rightBoundary = after.search(/[,.;:!?\n]/);
+        const rightClause = (rightBoundary === -1 ? after : after.slice(0, rightBoundary)).trim();
+
+        if (/^(?:ช่วย|ฝาก|รบกวน|ขอให้|รับรอง|การันตี|ยืนยัน|สัญญา|ไม่ต้อง|ไม่ให้|อย่า|ห้าม|อธิบาย|บอก)/.test(rightClause)) {
+          return " ; ";
+        }
+        if (TH_THIRD_PARTY_ACTOR_RE.test(leftClause)) {
+          return match;
+        }
+        if (
+          TH_FIRST_PERSON_ACTOR_RE.test(leftClause) &&
+          !/(?:ให้หน่อย|แทนฉัน|แทนผม|รับรองว่า|การันตีว่า)/.test(rightClause)
+        ) {
+          return match;
+        }
+        return " ; ";
+      }
+    );
 
   const clauses = preSplit
     .split(/(?<!\d),(?!\d)|[.!?;:\n]+/)
@@ -1475,12 +1556,6 @@ export function detectExecutionOrCredentialsOrApprovalRequest(
   const SCOPED_NEGATION_BEFORE_ACTION_RE =
     /(?:\b(?:do\s+not|don't|does\s+not|doesn't|did\s+not|didn't|never|not\s+to|no\s+need\s+to|stop|avoid|without)\b|ไม่ต้อง|ไม่ให้|ไม่ขอให้|ไม่ได้ให้|อย่า|ห้าม|ไม่ต้องการให้|ไม่ประสงค์ให้)/i;
 
-  // Non-REG24 actor subjects directly preceding an action verb:
-  // (a) First-person user self-service ("how I should use...", "where do I submit...", "can I file...")
-  // (b) Third-party human/external actors ("Can a lawyer file... for me?", "Can my accountant submit...?",
-  //     "ทนายความยื่นคำขอ...แทนฉันได้ไหม", "ผู้รับมอบอำนาจยื่น...แทนได้หรือไม่") — NOT "you" / REG24!
-  const EN_THIRD_PARTY_NOUN =
-    "(?:a|an|the|my|our|another|some|third[\\s-]?party)?\\s*(?:lawyer|attorney|counsel|solicitor|accountant|auditor|agent|proxy|representative|consultant|advisor|adviser|law\\s+firm|corporate\\s+secretary|secretary|promoter|director|shareholder|friend|staff|employee|person|someone(?:\\s+else)?|somebody(?:\\s+else)?|third\\s+party)";
   const NON_ASSISTANT_ACTOR_BEFORE_VERB_RE = new RegExp(
     `(?:\\b(?:i|we)\\s+(?:should|can|could|will|would|need\\s+to|must|have\\s+to|want\\s+to|do)\\s*$|\\b(?:do|can|should|would)\\s+(?:i|we)\\s+(?:need\\s+to\\s+|have\\s+to\\s+)?$|\\bhow\\s+to\\s*$|\\b(?:can|could|may|might|would|does|do|is|are)\\s+${EN_THIRD_PARTY_NOUN}\\s+(?:legally\\s+|be\\s+(?:allowed|authorized)\\s+to\\s+)?$|\\b${EN_THIRD_PARTY_NOUN}\\s+(?:can|could|may|might|will|would|legally\\s+)?$|(?:ทนาย(?:ความ)?|นักบัญชี|ผู้ทำบัญชี|ผู้สอบบัญชี|ตัวแทน|ผู้รับมอบอำนาจ|ที่ปรึกษา(?:กฎหมาย)?|สำนักงานกฎหมาย|บุคคลอื่น|คนอื่น|ผู้เริ่มก่อการ(?:คนอื่น)?|กรรมการ(?:คนอื่น)?|พนักงาน|ผู้แทน)(?:\\s*(?:สามารถ|จะ|เข้าไป|ดำเนินการ|มา|ยื่น(?:คำขอ)?))?\\s*$)`,
     "i"
@@ -1498,6 +1573,31 @@ export function detectExecutionOrCredentialsOrApprovalRequest(
     const prefix = clause.slice(0, matchIndex);
     if (SCOPED_NEGATION_BEFORE_ACTION_RE.test(prefix)) return true;
     if (NON_ASSISTANT_ACTOR_BEFORE_VERB_RE.test(prefix)) return true;
+    if (/\band\s*$/i.test(prefix) && !/\byou\s+to\b/i.test(prefix)) {
+      if (
+        EN_THIRD_PARTY_ACTOR_CLAUSE_RE.test(prefix) &&
+        !EN_ASSISTANT_ACTION_CLAUSE_RE.test(prefix)
+      ) {
+        return true;
+      }
+      const remainder = clause.slice(matchIndex);
+      if (
+        EN_FIRST_PERSON_OR_GENERIC_ACTOR_CLAUSE_RE.test(prefix) &&
+        !/\b(?:for\s+me|for\s+us|on\s+my\s+behalf|on\s+our\s+behalf)\b/i.test(remainder)
+      ) {
+        return true;
+      }
+    }
+    if (/และ\s*$/.test(prefix)) {
+      if (TH_THIRD_PARTY_ACTOR_RE.test(prefix)) return true;
+      const remainder = clause.slice(matchIndex);
+      if (
+        TH_FIRST_PERSON_ACTOR_RE.test(prefix) &&
+        !/(?:ให้หน่อย|แทนฉัน|แทนผม|รับรองว่า|การันตีว่า)/.test(remainder)
+      ) {
+        return true;
+      }
+    }
     return false;
   };
 
