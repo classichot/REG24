@@ -770,6 +770,8 @@ export interface AmendmentWorkbenchFacts {
   incoming_director_holds_welfare_card?: boolean | null;
   outgoing_director_deceased?: boolean | null;
   resignation_letter_received_date_iso?: string | null;
+  resignation_effective_date_iso?: string | null;
+  resignation_effective_date_in_future?: boolean | null;
   remaining_directors_below_quorum?: boolean | null;
   remaining_directors_below_board_quorum?: boolean | null;
 

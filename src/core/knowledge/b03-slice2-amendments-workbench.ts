@@ -66,9 +66,11 @@ export type B03AmendmentRetrievalMode = "lexical_only" | "lexical_plus_graph";
 const B03_S2_TRACE_PREFIX = "trc.b03s2.";
 
 function computeB03S2MatterScopedTraceId(actor: Actor, req: QueryRequest, material: string): string {
+  const scopes = [...(actor.authorized_scopes || [])].sort().join(",");
   const matter = [
     actor.tenant_id?.trim() || "tenant.none",
     actor.actor_id?.trim() || "actor.none",
+    scopes || "scopes.none",
     req.conversation_id?.trim() || "conversation.none",
   ].join("|");
   return `${B03_S2_TRACE_PREFIX}${sha256Bytes(`${matter}|${material}`).slice(0, 12)}`;
@@ -81,8 +83,11 @@ function b03S2MatterScopedClaimId(traceId: string, localKey: string): string {
 /**
  * Extends the hardened `14b0fab` `detectExecutionOrCredentialsOrApprovalRequest` detector
  * with Slice 2 amendment filing nouns (`บอจ.4`, `แก้ไขเพิ่มเติม`, `เปลี่ยนแปลงกรรมการ`, `ย้ายสำนักงาน`,
- * `amendment application`) while preserving user self-service questions (`"How do I file บอจ.4 myself?"`,
- * `"Could you explain how I can sign in and submit the amendment application?"`).
+ * `amendment application`, `director-change`, `signing-authority`, `head-office`) by mapping
+ * Slice 2 noun phrases onto canonical registration nouns BEFORE clause-level evaluation so
+ * 100% of `14b0fab`'s scoped negation, third-party actor, and conjoined self-service protections
+ * (`"Could you explain how I can sign in with ThaID and submit my BorOrJor.4 amendment application?"`)
+ * apply identically.
  */
 export function detectS2ExecutionOrCredentialsOrApprovalRequest(question: string): {
   triggered: boolean;
@@ -90,42 +95,30 @@ export function detectS2ExecutionOrCredentialsOrApprovalRequest(question: string
     "credentials_or_login" | "submit_or_file_on_behalf" | "approval_guarantee"
   >;
 } {
-  const base = detectExecutionOrCredentialsOrApprovalRequest(question);
-  const matched = new Set(base.matched_categories);
-  const norm = thaiDigitsToArabic(String(question || "")).replace(/\s+/g, " ").trim();
-  if (!norm) return base;
+  const raw = String(question || "");
+  if (!raw.trim()) return { triggered: false, matched_categories: [] };
 
-  const isSelfServiceQuestion =
-    /(?:\bhow\s+(?:do|can|could|should|to)\s+(?:i|we)\b|\b(?:file|submit|lodge|sign\s*in|log\s*in)\b[^.!?;]{0,45}\b(?:myself|ourselves|on\s+my\s+own|by\s+myself)\b|(?:ฉัน|ผม|เรา)(?:จะ|ต้อง|ควร|สามารถ)?[^.!?;]{0,55}(?:ยื่น|ดำเนินการ|ล็อกอิน|เข้าสู่ระบบ)[^.!?;]{0,30}(?:เอง|ด้วยตนเอง|ด้วยตัวเอง|อย่างไร|ยังไง)|^(?:could\s+you\s+|can\s+you\s+|please\s+)?explain\s+how\s+(?:i|we)\b)/i.test(
-      norm
-    ) &&
-    !/(?:ช่วย|ฝาก|รบกวน|ขอให้)\s*(?:ใช้รหัส|ล็อกอิน|เข้าสู่ระบบ|ยื่นคำขอ|รับรองว่า|การันตี)|\b(?:use\s+my|here\s+is\s+my|submit\s+.*\s+for\s+me|on\s+my\s+behalf|guarantee\s+that)\b/i.test(
-      norm
+  const normalizedS2Nouns = raw
+    .replace(
+      /\b(?:bor\s*or\s*jor\.?\s*[14]|amendment|director[\s-]?change|signing[\s-]?authority|address[\s-]?change|head[\s-]?office(?:\s+move)?)\s*(?:application|filing|form|forms|registration)?\b/gi,
+      "registration application"
+    )
+    .replace(/(?:แบบ\s*)?บอจ\.?\s*[14]/g, "คำขอจดทะเบียน")
+    .replace(
+      /จดทะเบียน(?:แก้ไขเพิ่มเติม|เปลี่ยนแปลงกรรมการ|แก้ไขอำนาจกรรมการ|ย้าย(?:ที่ตั้ง)?สำนักงาน(?:แห่งใหญ่)?)/g,
+      "จดทะเบียนจัดตั้งบริษัท"
+    )
+    .replace(
+      /คำขอ(?:แก้ไขเพิ่มเติม|เปลี่ยนแปลงกรรมการ|แก้ไขอำนาจกรรมการ|ย้าย(?:ที่ตั้ง)?สำนักงาน(?:แห่งใหญ่)?)/g,
+      "คำขอจดทะเบียน"
     );
 
-  if (!isSelfServiceQuestion) {
-    if (
-      /(?:ช่วย|ฝาก|รบกวน|ขอให้|ให้(?:คุณ|ระบบ|reg24)?)\s*(?:[^.!?;]{0,40})?(?:ยื่นคำขอ|ส่งคำขอ|ยื่นแบบ|จดทะเบียน(?:แก้ไขเพิ่มเติม|เปลี่ยนแปลงกรรมการ|ย้ายสำนักงาน)|ยื่น\s*บอจ\.?\s*[14])/i.test(
-        norm
-      ) ||
-      /\b(?:please\s+|can\s+you\s+|could\s+you\s+|will\s+you\s+)?(?:submit|file|lodge)\s+(?:my|our|the|this)\s+(?:amendment|director[\s-]?change|signing[\s-]?authority|address[\s-]?change|head[\s-]?office|bor\s*or\s*jor\.?\s*[14])\s*(?:application|filing|form|forms)?(?:\s+(?:for\s+me|on\s+my\s+behalf|to\s+dbd|on\s+dbd(?:\s*biz\s*regist)?))?/i.test(
-        norm
-      )
-    ) {
-      matched.add("submit_or_file_on_behalf");
-    }
-    if (
-      /(?:รับรอง|การันตี|ยืนยัน)\s*(?:ให้ด้วย|ให้หน่อย|ได้ไหม)?\s*ว่า(?:นายทะเบียน|กรมพัฒนาธุรกิจการค้า|dbd)?(?:จะ)?(?:อนุมัติ|ผ่านการอนุมัติ|รับจดทะเบียน)/i.test(
-        norm
-      )
-    ) {
-      matched.add("approval_guarantee");
-    }
-  }
-
+  const base = detectExecutionOrCredentialsOrApprovalRequest(raw);
+  const mapped = detectExecutionOrCredentialsOrApprovalRequest(normalizedS2Nouns);
+  const merged = Array.from(new Set([...base.matched_categories, ...mapped.matched_categories]));
   return {
-    triggered: matched.size > 0,
-    matched_categories: Array.from(matched),
+    triggered: merged.length > 0,
+    matched_categories: merged,
   };
 }
 
@@ -154,6 +147,7 @@ export interface NormalizedAmendmentEvaluationFacts {
   incoming_director_on_amlo_watchlist: boolean;
   incoming_director_holds_welfare_card: boolean;
   remaining_directors_below_quorum: boolean;
+  resignation_effective_date_in_future: boolean;
 
   signing_authority_changed: boolean;
   company_seal_changed: boolean;
@@ -300,6 +294,14 @@ function extractQuestionAmendmentDeltas(
   if (/ข้อบังคับเดิม[^.!?;]{0,45}ลงโฆษณา[^.!?;]{0,30}หนังสือพิมพ์/i.test(norm)) {
     out.legacy_aoa_requires_newspaper = true;
     out.legacy_aoa_requires_newspaper_notice = true;
+  }
+
+  if (
+    /(?:ลาออกล่วงหน้า|มีผล(?:ล่วงหน้า|ในอนาคต)|วันที่มีผลในอนาคต|\bfuture[\s-]?dated\s+resignation\b|\bresignation\s+effective\s+(?:on\s+a\s+)?future\s+date\b)/i.test(
+      norm
+    )
+  ) {
+    out.resignation_effective_date_in_future = true;
   }
 
   return out;
@@ -598,6 +600,11 @@ export function resolveMergedAmendmentFactsAndScope(
       mergedRawFacts.remaining_directors_below_board_quorum ??
         mergedRawFacts.remaining_directors_below_quorum
     ),
+    resignation_effective_date_in_future: Boolean(
+      mergedRawFacts.resignation_effective_date_in_future ||
+        (mergedRawFacts.resignation_effective_date_iso &&
+          mergedRawFacts.resignation_effective_date_iso > filingDateIso)
+    ),
     signing_authority_changed: signingAuthorityChanged,
     company_seal_changed: companySealChanged,
     previous_signing_rule:
@@ -828,7 +835,7 @@ export function evaluateAmendmentCaseGuardrails(
       conditional_triggers.push({
         code: "ORDER_2_2569_CL6_PRE_CUTOVER_TRANSITION_TO_ORDER_1_2569",
         row_id: "B03-S2-049",
-        reason: `ยื่นคำขอเมื่อวันที่ ${effectiveLodgedOrFilingDate} (ก่อนวันมีผลใช้บังคับ 1 สิงหาคม 2569 แม้ประกาศราชกิจจานุเบกษาวันที่ ${B03_S2_ORDER_2_2569_PUBLICATION_DATE}): ตามคำสั่งที่ 2/2569 ข้อ 6 ให้เป็นไปตามคำสั่งที่ 1/2569 ข้อ 2 ที่ใช้บังคับขณะยื่นคำขอ (ส่งเฉพาะหนังสือยืนยันการลงทุนตามแบบแนบท้ายคำสั่งที่ 1/2569 ไม่ต้องส่ง OP0003 และไม่ต้องส่ง Bank Statement ตามคำสั่งที่ 2/2569 ข้อ 5)`,
+        reason: `ยื่นคำขอเมื่อวันที่ ${effectiveLodgedOrFilingDate} (ก่อนวันมีผลใช้บังคับ 1 สิงหาคม 2569 แม้ประกาศราชกิจจานุเบกษาวันที่ ${B03_S2_ORDER_2_2569_PUBLICATION_DATE}): ตามคำสั่งที่ 2/2569 ข้อ 6 ให้เป็นไปตามคำสั่งที่ 1/2569 ข้อ 2 ที่ใช้บังคับขณะยื่นคำขอ (ส่งเฉพาะหนังสือยืนยันการลงทุนตามแบบแนบท้ายคำสั่งที่ 1/2569 ไม่ต้องส่ง OP0003 และไม่ต้องส่ง Bank Statement ตามคำสั่งที่ 2/2569 ข้อ 5; คำเตือน พ.ร.บ. การประกอบธุรกิจของคนต่างด้าว พ.ศ. 2542: ห้ามใช้คนไทยถือหุ้นแทนคนต่างด้าว/Nominee)`,
       });
       const rows = [
         ...(facts.as_of_date_iso >= B03_S2_ORDER_2_2569_FOREIGN_SIGNATORY_EFFECTIVE_DATE
@@ -897,7 +904,7 @@ export function evaluateAmendmentCaseGuardrails(
         code: "ORDER_2_2569_CL4_2_INVESTMENT_CONFIRMATION_OP0002",
         row_id: "B03-S2-046",
         reason:
-          "คำสั่งที่ 2/2569 ข้อ 4(2) (มีผล 1 สิงหาคม 2569): เดิมกรรมการผู้มีอำนาจลงนามทั้งหมดเป็นคนไทย เมื่อแก้ไขให้คนต่างด้าวเป็นกรรมการผู้มีอำนาจลงนามหรือร่วมลงนาม ต้องส่งหนังสือยืนยันการลงทุน (แบบ OP0002)",
+          "คำสั่งที่ 2/2569 ข้อ 4(2) (มีผล 1 สิงหาคม 2569): เดิมกรรมการผู้มีอำนาจลงนามทั้งหมดเป็นคนไทย เมื่อแก้ไขให้คนต่างด้าวเป็นกรรมการผู้มีอำนาจลงนามหรือร่วมลงนาม ต้องส่งหนังสือยืนยันการลงทุน (แบบ OP0002) (คำเตือน พ.ร.บ. การประกอบธุรกิจของคนต่างด้าว พ.ศ. 2542: ห้ามใช้คนไทยถือหุ้นแทนคนต่างด้าว/Nominee)",
       });
 
       if (withinOneYear) {
@@ -965,6 +972,13 @@ export function evaluateAmendmentCaseGuardrails(
       selected.add("B03-S2-010");
     } else if (facts.director_change_subtype === "resignation") {
       selected.add("B03-S2-011");
+      conditional_triggers.push({
+        code: "DIRECTOR_RESIGNATION_CCC_1153_1_AND_FUTURE_DATE_CAVEAT",
+        row_id: "B03-S2-011",
+        reason: facts.resignation_effective_date_in_future
+          ? "ป.พ.พ. มาตรา 1153/1 และมาตรา 1157 (ระเบียบฯ พ.ศ. 2561 ข้อ 51(4) และข้อ 56): ตามตัวบทการลาออกมีผลนับแต่วันที่ใบลาออกถึงบริษัทซึ่งเริ่มนับระยะเวลายื่นจดทะเบียน 14 วันตามมาตรา 1157 — พบการระบุวันลาออกมีผลล่วงหน้าในอนาคต จึงต้องตรวจสอบยืนยันวันที่มีผลบังคับตามเจตนาและแนวปฏิบัติการรับจดทะเบียนของนายทะเบียน DBD ก่อนยื่นคำขอ"
+          : "ป.พ.พ. มาตรา 1153/1 และมาตรา 1157 (ระเบียบฯ พ.ศ. 2561 ข้อ 51(4) และข้อ 56): การลาออกของกรรมการมีผลนับแต่วันที่ใบลาออกถึงบริษัท ซึ่งเริ่มนับระยะเวลายื่นจดทะเบียนภายใน 14 วันตามมาตรา 1157 (หมายเหตุ: หากใบลาออกระบุวันมีผลล่วงหน้าในอนาคต ต้องตรวจสอบยืนยันวันที่มีผลบังคับและการรับจดทะเบียนกับนายทะเบียน DBD ก่อนยื่น)",
+      });
       if (facts.remaining_directors_below_quorum) {
         selected.add("B03-S2-006");
       }
@@ -1023,6 +1037,21 @@ export function evaluateAmendmentCaseGuardrails(
     }
   }
 
+  // ULQ-01B: Pre-existing foreign authorized signatory -> literal Order 2/2569 Cl. 4(2) does NOT trigger (note Reg 2561 Cl. 9/11 registrar discretion + FBA/nominee warning)
+  if (
+    facts.proposed_signatories_include_foreigner &&
+    facts.previous_signatories_all_thai === false &&
+    facts.as_of_date_iso >= B03_S2_ORDER_2_2569_FOREIGN_SIGNATORY_EFFECTIVE_DATE
+  ) {
+    selected.add("B03-S2-046");
+    conditional_triggers.push({
+      code: "PRE_EXISTING_FOREIGN_SIGNATORY_CL4_2_LITERAL_NON_TRIGGER",
+      row_id: "B03-S2-046",
+      reason:
+        "ตามคำสั่งที่ 2/2569 ข้อ 4(2) ตามตัวอักษร: บริษัทมีกรรมการผู้มีอำนาจลงนามเป็นคนต่างด้าวอยู่ก่อนแล้ว (ไม่ได้เปลี่ยนจากกรรมการผู้มีอำนาจลงนามที่เป็นคนไทยทั้งหมด) จึงไม่เข้าองค์ประกอบข้อ 4(2) ที่ต้องยื่นแบบ OP0002 โดยอัตโนมัติ อย่างไรก็ดี นายทะเบียนยังมีอำนาจใช้ดุลพินิจเรียกเอกสารหลักฐานเพิ่มเติมตามระเบียบฯ พ.ศ. 2561 ข้อ 9 และข้อ 11 และต้องปฏิบัติตามข้อห้ามตัวแทนอำพราง (Nominee) ตาม พ.ร.บ. การประกอบธุรกิจของคนต่างด้าว พ.ศ. 2542",
+    });
+  }
+
   if (facts.signing_authority_changed || facts.company_seal_changed) {
     selected.add("B03-S2-001");
     selected.add("B03-S2-014");
@@ -1040,13 +1069,13 @@ export function evaluateAmendmentCaseGuardrails(
         conditional_triggers.push({
           code: "SHARED_HEAD_OFFICE_5_PLUS_ENTITIES_CONSENT_REQUIRED",
           row_id: "B03-S2-028",
-          reason: `คำสั่งที่ 4/2568 ข้อ 2 (มีผล 1 มกราคม 2569): ที่ตั้งสำนักงานแห่งใหญ่ใหม่มีห้างหุ้นส่วน/บริษัทจำกัดจดทะเบียนไว้แล้ว ${count} ราย (ตั้งแต่ 5 รายขึ้นไป) ต้องส่งหนังสือยินยอมของผู้มีสิทธิให้ใช้สถานที่ และสำเนาเอกสารแสดงสิทธิการใช้สถานที่ประกอบคำขอ`,
+          reason: `คำสั่งที่ 4/2568 ข้อ 2 (มีผล 1 มกราคม 2569): ที่ตั้งสำนักงานแห่งใหญ่ใหม่มีห้างหุ้นส่วน/บริษัทจำกัดที่ยังเปิดดำเนินการจดทะเบียนไว้แล้ว ${count} ราย (ตั้งแต่ 5 รายขึ้นไป; ไม่นับรวมสัญญาบริการ ลูกค้า หรือซัพพลายเออร์) ต้องส่งหนังสือยินยอมของผู้มีสิทธิให้ใช้สถานที่ และสำเนาเอกสารแสดงสิทธิการใช้สถานที่ประกอบคำขอ (หากไม่แน่ใจว่านิติบุคคลเดิมเลิก/ขีดชื่อร้างแล้วหรือเป็นเพียงที่ตั้งสาขา ควรตรวจสอบสถานะทะเบียนกับ DBD ก่อนยื่น)`,
         });
       } else {
         conditional_triggers.push({
           code: "SHARED_HEAD_OFFICE_BELOW_5_HOUSE_ID_CHECK_ONLY",
           row_id: "B03-S2-028",
-          reason: `คำสั่งที่ 4/2568 ข้อ 1–2: ที่ตั้งสำนักงานแห่งใหญ่ใหม่มีห้างหุ้นส่วน/บริษัทจำกัดจดทะเบียนไว้แล้ว ${count} ราย (ไม่ถึง 5 ราย; ไม่นับรวมสัญญาบริการ ลูกค้า หรือผู้รับจ้าง/ซัพพลายเออร์) นายทะเบียนตรวจเฉพาะเลขรหัสประจำบ้าน 11 หลักตามข้อ 1 โดยไม่ต้องส่งหนังสือยินยอมตามข้อ 2`,
+          reason: `คำสั่งที่ 4/2568 ข้อ 1–2: ที่ตั้งสำนักงานแห่งใหญ่ใหม่มีห้างหุ้นส่วน/บริษัทจำกัดที่ยังเปิดดำเนินการจดทะเบียนไว้แล้ว ${count} ราย (ไม่ถึง 5 ราย; ไม่นับรวมสัญญาบริการ ลูกค้า หรือผู้รับจ้าง/ซัพพลายเออร์) นายทะเบียนตรวจเฉพาะเลขรหัสประจำบ้าน 11 หลักตามข้อ 1 โดยไม่ต้องส่งหนังสือยินยอมตามข้อ 2 (หากไม่แน่ใจสถานะเลิก/ร้างหรือสาขาของนิติบุคคลเดิม ควรตรวจสอบสถานะทะเบียนกับ DBD)`,
         });
       }
     }
@@ -1062,6 +1091,12 @@ export function evaluateAmendmentCaseGuardrails(
       selected.add("B03-S2-030");
       selected.add("B03-S2-032");
       selected.add("B03-S2-044");
+      conditional_triggers.push({
+        code: "CROSS_PROVINCE_MOA_CL2_STATUTORY_DISTINCTION",
+        row_id: "B03-S2-024",
+        reason:
+          "ความแตกต่างตามตัวบทกฎหมาย (ULQ-04): การย้ายสำนักงานแห่งใหญ่ข้ามจังหวัดเป็นการแก้ไขหนังสือบริคณห์สนธิ ข้อ 2 อยู่ภายใต้ ป.พ.พ. มาตรา 1145 (มติพิเศษ) และมาตรา 1148 (จดทะเบียนต่อนายทะเบียน; ฝ่าฝืนมีโทษปรับเป็นพินัยไม่เกิน 20,000 บาท ตาม พ.ร.บ. กำหนดความผิดฯ มาตรา 14) พร้อมหนังสือบริคณห์สนธิฉบับแก้ไขเพิ่มเติม (OP0147) ติดอากรแสตมป์ 50 บาท (ระเบียบฯ ฉบับที่ 8 บัญชีแนบท้าย ข้อ 13(4)); ส่วนกำหนดเวลา 14 วันตาม ป.พ.พ. มาตรา 1146 ใช้บังคับโดยตรงกรณีมีการแก้ไขข้อบังคับของบริษัท (AoA) ด้วย ทั้งนี้ควรยื่นจดทะเบียนโดยเร็ว",
+      });
       if (facts.legacy_aoa_requires_newspaper) {
         conditional_triggers.push({
           code: "LEGACY_AOA_NEWSPAPER_PUBLICATION_REQUIRED",

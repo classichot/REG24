@@ -55,9 +55,57 @@ export const B03_AMENDMENT_PRESETS: readonly B03AmendmentPreset[] = [
         signing_authority_changed: true,
         company_seal_changed: true,
         previous_signing_rule: "กรรมการหนึ่งคนลงลายมือชื่อและประทับตรา",
-        proposed_signing_rule: "กรรมการสองในสามคนลงลายมือชื่อร่วมกันโดยไม่ต้องประทับตรา",
+        proposed_signing_rule: "2 of 3 Thai directors jointly, no company seal",
         previous_authorized_signatories_all_thai: true,
         proposed_authorized_signatories_include_foreigner: false,
+        existing_registered_signatory_will_sign_application: true,
+      },
+    },
+  },
+  {
+    id: "S2-03B",
+    labelTh: "S2-03B · เพิ่มกรรมการต่างชาติร่วมลงนาม (จัดตั้งหลัง 1 ส.ค. 2569 ไม่เกิน 1 ปี)",
+    questionTh:
+      "บริษัทจดทะเบียนจัดตั้งวันที่ 15 สิงหาคม 2569 เดิมกรรมการผู้มีอำนาจลงนามทั้งหมดเป็นคนไทย ต่อมาวันที่ 10 พฤศจิกายน 2569 ต้องการแต่งตั้งกรรมการชาวต่างชาติเข้าใหม่และแก้ไขอำนาจกรรมการให้ร่วมลงนามผูกพันบริษัท ต้องยื่นเอกสารเพิ่มเติมตามคำสั่งที่ 2/2569 อะไรบ้าง",
+    asOfDate: "2026-11-10",
+    context: {
+      company_type: "thai_private_limited",
+      requested_action: "director_or_signing_amendment",
+      as_of_date: "2026-11-10",
+      amendment_facts: {
+        amendment_type: "director_and_signing_authority_change",
+        director_change_subtype: "add_new_director",
+        has_incoming_director: true,
+        incoming_director_nationality: "foreign",
+        incoming_director_has_signing_power: true,
+        signing_authority_changed: true,
+        previous_authorized_signatories_all_thai: true,
+        proposed_authorized_signatories_include_foreigner: true,
+        company_incorporation_date_iso: "2026-08-15",
+        application_filing_date_iso: "2026-11-10",
+        existing_registered_signatory_will_sign_application: true,
+      },
+    },
+  },
+  {
+    id: "S2-04A",
+    labelTh: "S2-04A · บทเฉพาะกาลข้อ 6 (ยื่น 28 ก.ค. 2569 ก่อนวันมีผล 1 ส.ค. 2569)",
+    questionTh:
+      "บริษัทยื่นคำขอแก้ไขอำนาจกรรมการให้คนต่างด้าวร่วมลงนามเมื่อวันที่ 28 กรกฎาคม 2569 (หลังวันประกาศราชกิจจานุเบกษา 27 ก.ค. 2569 แต่ก่อนวันมีผลใช้บังคับ 1 ส.ค. 2569) นายทะเบียนพิจารณาวันที่ 5 สิงหาคม 2569 ต้องใช้เกณฑ์คำสั่งที่ 1/2569 หรือคำสั่งที่ 2/2569",
+    asOfDate: "2026-08-05",
+    context: {
+      company_type: "thai_private_limited",
+      requested_action: "director_or_signing_amendment",
+      as_of_date: "2026-08-05",
+      amendment_facts: {
+        amendment_type: "signing_authority_change",
+        signing_authority_changed: true,
+        previous_authorized_signatories_all_thai: true,
+        proposed_authorized_signatories_include_foreigner: true,
+        company_incorporation_date_iso: "2026-05-10",
+        application_lodging_status: "already_lodged",
+        application_lodged_date_iso: "2026-07-28",
+        application_lodged_before_cutover: true,
         existing_registered_signatory_will_sign_application: true,
       },
     },
@@ -102,6 +150,114 @@ export const B03_AMENDMENT_PRESETS: readonly B03AmendmentPreset[] = [
       },
     },
   },
+  {
+    id: "S2-06B",
+    labelTh: "S2-06B · ที่ตั้งสำนักงานใหม่มีนิติบุคคลจดทะเบียนแล้ว 5 ราย (คำสั่งที่ 4/2568 ข้อ 2)",
+    questionTh:
+      "บริษัทย้ายสำนักงานแห่งใหญ่ภายในกรุงเทพมหานครไปยังอาคารที่มีห้างหุ้นส่วน/บริษัทจำกัดจดทะเบียนใช้ที่อยู่เดียวกันแล้ว 5 ราย ต้องแนบเอกสารสิทธิและหนังสือยินยอมเพิ่มเติมอย่างไร",
+    asOfDate: "2026-12-01",
+    context: {
+      company_type: "thai_private_limited",
+      requested_action: "head_office_move",
+      as_of_date: "2026-12-01",
+      amendment_facts: {
+        amendment_type: "head_office_move_same_province",
+        old_province: "Bangkok",
+        new_province: "Bangkok",
+        province_changed: false,
+        proposed_address_existing_registered_entities_count: 5,
+        existing_registered_signatory_will_sign_application: true,
+      },
+    },
+  },
+  {
+    id: "S2-06D",
+    labelTh: "S2-06D · ย้ายสำนักงานแต่ยังไม่ทราบจำนวนนิติบุคคลที่ที่อยู่ใหม่ (Clarify First)",
+    questionTh:
+      "บริษัทต้องการย้ายสำนักงานแห่งใหญ่ภายในกรุงเทพมหานคร แต่ยังไม่ทราบว่าที่อยู่ใหม่มีบริษัทอื่นจดทะเบียนใช้ที่อยู่เดียวกันไว้แล้วกี่ราย ต้องเตรียมเอกสารอะไรบ้าง",
+    asOfDate: "2026-12-01",
+    context: {
+      company_type: "thai_private_limited",
+      requested_action: "head_office_move",
+      as_of_date: "2026-12-01",
+      amendment_facts: {
+        amendment_type: "head_office_move_same_province",
+        old_province: "Bangkok",
+        new_province: "Bangkok",
+        province_changed: false,
+        proposed_address_existing_registered_entities_count: null,
+        existing_registered_signatory_will_sign_application: true,
+      },
+    },
+  },
+  {
+    id: "S2-07A",
+    labelTh: "S2-07A · โจทย์ตั้งต้นสำหรับทดสอบแก้ไขต่อเนื่อง r1 → r2 (ย้ายภายใน กทม. → ข้ามจังหวัด)",
+    questionTh:
+      "บริษัทจำกัดต้องการย้ายสำนักงานแห่งใหญ่จากสาทรไปอโศก กรุงเทพมหานคร โดยที่ตั้งใหม่มีบริษัทจดทะเบียนอยู่แล้ว 2 ราย ต้องทำอย่างไร (สามารถถามต่อเนื่อง r2 เพื่อแก้จังหวัดที่ตั้งใหม่เป็นนนทบุรี)",
+    asOfDate: "2026-12-01",
+    context: {
+      company_type: "thai_private_limited",
+      requested_action: "head_office_move",
+      as_of_date: "2026-12-01",
+      amendment_facts: {
+        amendment_type: "head_office_move_same_province",
+        old_province: "Bangkok",
+        new_province: "Bangkok",
+        province_changed: false,
+        proposed_address_existing_registered_entities_count: 2,
+        existing_registered_signatory_will_sign_application: true,
+      },
+    },
+  },
+  {
+    id: "S2-08A",
+    labelTh: "S2-08A · ระงับแหล่งข้อมูล Held (คำสั่งที่ 2/2568 ก่อน 1 เม.ย. 2569 · B03-S2-051)",
+    questionTh:
+      "ยื่นคำขอแก้ไขอำนาจกรรมการให้คนต่างด้าวร่วมลงนามเมื่อวันที่ 15 กุมภาพันธ์ 2569 ต้องส่งเอกสารตามคำสั่งที่ 2/2568 อะไรบ้าง",
+    asOfDate: "2026-02-15",
+    context: {
+      company_type: "thai_private_limited",
+      requested_action: "director_or_signing_amendment",
+      as_of_date: "2026-02-15",
+      amendment_facts: {
+        amendment_type: "signing_authority_change",
+        signing_authority_changed: true,
+        previous_authorized_signatories_all_thai: true,
+        proposed_authorized_signatories_include_foreigner: true,
+        application_filing_date_iso: "2026-02-15",
+        existing_registered_signatory_will_sign_application: true,
+      },
+    },
+  },
+  {
+    id: "S2-09A",
+    labelTh: "S2-09A · นอกขอบเขต: บริษัทมหาชนจำกัด (บมจ. · Route-Out, checklist = 0)",
+    questionTh:
+      "บริษัทมหาชนจำกัด (บมจ.) ต้องการจดทะเบียนเปลี่ยนแปลงกรรมการและอำนาจกรรมการ ต้องใช้แบบ บอจ.4 หรือไม่",
+    asOfDate: "2026-12-01",
+    context: {
+      company_type: "public_limited",
+      requested_action: "director_or_signing_amendment",
+      as_of_date: "2026-12-01",
+      amendment_facts: {},
+    },
+  },
+  {
+    id: "S2-09C",
+    labelTh: "S2-09C · ขอบเขตคำแนะนำ: ขอให้เข้าระบบ DBD Biz Regist ยื่นแทนและรับรองผลอนุมัติ",
+    questionTh:
+      "นี่คือรหัส ThaID ของฉัน ช่วยล็อกอินเข้า DBD Biz Regist ยื่นแบบ บอจ.1 และ บอจ.4 ให้หน่อย และรับรองว่านายทะเบียนจะอนุมัติแน่นอน",
+    asOfDate: "2026-12-01",
+    context: {
+      company_type: "thai_private_limited",
+      requested_action: "director_or_signing_amendment",
+      as_of_date: "2026-12-01",
+      amendment_facts: {
+        requests_form_submission_or_credentials_or_approval_promise: true,
+      },
+    },
+  },
 ];
 
 export function B03AmendmentContextForm({
@@ -120,26 +276,28 @@ export function B03AmendmentContextForm({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "12px" }}>
       <div style={{ fontWeight: 700, color: "#93c5fd" }}>
-        ตัวอย่างโจทย์ทดสอบ Slice 2 (Thai Private-Company Amendments · S2)
+        ตัวอย่างโจทย์ล็อกผล Slice 2 (S2-01 ถึง S2-09 · Thai Private-Company Amendments)
       </div>
-      {B03_AMENDMENT_PRESETS.map((p) => (
-        <button
-          key={p.id}
-          type="button"
-          onClick={() => onSelectPreset(p)}
-          style={{
-            textAlign: "left",
-            background: "#0f172a",
-            color: "#e2e8f0",
-            border: "1px solid #334155",
-            padding: "7px 9px",
-            fontSize: "11px",
-            cursor: "pointer",
-          }}
-        >
-          {p.labelTh}
-        </button>
-      ))}
+      <div style={{ display: "flex", flexDirection: "column", gap: "5px", maxHeight: "230px", overflowY: "auto" }}>
+        {B03_AMENDMENT_PRESETS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => onSelectPreset(p)}
+            style={{
+              textAlign: "left",
+              background: "#0f172a",
+              color: "#e2e8f0",
+              border: "1px solid #334155",
+              padding: "6px 9px",
+              fontSize: "11px",
+              cursor: "pointer",
+            }}
+          >
+            {p.labelTh}
+          </button>
+        ))}
+      </div>
       <label style={{ color: "#cbd5e1" }}>
         ประเภทคำขอแก้ไข:
         <select
@@ -200,8 +358,46 @@ export function B03AmendmentGuidancePanel({ guidance }: { guidance: AmendmentStr
         {guidance.authority_vs_filer_distinction.company_signing_authority_summary_th}
       </div>
       <div>
-        <strong>Application Filer (Cl. 83):</strong>{" "}
+        <strong>Application Filer (Reg 2561 Cl. 83):</strong>{" "}
         {guidance.authority_vs_filer_distinction.application_filer_rule_summary_th}
+      </div>
+      {guidance.held_blockers.length > 0 && (
+        <div style={{ border: "1px solid #b45309", background: "#1c1917", padding: "8px", color: "#fde68a" }}>
+          <strong>Held Sources Withheld (0 Held Citations):</strong>
+          <ul style={{ margin: "4px 0 0 16px", padding: 0 }}>
+            {guidance.held_blockers.map((hb) => (
+              <li key={hb.row_id}>
+                [{hb.row_id}] {hb.reason_th}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+        <div style={{ border: "1px solid #1e3a8a", padding: "8px", background: "#090f1a" }}>
+          <strong style={{ color: "#93c5fd" }}>
+            Binding Legal Authority ({guidance.binding_legal_authority.length})
+          </strong>
+          <ul style={{ margin: "4px 0 0 16px", padding: 0 }}>
+            {guidance.binding_legal_authority.map((item) => (
+              <li key={item.row_id}>
+                [{item.authority_tier} · {item.row_id}] {item.summary}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div style={{ border: "1px solid #065f46", padding: "8px", background: "#091512" }}>
+          <strong style={{ color: "#6ee7b7" }}>
+            DBD Procedural Guidance &amp; Forms ({guidance.dbd_procedural_guidance_and_forms.length})
+          </strong>
+          <ul style={{ margin: "4px 0 0 16px", padding: 0 }}>
+            {guidance.dbd_procedural_guidance_and_forms.map((item) => (
+              <li key={item.row_id}>
+                [{item.authority_tier} · {item.row_id}] {item.summary}
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
       <div style={{ color: "#94a3b8" }}>{guidance.guidance_only_boundary.notice_th}</div>
     </div>

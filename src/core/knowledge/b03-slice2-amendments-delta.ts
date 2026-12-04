@@ -52,10 +52,10 @@ export const B03_SLICE2_BASE_B02_OVERLAY_FP =
 export const B03_SLICE2_CLEARED_S1_CORPUS_FP =
   "de10f6e392f75a80fc173d65ea758fc7af947bdd289bf480cb66911dfe249cb0" as const;
 
-/** Hard fail-closed live activation constant: Slice 2 activates 0 rows in default/live runtime until Legal signs off. */
+/** Hard fail-closed unflagged live activation constant: Slice 2 activates 0 rows in default/unflagged runtime; Preview activation requires explicit `REG24_B03_SLICE2_ENABLED=1`. */
 export const B03_SLICE2_LIVE_ACTIVATION_ENABLED = false as const;
 
-export const B03_SLICE2_CLEARANCE_REF = "PENDING_LEGAL_REVIEW_0_APPROVED" as const;
+export const B03_SLICE2_CLEARANCE_REF = "CLEARED_2026_12_04" as const;
 
 export const B03_S2_ORDER_4_2568_SHARED_ADDRESS_EFFECTIVE_DATE = "2026-01-01" as const;
 export const B03_S2_ORDER_1_2569_FOREIGN_SIGNATORY_EFFECTIVE_DATE = "2026-04-01" as const;
@@ -201,6 +201,7 @@ export interface B03Slice2DeltaPackage {
   cleared_s1_corpus_fingerprint_sha256: typeof B03_SLICE2_CLEARED_S1_CORPUS_FP;
   decision_packet_sha256: string;
   active_answer_generation_enabled: boolean;
+  test_fixture_override?: boolean;
   records: B03S2DeltaRecord[];
   edges: B03S2PassageBackedEdge[];
   package_fingerprint_sha256: string;
@@ -770,6 +771,7 @@ export function buildB03Slice2TestApprovedDeltaPackage(
   const updatedPkgBase = {
     ...pkgRest,
     active_answer_generation_enabled: true,
+    test_fixture_override: true,
     records,
     edges,
   };
@@ -1235,8 +1237,7 @@ export function buildB03Slice2StackedCanonicalOverlay(
       delta_package_id: pkg.delta_package_id,
       package_fingerprint_sha256: pkg.package_fingerprint_sha256,
       active_answer_generation_enabled: pkg.active_answer_generation_enabled,
-      test_fixture_override_active:
-        pkg.active_answer_generation_enabled && !B03_SLICE2_LIVE_ACTIVATION_ENABLED,
+      test_fixture_override_active: Boolean(pkg.test_fixture_override),
       admitted_work_ids: admittedWorkIds,
       reused_shared_b03_work_ids: reusedSharedB03WorkIds,
       admitted_version_ids: admittedVersionIds,
@@ -1268,7 +1269,10 @@ export interface B03Slice2DeltaManifest {
   frozen_rc8_corpus_fingerprint_sha256: typeof B03_SLICE2_BASE_RC8_CORPUS_FP;
   base_b02_overlaid_corpus_fingerprint_sha256: typeof B03_SLICE2_BASE_B02_OVERLAY_FP;
   cleared_s1_corpus_fingerprint_sha256: typeof B03_SLICE2_CLEARED_S1_CORPUS_FP;
-  legal_clearance_status: typeof B03_SLICE2_CLEARANCE_REF;
+  legal_clearance_status: string;
+  legal_cleared_by?: string;
+  legal_cleared_date?: string;
+  legal_clearance_record_sha256?: string;
   live_activation_enabled: typeof B03_SLICE2_LIVE_ACTIVATION_ENABLED;
   decision_packet_sha256: string;
   delta_package_file: "delta-package.json";
@@ -1416,6 +1420,163 @@ export function buildGatedB03Slice2DeltaArtifacts(
     llm_calls_per_amendment_query: 0,
     vector_enabled: false,
     generated_at_utc: generatedAtUtc,
+  };
+  const manifestJsonLf = (JSON.stringify(manifest, null, 2) + "\n").replace(/\r\n/g, "\n");
+  return { pkg, manifest, packageJsonLf, manifestJsonLf };
+}
+
+export interface B03S2LegalClearanceRecordInput {
+  schema_version: string;
+  generated_at_utc: string;
+  clearance_event: {
+    clearance_id: typeof B03_SLICE2_CLEARANCE_REF;
+    cleared_by: string;
+    cleared_date: string;
+    legal_decision_packet_sha256: string;
+  };
+  runtime_activation_policy: {
+    hard_blocked_held_row_ids: string[];
+    hard_blocked_out_of_scope_row_ids: string[];
+  };
+  summary: {
+    approved_row_ids: string[];
+    held_row_ids: string[];
+    out_of_scope_row_ids: string[];
+  };
+}
+
+/**
+ * Deterministically binds the Legal Clearance Record (`08_b03_slice2_legal_clearance_record.json` /
+ * `CLEARED_2026_12_04`) into `delta-package.json` + `manifest.json`.
+ *
+ * Enforces:
+ * - Default code gate (`isB03Slice2RuntimeEnabled()`) remains strictly `false` unless `REG24_B03_SLICE2_ENABLED=1`.
+ * - Exactly `40` approved rows -> `APPROVED_FOR_ACTIVE_ANSWER_GENERATION` (`active_answer_generation_enabled: true`).
+ * - All `5` Hold rows (`B03-S2-026, 038, 039, 045, 051`) and `6` Out-of-scope rows (`B03-S2-016..019, 022, 031`)
+ *   remain HARD-BLOCKED via `B03_S2_HELD_OR_OOS_ACTIVATION_FORBIDDEN`.
+ */
+export function buildLegalClearedB03Slice2DeltaArtifacts(
+  packet: B03S2DecisionPacketDocument,
+  decisionPacketSha256: string,
+  clearance: B03S2LegalClearanceRecordInput,
+  clearanceRecordSha256: string,
+  sharedSlice1CanonicalIds: string[]
+): {
+  pkg: B03Slice2DeltaPackage;
+  manifest: B03Slice2DeltaManifest;
+  packageJsonLf: string;
+  manifestJsonLf: string;
+} {
+  if (clearance.clearance_event.clearance_id !== B03_SLICE2_CLEARANCE_REF) {
+    throw new Error(
+      `B03_SLICE2_CLEARANCE_MISMATCH_500: Expected clearance_id='${B03_SLICE2_CLEARANCE_REF}', got '${clearance.clearance_event.clearance_id}'.`
+    );
+  }
+  if (clearance.clearance_event.legal_decision_packet_sha256 !== decisionPacketSha256) {
+    throw new Error(
+      `B03_SLICE2_DECISION_PACKET_HASH_MISMATCH_500: Clearance packet SHA-256 '${clearance.clearance_event.legal_decision_packet_sha256}' != '${decisionPacketSha256}'.`
+    );
+  }
+
+  const heldSet = new Set<string>(B03_SLICE2_HELD_ROW_IDS);
+  const oosSet = new Set<string>(B03_SLICE2_OUT_OF_SCOPE_ROW_IDS);
+  const approvedSet = new Set<string>(clearance.summary.approved_row_ids);
+
+  for (const rid of approvedSet) {
+    if (heldSet.has(rid) || oosSet.has(rid)) {
+      throw new Error(
+        `B03_S2_HELD_OR_OOS_ACTIVATION_FORBIDDEN: Clearance record cannot approve held or out-of-scope row '${rid}'.`
+      );
+    }
+  }
+
+  const basePkg = buildB03Slice2DeltaPackageFromDecisionPacket(packet, decisionPacketSha256);
+  const records: B03S2DeltaRecord[] = basePkg.records.map((r) => {
+    let reviewStatus: B03S2ReviewStatus;
+    if (heldSet.has(r.row_id) || r.review_status === "HELD_PENDING_VERIFICATION") {
+      reviewStatus = "HELD_PENDING_VERIFICATION";
+    } else if (oosSet.has(r.row_id) || r.review_status === "OUT_OF_SCOPE_EXCLUDED") {
+      reviewStatus = "OUT_OF_SCOPE_EXCLUDED";
+    } else if (approvedSet.has(r.row_id)) {
+      reviewStatus = "APPROVED_FOR_ACTIVE_ANSWER_GENERATION";
+    } else {
+      reviewStatus = "PENDING_LEGAL_REVIEW";
+    }
+    const { record_fingerprint_sha256: _unused, ...rest } = r;
+    const updated = {
+      ...rest,
+      review_status: reviewStatus,
+    };
+    return {
+      ...updated,
+      record_fingerprint_sha256: sha256Bytes(canonicalStableJson(updated)),
+    };
+  });
+
+  const recordByRowId = new Map(records.map((r) => [r.row_id, r]));
+  const recordByCanonicalId = new Map(records.map((r) => [r.canonical_doc_id, r]));
+  const edges: B03S2PassageBackedEdge[] = basePkg.edges.map((e) => {
+    const backing = recordByRowId.get(e.backing_row_id);
+    const fromRec = recordByCanonicalId.get(e.from_canonical_id);
+    const toRec = recordByCanonicalId.get(e.to_canonical_id);
+    const statusInputs: B03S2ReviewStatus[] = [];
+    if (backing) statusInputs.push(backing.review_status);
+    if (fromRec) statusInputs.push(fromRec.review_status);
+    if (toRec) statusInputs.push(toRec.review_status);
+    const { edge_fingerprint_sha256: _unused, ...rest } = e;
+    const updatedEdge = {
+      ...rest,
+      review_status: combineWorstS2ReviewStatus(statusInputs),
+    };
+    return {
+      ...updatedEdge,
+      edge_fingerprint_sha256: sha256Bytes(canonicalStableJson(updatedEdge)),
+    };
+  });
+
+  const { package_fingerprint_sha256: _unusedPkg, test_fixture_override: _unusedTest, ...pkgRest } = basePkg;
+  const updatedPkgBase = {
+    ...pkgRest,
+    active_answer_generation_enabled: true,
+    records,
+    edges,
+  };
+  const pkg: B03Slice2DeltaPackage = {
+    ...updatedPkgBase,
+    package_fingerprint_sha256: sha256Bytes(canonicalStableJson(updatedPkgBase)),
+  };
+
+  const packageJsonLf = (JSON.stringify(pkg, null, 2) + "\n").replace(/\r\n/g, "\n");
+  const packageBytes = Buffer.from(packageJsonLf, "utf8");
+  const packageSha256 = sha256Bytes(packageBytes);
+
+  const manifest: B03Slice2DeltaManifest = {
+    schema_version: B03_SLICE2_DELTA_MANIFEST_SCHEMA_VERSION,
+    delta_package_id: B03_SLICE2_DELTA_PACKAGE_ID,
+    base_release_id: B03_SLICE2_BASE_RELEASE_ID,
+    base_manifest_hash: B03_SLICE2_BASE_MANIFEST_HASH,
+    frozen_rc8_corpus_fingerprint_sha256: B03_SLICE2_BASE_RC8_CORPUS_FP,
+    base_b02_overlaid_corpus_fingerprint_sha256: B03_SLICE2_BASE_B02_OVERLAY_FP,
+    cleared_s1_corpus_fingerprint_sha256: B03_SLICE2_CLEARED_S1_CORPUS_FP,
+    legal_clearance_status: clearance.clearance_event.clearance_id,
+    legal_cleared_by: clearance.clearance_event.cleared_by,
+    legal_cleared_date: clearance.clearance_event.cleared_date,
+    legal_clearance_record_sha256: clearanceRecordSha256,
+    live_activation_enabled: B03_SLICE2_LIVE_ACTIVATION_ENABLED,
+    decision_packet_sha256: decisionPacketSha256,
+    delta_package_file: "delta-package.json",
+    delta_package_sha256: packageSha256,
+    delta_package_bytes: packageBytes.byteLength,
+    active_approved_row_ids: [...clearance.summary.approved_row_ids],
+    recommended_approve_pending_row_ids: [],
+    hard_blocked_held_row_ids: [...B03_SLICE2_HELD_ROW_IDS],
+    hard_blocked_out_of_scope_row_ids: [...B03_SLICE2_OUT_OF_SCOPE_ROW_IDS],
+    shared_b03_slice1_canonical_source_ids: [...sharedSlice1CanonicalIds].sort(),
+    total_records: pkg.records.length,
+    total_edges: pkg.edges.length,
+    llm_calls_per_amendment_query: 0,
+    vector_enabled: false,
+    generated_at_utc: clearance.generated_at_utc,
   };
   const manifestJsonLf = (JSON.stringify(manifest, null, 2) + "\n").replace(/\r\n/g, "\n");
   return { pkg, manifest, packageJsonLf, manifestJsonLf };

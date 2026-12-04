@@ -9,7 +9,7 @@
   "base_b02_overlaid_corpus_fingerprint_sha256": "d50042031373a597f0a245effe1a3be635ec5866c475720cac447078491afc84",
   "cleared_s1_corpus_fingerprint_sha256": "de10f6e392f75a80fc173d65ea758fc7af947bdd289bf480cb66911dfe249cb0",
   "decision_packet_sha256": "615ba6d71354dfeee7de793b08ae5af942697ef17a9562e3544c8f6c80d9eb26",
-  "active_answer_generation_enabled": false,
+  "active_answer_generation_enabled": true,
   "records": [
     {
       "row_id": "B03-S2-001",
@@ -42,10 +42,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Every Thai private limited company must be managed by one or more directors acting under the company's Articles of Association and subject to the control of the General Meeting of Shareholders.",
       "official_verbatim_thai_text": "มาตรา ๑๑๔๔ บรรดาบริษัทจำกัด ให้มีกรรมการคนหนึ่งหรือหลายคนด้วยกันจัดการตามข้อบังคับของบริษัท และอยู่ในความครอบงำของที่ประชุมใหญ่แห่งผู้ถือหุ้นทั้งปวง",
-      "record_fingerprint_sha256": "96d32a4fd6d8be6411e6485629086c3834dcffab6966c9debaced31ddf1a8453"
+      "record_fingerprint_sha256": "8a5d7c3f8437010b0c1900eedc8d57863d5d0d0025688764b11f3ab09dfbcc6f"
     },
     {
       "row_id": "B03-S2-002",
@@ -78,10 +78,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "A director automatically vacates office by operation of law upon bankruptcy or being adjudged incompetent (incapacity).",
       "official_verbatim_thai_text": "มาตรา ๑๑๕๔ ถ้ากรรมการคนใดล้มละลาย หรือตกเป็นผู้ไร้ความสามารถไซร้ ท่านว่ากรรมการคนนั้นเป็นอันขาดจากตำแหน่ง",
-      "record_fingerprint_sha256": "10fa8f4f91d3594333f846611e9b254860a8fe4476f23f7656e6e90ea358f539"
+      "record_fingerprint_sha256": "4aca6e97f0f9e85ca5332d4ca824160a53e441370e2dde14cf5d3ad15072baad"
     },
     {
       "row_id": "B03-S2-003",
@@ -115,10 +115,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "A minor may be registered as a director only if aged at least 12 years old AND the minor personally signs the registration application or supporting documents.",
       "official_verbatim_thai_text": "ข้อ ๔๙ นายทะเบียนจะรับจดทะเบียนผู้เยาว์เข้าเป็นหุ้นส่วน ผู้เริ่มก่อการ กรรมการ หรือผู้ชำระบัญชีของห้างหุ้นส่วนหรือบริษัทได้ เมื่อปรากฏว่า (๑) ผู้เยาว์มีอายุไม่น้อยกว่าสิบสองปี (๒) ผู้เยาว์ได้ลงลายมือชื่อในคำขอจดทะเบียน หรือเอกสารประกอบด้วยตนเอง",
-      "record_fingerprint_sha256": "3ba9f3ed800d7b7dd2082e4a148cad8975189c60a5c314e875d65b081134e6cb"
+      "record_fingerprint_sha256": "dcebf6a15da05f004678e2f9b145add95df767f792ec22371d0c9e60bc2b9cfb"
     },
     {
       "row_id": "B03-S2-004",
@@ -153,10 +153,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "When registering a newly appointed company director who appears on the AMLO / AOC predicate-offence or mule-account watchlist, the Registrar must summon that incoming director to appear in person before registration with an unexpired official photo ID.",
       "official_verbatim_thai_text": "ข้อ ๒.๔ กรณีการจดทะเบียนแก้ไขเพิ่มเติมบริษัทจำกัด ซึ่งมีรายการจดทะเบียนกรรมการเข้าใหม่ ให้นายทะเบียนแจ้งกรรมการเข้าใหม่ตามข้อ ๒ ให้มาแสดงตัวต่อหน้านายทะเบียนก่อนการรับจดทะเบียน พร้อมแสดงบัตรประจำตัวประชาชน บัตรประจำตัวข้าราชการ บัตรประจำตัวพนักงานองค์การของรัฐหรือรัฐวิสาหกิจ ใบสำคัญประจำตัวคนต่างด้าว หนังสือเดินทาง เอกสารใช้แทนหนังสือเดินทาง หรือเอกสารอื่นที่ใช้แทนเอกสารดังกล่าวได้ตามกฎหมายซึ่งปรากฏภาพถ่ายของบุคคลนั้น ทั้งนี้ หลักฐานดังกล่าวต้องเป็นหลักฐานที่ยังไม่หมดอายุ",
-      "record_fingerprint_sha256": "d768d6a2451a8ce339b04457f1b04586f2c3ea3cd385a430233d85b59a55e4aa"
+      "record_fingerprint_sha256": "4b2f369fa905a24c651d3f3cf7b575fa9d86a40d42d5766039eeda74027e8c0f"
     },
     {
       "row_id": "B03-S2-005",
@@ -191,10 +191,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "When registering a newly appointed company director who holds a State Welfare Card, the Registrar must summon that incoming director to appear in person before registration with an unexpired Thai national ID or legal photo-ID equivalent.",
       "official_verbatim_thai_text": "ข้อ ๔ กรณีการจดทะเบียนแก้ไขเพิ่มเติมบริษัทจำกัด ซึ่งมีรายการจดทะเบียนกรรมการเข้าใหม่ ให้นายทะเบียนแจ้งกรรมการเข้าใหม่ซึ่งเป็นผู้มีบัตรสวัสดิการแห่งรัฐ ให้มาแสดงตัวต่อหน้านายทะเบียนก่อนการรับจดทะเบียน พร้อมแสดงบัตรประจำตัวประชาชน หรือเอกสารอื่นที่ใช้แทนเอกสารดังกล่าวได้ตามกฎหมายซึ่งปรากฏภาพถ่ายของบุคคลนั้น ทั้งนี้ หลักฐานดังกล่าวต้องเป็นหลักฐานที่ยังไม่หมดอายุ",
-      "record_fingerprint_sha256": "26bc03808acc9531241cf8d071ff5b74ed8551f8d0c22a1f8af023c4c1e16603"
+      "record_fingerprint_sha256": "82bd9d3488928a30adaff65680a56ff0f6ab7c86c201ebcda5ac30cc20cf5d40"
     },
     {
       "row_id": "B03-S2-006",
@@ -227,10 +227,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Remaining directors may continue acting despite vacancies, EXCEPT if remaining directors fall below board quorum, they may act ONLY to appoint additional directors to reach quorum or to convene a General Meeting of Shareholders.",
       "official_verbatim_thai_text": "มาตรา ๑๑๕๙ ในจำนวนกรรมการนั้น แม้ตำแหน่งจะว่างไปบ้าง กรรมการที่มีตัวอยู่ก็ย่อมทำกิจการได้ แต่ถ้าในเวลาใดจำนวนกรรมการลดน้อยลงกว่าจำนวนอันจำเป็นที่จะเป็นองค์ประชุมได้ตลอดเวลาเช่นนั้น กรรมการที่มีตัวอยู่ย่อมทำกิจการได้เฉพาะแต่ในเรื่องที่จะเพิ่มกรรมการขึ้นให้ครบจำนวนหรือนัดเรียกประชุมใหญ่ของบริษัทเท่านั้น จะกระทำการอย่างอื่นไม่ได้",
-      "record_fingerprint_sha256": "b7cb4ff91ba6a8d0a1236945f72669f3e6a95c8558d87c16f3bd18a408cb88bb"
+      "record_fingerprint_sha256": "7791ff999e12eee46be1fe553b3245ed1370e2dd0ad641c76f9cac9ac285dba9"
     },
     {
       "row_id": "B03-S2-007",
@@ -263,10 +263,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Only the General Meeting of Shareholders may fix the number/remuneration of directors and appoint or remove directors (subject to the §1155 casual-vacancy exception).",
       "official_verbatim_thai_text": "มาตรา ๑๑๕๐ ผู้เป็นกรรมการจะพึงมีจำนวนมากน้อยเท่าใด และจะพึงได้บำเหน็จเท่าใด ให้สุดแล้วแต่ที่ประชุมใหญ่จะกำหนด | มาตรา ๑๑๕๑ อันผู้เป็นกรรมการนั้น เฉพาะแต่ที่ประชุมใหญ่เท่านั้นอาจจะตั้งหรือถอนได้",
-      "record_fingerprint_sha256": "aadac5c0713979bc047b403d366c0310c51584d9e0ef78168b89e2851102e6af"
+      "record_fingerprint_sha256": "5bf03d6e8948d9e0ad4ce5f5253e785810f048426ee3316337adb9b2262ca0e8"
     },
     {
       "row_id": "B03-S2-008",
@@ -299,10 +299,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "One-third of directors (or nearest number to 1/3) must retire by rotation at the first AGM after registration and every subsequent AGM (by lot in years 1-2 unless agreed otherwise, longest-serving thereafter); retiring directors are eligible for re-election.",
       "official_verbatim_thai_text": "มาตรา ๑๑๕๒ ในเมื่อมีการประชุมสามัญครั้งแรกภายหลังแต่จดทะเบียนบริษัทก็ดี และในเมื่อมีการประชุมสามัญครั้งแรกในปีทุก ๆ ปีต่อไปก็ดี ผู้เป็นกรรมการต้องออกจากตำแหน่ง โดยจำนวนหนึ่งในสามเป็นอัตรา ถ้าและจำนวนกรรมการจะแบ่งออกให้ตรงเป็นส่วนสามไม่ได้ ก็ให้ออกโดยจำนวนใกล้ที่สุดกับส่วนหนึ่งในสาม | มาตรา ๑๑๕๓ ตัวกรรมการที่จะต้องออกจากตำแหน่งในปีแรกและปีที่สองภายหลังจดทะเบียนบริษัทนั้น ถ้ากรรมการมิได้ตกลงกันไว้เองเป็นวิธีอื่นไซร้ ก็ให้จับสลากกัน ส่วนปีหลัง ๆ ต่อไปให้กรรมการคนที่ได้อยู่ในตำแหน่งนานที่สุดนั้นเป็นผู้ต้องออก กรรมการผู้ออกไปนั้นจะเลือกเข้ารับตำแหน่งอีกก็ได้",
-      "record_fingerprint_sha256": "7a1d33242535fbbd538ca530b0702b6ee5dc57bb5b758735e4e6e6f9b8a0fc7c"
+      "record_fingerprint_sha256": "a93929c31509962160541a6dd636a060357d3661ee41a19872dd79b922a8314f"
     },
     {
       "row_id": "B03-S2-009",
@@ -335,10 +335,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "A casual vacancy on the board (arising from a cause other than rotation retirement, e.g. resignation or death) may be filled by Board of Directors resolution, with the replacement serving only the remaining term; a director appointed by GM to replace a removed director likewise serves only the remaining term.",
       "official_verbatim_thai_text": "มาตรา ๑๑๕๕ ถ้าตำแหน่งว่างลงในสภากรรมการเพราะเหตุอื่นนอกจากถึงคราวออกตามเวรไซร้ ท่านว่ากรรมการจะเลือกผู้อื่นตั้งขึ้นใหม่ให้เต็มที่ว่างก็ได้ แต่บุคคลที่ได้เป็นกรรมการใหม่เช่นนั้น ให้มีเวลาอยู่ในตำแหน่งได้เพียงเท่ากำหนดเวลาที่กรรมการผู้ออกไปนั้นชอบที่จะอยู่ได้ | มาตรา ๑๑๕๖ ถ้าที่ประชุมใหญ่ถอนกรรมการผู้หนึ่งออกก่อนครบกาลกำหนดของเขา และตั้งคนอื่นขึ้นไว้แทนที่ไซร้ ท่านว่าบุคคลที่เป็นกรรมการใหม่นั้นให้อยู่ในตำแหน่งได้เพียงเท่ากำหนดเวลาที่กรรมการผู้ถูกถอนนั้นชอบที่จะอยู่ได้",
-      "record_fingerprint_sha256": "03d5484264a11d724a81a825ca2bad0bcbfdc9624e97f80768cf6c25876ef908"
+      "record_fingerprint_sha256": "072b9b6784ad98922af7e8184db14b324b0ce491500dc9a62b135bbabdafe884"
     },
     {
       "row_id": "B03-S2-010",
@@ -371,10 +371,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Unless AoA provides otherwise: default board quorum is 3 (when board has >3 directors), decisions pass by majority vote with chair casting vote, any director may convene a board meeting at any time, and electronic board meetings are permitted unless prohibited by AoA.",
       "official_verbatim_thai_text": "มาตรา ๑๑๖๒/๑ การประชุมกรรมการอาจดำเนินการโดยการติดต่อสื่อสารด้วยเทคโนโลยีอย่างหนึ่งอย่างใด โดยกรรมการไม่จำเป็นต้องปรากฏตัวในที่ประชุมก็ได้ เว้นแต่ข้อบังคับของบริษัทจะกำหนดห้ามไว้ การประชุมกรรมการโดยการติดต่อสื่อสารด้วยเทคโนโลยีตามวรรคหนึ่ง ให้เป็นไปตามกฎหมายว่าด้วยการประชุมผ่านสื่ออิเล็กทรอนิกส์ ให้ถือว่ากรรมการซึ่งใช้การติดต่อสื่อสารตามวรรคหนึ่งได้เข้าร่วมประชุมกรรมการ และให้นับเป็นองค์ประชุมและมีสิทธิออกเสียงในการประชุมด้วย",
-      "record_fingerprint_sha256": "f2c0960d947e6d6456a08f314a26e8120c562f730cacecb09dbc1412793ef5ed"
+      "record_fingerprint_sha256": "9a2c55f16d41f2138322209046656f2424ac87ea667bdb4d6ba8e597761608b1"
     },
     {
       "row_id": "B03-S2-011",
@@ -407,10 +407,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "A resigning director must submit a resignation letter to the company; resignation takes legal effect on the date the resignation letter reaches the company (no acceptance resolution required), and the resigning director may also notify the Registrar directly.",
       "official_verbatim_thai_text": "มาตรา ๑๑๕๓/๑ กรรมการคนใดจะลาออกจากตำแหน่ง ให้ยื่นใบลาออกต่อบริษัท การลาออกมีผลนับแต่วันที่ใบลาออกไปถึงบริษัท กรรมการซึ่งลาออกตามวรรคหนึ่ง จะแจ้งการลาออกของตนให้นายทะเบียนทราบด้วยก็ได้",
-      "record_fingerprint_sha256": "7a395a36bf524a0c397bb6b454e4d426aa512160b694707cda7ca3dbb4f3734f"
+      "record_fingerprint_sha256": "6f38d6d3075615d7c767291463d296c092b523b2f003de40b00fadd3da2b5571"
     },
     {
       "row_id": "B03-S2-012",
@@ -442,10 +442,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Any change of directors (appointment, resignation, retirement, removal, or death) MUST be registered with the Registrar within 14 days from the date of change; counting starts on the day after the resolution/change, and if day 14 is an official holiday it rolls over to the next business day.",
       "official_verbatim_thai_text": "มาตรา ๑๑๕๗ เมื่อมีการเปลี่ยนแปลงกรรมการ ให้บริษัทนำความไปจดทะเบียนภายในสิบสี่วันนับแต่วันที่มีการเปลี่ยนแปลง | ข้อ ๕๑ การนับระยะเวลายื่นคำขอจดทะเบียนดังต่อไปนี้ ให้เริ่มนับตั้งแต่วันถัดจากวันที่ที่ประชุมได้มีการลงมติหรือมติพิเศษ หรือวันถัดจากวันที่ได้มีการเปลี่ยนแปลงเป็นวันแรกแห่งระยะเวลา ... (๔) คำขอจดทะเบียนเปลี่ยนแปลงกรรมการของบริษัท ตามมาตรา ๑๑๕๗ | ข้อ ๕๖ หากวันสุดท้ายแห่งระยะเวลาเป็นวันหยุดทำการ ให้นับวันทำการถัดจากวันหยุดเป็นวันสุดท้ายแห่งระยะเวลานั้น",
-      "record_fingerprint_sha256": "82b72c16965a2685f6be357e7afdb897ddce361267fd893ac17f09212500a5b9"
+      "record_fingerprint_sha256": "e7415fae359fc0f1dd8e040576988a2eb2dae88a38c327382864778feb203506"
     },
     {
       "row_id": "B03-S2-013",
@@ -477,10 +477,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Failure to register a director change within 14 days (§1157), amended AoA within 14 days (§1146), registered office / office move notice (§1148), or proper GM notice (§1175) is a regulatory offence (Pinai) punishable by a fine not exceeding 20,000 THB.",
       "official_verbatim_thai_text": "มาตรา ๑๓ บริษัทจำกัดใดไม่จดทะเบียนตามมาตรา ๑๑๔๖ มาตรา ๑๑๕๗ ... แห่งประมวลกฎหมายแพ่งและพาณิชย์ มีความผิดทางพินัยต้องชำระค่าปรับเป็นพินัยไม่เกินสองหมื่นบาท | มาตรา ๑๔ บริษัทจำกัดใดไม่มีสำนักงานบอกทะเบียน หรือไม่ส่งคำบอกกล่าวตามมาตรา ๑๑๔๘ ... มีความผิดทางพินัยต้องชำระค่าปรับเป็นพินัยไม่เกินสองหมื่นบาท | มาตรา ๑๗ บริษัทจำกัดใดไม่ลงพิมพ์โฆษณาคำบอกกล่าวเรียกประชุมใหญ่ไม่ส่งคำบอกกล่าวไปยังผู้ถือหุ้น ... ตามมาตรา ๑๑๗๕ ... มีความผิดทางพินัยต้องชำระค่าปรับเป็นพินัยไม่เกินสองหมื่นบาท",
-      "record_fingerprint_sha256": "d36ba36f6b7463c4e26354baac1bacac1975d6c7ce337555b4d3a01a9c306673"
+      "record_fingerprint_sha256": "e2da5c7326337f23ad78e297ceff6f069fd3218d14190e78d0dd3f06d0a98dd6"
     },
     {
       "row_id": "B03-S2-014",
@@ -513,10 +513,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "A company seal is optional unless the registered signing authority requires affixing the seal; if adopted or changed, the seal must not contain prohibited royal/state emblems and any foreign name in the seal must match the reserved/registered name.",
       "official_verbatim_thai_text": "ข้อ ๔๓ บริษัทจำกัดจะขอจดทะเบียนตราหรือไม่ก็ได้ เว้นแต่อำนาจกรรมการกำหนดให้ประทับตราก็ต้องจดทะเบียนตราด้วย",
-      "record_fingerprint_sha256": "d70377fc66e928e7159d5c2443a805c46475785820ebc634c9a006695eed0df4"
+      "record_fingerprint_sha256": "abe48b88e507b6e42172aacacee8c008fd9a550d455b8ed9a7b553e44611c418"
     },
     {
       "row_id": "B03-S2-015",
@@ -548,10 +548,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Standard rule: every company amendment application MUST be signed by the existing registered authorized director(s) according to the registered signing authority; if a relevant written objection is filed before registration, Clauses 84-86 apply.",
       "official_verbatim_thai_text": "ข้อ ๘๓ คำขอจดทะเบียนแก้ไขเพิ่มเติมบริษัทจำกัดต้องลงลายมือชื่อโดยกรรมการผู้มีอำนาจทำการแทนบริษัทตามที่จดทะเบียนไว้เดิม",
-      "record_fingerprint_sha256": "340f709674b2e8224cf719a4715d3af3e9d1be4c63449e380d6db8ae567515e0"
+      "record_fingerprint_sha256": "47ec363eace09394239e220ce0456b8463fd36517e6789bf1e7b9bb953d367c6"
     },
     {
       "row_id": "B03-S2-016",
@@ -723,10 +723,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Every limited company must maintain a registered office where communications and notices can be sent, and MUST notify the Registrar for registration whenever the registered office address changes (same-province move does NOT amend MOA Clause 2 and requires NO Special Resolution — Board resolution suffices; CCC §1148 sets no 14-day statutory window, though non-notification carries up to 20,000 THB fine under Offences Act §14).",
       "official_verbatim_thai_text": "มาตรา ๑๑๔๘ บรรดาบริษัทจำกัด ต้องมีสำนักงานบอกทะเบียนไว้แห่งหนึ่งซึ่งธุรการติดต่อและคำบอกกล่าวทั้งปวงจะส่งถึงบริษัทได้ ณ ที่นั้น คำบอกกล่าวสถานที่ตั้งแห่งสำนักงานที่ได้บอกทะเบียนไว้ก็ดี หรือเปลี่ยนย้ายสถานที่ก็ดี ให้ส่งแก่นายทะเบียนบริษัท และให้นายทะเบียนจดข้อความนั้นลงในทะเบียน",
-      "record_fingerprint_sha256": "3e0d1ef08db2d5276c2bed117b6d8300ce88fc4696a455abbd0b2d819a700c1f"
+      "record_fingerprint_sha256": "7aa0316a933bc794a75e112a0502e81876410a7d20203e0ebc18989a1f64ae8e"
     },
     {
       "row_id": "B03-S2-021",
@@ -758,10 +758,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "When filing an amendment to head-office and/or branch-office addresses, list on the registration particulars form (แบบ บอจ.4) ONLY the specific head office or branch office being changed, added, or cancelled — unchanged existing branches do not need to be re-listed.",
       "official_verbatim_thai_text": "๑. ในการยื่นคำขอจดทะเบียนแก้ไขเพิ่มเติมที่ตั้งสำนักงานแห่งใหญ่และสำนักงานสาขาของห้างหุ้นส่วนจดทะเบียน บริษัทจำกัด และบริษัทมหาชนจำกัด ให้ผู้ขอจดทะเบียนจัดทำคำขอจดทะเบียนโดยระบุในแบบพิมพ์รายการจดทะเบียน เฉพาะสำนักงานแห่งใหญ่หรือสำนักงานสาขาที่ประสงค์จะขอแก้ไขเพิ่มเติมหรือยกเลิกเท่านั้น โดยไม่ต้องระบุสำนักงานสาขาเดิมทั้งหมด",
-      "record_fingerprint_sha256": "4b7d82505b669d5b322dc66ce38a8b3cd1aaf28076619a2f8966cadfa770dc56"
+      "record_fingerprint_sha256": "d16aaa61f1109a3d55dcd91da8b280481094c8da3fc2d1c17d41b4a93902dbef"
     },
     {
       "row_id": "B03-S2-022",
@@ -829,10 +829,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Clause 2 of the Memorandum of Association states the province in Thailand where the company's registered office is located; moving the registered head office to a DIFFERENT province therefore requires amending MOA Clause 2.",
       "official_verbatim_thai_text": "มาตรา ๑๐๙๘ หนังสือบริคณห์สนธินั้น ต้องมีรายการดังต่อไปนี้ คือ ... (๒) ที่สำนักงานของบริษัทซึ่งบอกทะเบียนนั้นจะตั้งอยู่ ณ ที่ใดในพระราชอาณาเขต",
-      "record_fingerprint_sha256": "5ef04505290c9ea323a3f8ba7daef099d3b606b4024fd47f137f47bb03c088d2"
+      "record_fingerprint_sha256": "cf4a8d8edbfd340dac8faaf75d82eed89e63e2722c84a491166b6632d7f478a7"
     },
     {
       "row_id": "B03-S2-024",
@@ -865,10 +865,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Post-registration amendment of the Memorandum of Association (including MOA Clause 2 for a cross-province office move) or Articles of Association is PROHIBITED without a Special Resolution; CCC §1146 sets a strict 14-day filing deadline specifically for new/amended AoA (Reg 2561 Cl. 51(3)), while MOA Clause 2 cross-province moves must be registered per §1145 + §1148 (and §1146 14-day clock applies if AoA is also amended — see review note on DBD 14-day practice).",
       "official_verbatim_thai_text": "มาตรา ๑๑๔๕ จำเดิมแต่ได้จดทะเบียนบริษัทแล้ว ท่านห้ามมิให้ตั้งข้อบังคับขึ้นใหม่ หรือเพิ่มเติมเปลี่ยนแปลงข้อบังคับหรือข้อความในหนังสือบริคณห์สนธิแต่อย่างหนึ่งอย่างใด เว้นแต่จะได้มีการลงมติพิเศษ | มาตรา ๑๑๔๖ บรรดาข้อบังคับอันได้ตั้งขึ้นใหม่ หรือได้เพิ่มเติมเปลี่ยนแปลงนั้นเป็นหน้าที่ของบริษัทที่จะจัดให้ไปจดทะเบียนภายในกำหนดสิบสี่วันนับแต่วันที่ได้มีการลงมติพิเศษ",
-      "record_fingerprint_sha256": "8d6056f6f67a078d6cd317c172d7c94a0dca8c9a6dfba21afb8457ddf2d3a156"
+      "record_fingerprint_sha256": "23bc3ae281806311cfc39c36da2498700a564971a2f2905b04d20490e4a9d272"
     },
     {
       "row_id": "B03-S2-025",
@@ -901,10 +901,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "A Special Resolution is passed at a SINGLE General Meeting of Shareholders by a majority of not less than three-fourths (3/4) of the total votes of shareholders attending the meeting and entitled to vote.",
       "official_verbatim_thai_text": "มาตรา ๑๑๙๔ การใดที่กฎหมายกำหนดให้ต้องทำโดยมติพิเศษ ที่ประชุมใหญ่ต้องลงมติในเรื่องนั้นโดยคะแนนเสียงข้างมากไม่ต่ำกว่าสามในสี่ของจำนวนเสียงทั้งหมดของผู้ถือหุ้นที่มาประชุมและมีสิทธิออกเสียงลงคะแนน",
-      "record_fingerprint_sha256": "ffbb698ec5ef5e6299a3c3f53591574d21a8ace8f23c97da012ad24ea6b88921"
+      "record_fingerprint_sha256": "13177ccdaeba23383da92882721dc1d123078e8117c00ba272736ac9220c23f8"
     },
     {
       "row_id": "B03-S2-026",
@@ -972,10 +972,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "When a company registers a cross-province head-office relocation, the receiving Registrar must transfer/notify the registry file between the old and new provincial registration offices within 3 business days.",
       "official_verbatim_thai_text": "ข้อ ๑๖ กรณีที่ห้างหุ้นส่วนหรือบริษัทจดทะเบียนย้ายที่ตั้งสำนักงานแห่งใหญ่ไปต่างจังหวัด ให้สำนักงานทะเบียนที่รับจดทะเบียนแจ้งและจัดส่งแฟ้มทะเบียนไปยังสำนักงานทะเบียนแห่งใหม่ภายในสามวันทำการ",
-      "record_fingerprint_sha256": "5908a9efc491bc93125dc575cf0ebfa987d7a9604732eb4497048ed28dc0d1b9"
+      "record_fingerprint_sha256": "607025e0722cd3f96d68f39d42f63dfa16e691568f49bc4429e7fbde4ac6c644"
     },
     {
       "row_id": "B03-S2-028",
@@ -1009,10 +1009,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "For EVERY head-office address amendment (same-province OR cross-province), the Registrar verifies the 11-digit civil-registry house ID and address details against civil registry records; if 5 or more registered partnerships/companies already share that address, the applicant MUST submit written consent from the person entitled to use the premises PLUS a copy of the document proving right of use.",
       "official_verbatim_thai_text": "ข้อ ๑ การพิจารณาคำขอจดทะเบียนจัดตั้งและแก้ไขเพิ่มเติมที่ตั้งสำนักงานแห่งใหญ่ของห้างหุ้นส่วนและบริษัทจำกัด ให้นายทะเบียนตรวจสอบเลขรหัสประจำบ้าน เลขที่บ้าน รายละเอียดที่ตั้ง ชื่ออาคาร หรือรายละเอียดของสถานที่รายการอื่น ๆ ที่สำคัญ ที่ใช้เป็นที่ตั้งสำนักงานแห่งใหญ่ เพื่อให้สอดคล้องกับข้อมูลทะเบียนราษฎรก่อนการรับจดทะเบียนทุกครั้ง | ข้อ ๒ เมื่อนายทะเบียนตรวจสอบตามข้อ ๑ แล้วพบข้อมูลว่า ที่ตั้งสำนักงานแห่งใหญ่ที่ปรากฏในคำขอจดทะเบียนเป็นสถานที่เดียวกันกับห้างหุ้นส่วนหรือบริษัทจำกัดที่จดทะเบียนไว้แล้ว ตั้งแต่ ๕ ราย ให้นายทะเบียนแจ้งผู้ขอจดทะเบียนจัดส่งหนังสือยินยอมของผู้มีสิทธิให้ใช้สถานที่ตั้งสำนักงานแห่งใหญ่ และสำเนาเอกสารหลักฐานแสดงสิทธิการใช้ที่ตั้งสำนักงานแห่งใหญ่ดังกล่าวประกอบคำขอจดทะเบียนด้วย",
-      "record_fingerprint_sha256": "a5e72c1365cd41e8eb1103b36135f6b39fc8ba22f7a45efdde09fd2fef1e22c4"
+      "record_fingerprint_sha256": "ea769623b40d8881e55d83a35e858bd3b918901f2b8224f0e9256487d36d02e6"
     },
     {
       "row_id": "B03-S2-029",
@@ -1045,10 +1045,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "General meeting notice must specify place, date, time, and nature of business and be sent by registered mail with return receipt (ไปรษณีย์ตอบรับ) — or hand-delivered directly under §1244 — to all registered shareholders at least 7 days before an ordinary GM or at least 14 days before a Special Resolution GM (setting out the exact proposed resolution). From 2023-02-07, local newspaper / electronic publication is NOT required unless the company has bearer shares or its AoA requires it. Notice period starts counting the day after sending (Reg 2561 Cl. 50).",
       "official_verbatim_thai_text": "มาตรา ๑๑๗๕ คำบอกกล่าวเรียกประชุมใหญ่ให้ส่งทางไปรษณีย์ตอบรับไปยังผู้ถือหุ้นทุกคนที่มีชื่อในทะเบียนของบริษัทก่อนวันนัดประชุมไม่น้อยกว่าเจ็ดวัน แต่ถ้าเป็นคำบอกกล่าวเรียกประชุมใหญ่เพื่อลงมติพิเศษให้กระทำการดังกล่าวก่อนวันนัดประชุมไม่น้อยกว่าสิบสี่วัน ... ในคำบอกกล่าวเรียกประชุมใหญ่นั้น ให้ระบุสถานที่ วัน เวลา และสภาพแห่งกิจการที่จะได้ประชุมปรึกษากัน และในกรณีที่เป็นคำบอกกล่าวเรียกประชุมใหญ่เพื่อลงมติพิเศษให้ระบุข้อความที่จะนำเสนอให้ลงมติด้วย | มาตรา ๑๒๔๔ อันหนังสือบอกกล่าวซึ่งบริษัทจะพึงส่งถึงผู้ถือหุ้นนั้น ถ้าว่าได้ส่งมอบให้แล้วถึงตัวก็ดี หรือส่งไปโดยทางไปรษณีย์สลักหลังถึงสำนักอาศัยของผู้ถือหุ้นดังที่ปรากฏในทะเบียนของบริษัทแล้วก็ดี ท่านให้ถือว่าเป็นอันได้ส่งชอบแล้ว",
-      "record_fingerprint_sha256": "63e253f5dd9520de942d91259ad31f0e4db3a51dc354b7b91554646311383cf1"
+      "record_fingerprint_sha256": "2456ed6c0e076d7cf35010ba4026ab1210b1d3274b873ed5e38c9067f03ba338"
     },
     {
       "row_id": "B03-S2-030",
@@ -1081,10 +1081,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "CRITICAL LEGACY-AOA TRAP: Even after 2023-02-07, if an existing company's registered Articles of Association still explicitly require local newspaper publication for shareholder meeting notices, the company MUST continue publishing in a local newspaper until it amends its AoA by Special Resolution.",
       "official_verbatim_thai_text": "หากบริษัทจำกัดมีข้อบังคับที่กำหนดให้การบอกกล่าวเรียกประชุมใหญ่ผู้ถือหุ้นจะต้องลงพิมพ์โฆษณาในหนังสือพิมพ์แห่งท้องที่ด้วย ซึ่งเป็นการกำหนดข้อบังคับตามกฎหมายเดิมนั้น กรณีดังกล่าวเมื่อกฎหมายใหม่มีผลใช้บังคับแล้ว (7 กุมภาพันธ์ 2566) ข้อบังคับนี้ยังคงใช้บังคับได้ต่อไป โดยบริษัทจะต้องดำเนินการตามวิธีการที่กำหนดไว้ในข้อบังคับนั้น หากบริษัทไม่ต้องการลงพิมพ์โฆษณาคำบอกกล่าวเรียกประชุมใหญ่ผู้ถือหุ้นในหนังสือพิมพ์แห่งท้องที่อีกต่อไป จะต้องแก้ไขเพิ่มเติมข้อบังคับดังกล่าว",
-      "record_fingerprint_sha256": "b9b0e895d5302eb74c6f3fffb6c28f8f56db3fe045419774e85b2af27449a66a"
+      "record_fingerprint_sha256": "50b97b87837dc19865f0e4e6538fa4d61e94d0157b94de9f33bd82999994ef62"
     },
     {
       "row_id": "B03-S2-031",
@@ -1152,10 +1152,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "General Meeting quorum requires at least 2 shareholders attending in person or by proxy representing not less than one-fourth (1/4) of the company's share capital.",
       "official_verbatim_thai_text": "มาตรา ๑๑๗๘ ในการประชุมใหญ่ ถ้าไม่มีผู้ถือหุ้นมาเข้าประชุมรวมกันแทนหุ้นได้ถึงจำนวนหนึ่งในสี่แห่งทุนของบริษัทเป็นอย่างน้อย และต้องมีผู้ถือหุ้นมาประชุมด้วยตนเองหรือมอบฉันทะให้ผู้อื่นเข้าประชุมแทนไม่น้อยกว่าสองคนแล้ว ท่านว่าอันจะปรึกษากิจการอันใดนั้นหาอาจจะทำได้ไม่",
-      "record_fingerprint_sha256": "d4f6cfcfad37b5d26cc58c1f7d474c9234b0936242ec2d9d8fd89d05318727e7"
+      "record_fingerprint_sha256": "33a43450f508a0fd5d0a9345d6d734649cf99c0069eda8886939b6ee072c66c4"
     },
     {
       "row_id": "B03-S2-033",
@@ -1188,10 +1188,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Board and shareholder meetings may be convened electronically under the Emergency Decree on Electronic Meetings B.E. 2563 (which REPEALED NCPO Announcement 74/2557, abolishing the old 1/3 physical-room & in-Thailand requirements); notices may be sent by email (§8), and the organizer must verify identity, enable open/secret voting, keep written minutes, record audio/video (unless confidential), and retain electronic traffic logs as part of the minutes (§9), complying with MDES Security Standards B.E. 2563.",
       "official_verbatim_thai_text": "มาตรา ๓ ให้ยกเลิกประกาศคณะรักษาความสงบแห่งชาติ ฉบับที่ ๗๔/๒๕๕๗ เรื่อง การประชุมผ่านสื่ออิเล็กทรอนิกส์ ลงวันที่ ๒๗ มิถุนายน พุทธศักราช ๒๕๕๗ | มาตรา ๘ การส่งหนังสือเชิญประชุมและเอกสารประกอบการประชุม จะส่งโดยจดหมายอิเล็กทรอนิกส์ก็ได้ | มาตรา ๙ ในการประชุมผ่านสื่ออิเล็กทรอนิกส์ ผู้มีหน้าที่จัดการประชุมต้อง (๑) จัดให้ผู้ร่วมประชุมแสดงตน... (๒) จัดให้ผู้ร่วมประชุมสามารถลงคะแนนได้... (๓) จัดทำรายงานการประชุมเป็นหนังสือ (๔) จัดให้มีการบันทึกเสียงหรือทั้งเสียงและภาพ... (๕) จัดเก็บข้อมูลจราจรอิเล็กทรอนิกส์ของผู้ร่วมประชุมทุกคนไว้เป็นหลักฐาน",
-      "record_fingerprint_sha256": "163dae11c7fbb573b6492ebd05c6b5c2c5874c1fa8a9b30a93d79231220d87a8"
+      "record_fingerprint_sha256": "13775aab83721c7c0f8bc9d59c7877e34ae3f072288f81394b05c30d57b0d03e"
     },
     {
       "row_id": "B03-S2-034",
@@ -1224,10 +1224,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Binding DBD amendment checklists: (Item 13) Post-formation MOA amendment (incl. cross-province move) requires แบบ บอจ.1 + แบบ บอจ.4 + Company Certification Form + 1 copy of Amended MOA with 50 THB stamp duty paid + copy of signing director ID (+ witness/POA if any); (Item 15) Directors / signing authority / head-office address / company seal amendment requires แบบ บอจ.1 + แบบ บอจ.4 + แบบ ก. (ONLY if incoming new director) + Company Certification Form + copies of incoming directors' IDs + death certificate (if deceased) + brief head-office location map (if moving office) + copy of signing director ID (+ witness/POA if any).",
       "official_verbatim_thai_text": "ลำดับ ๑๓ แก้ไขเพิ่มเติมหนังสือบริคณห์สนธิภายหลังจัดตั้งบริษัท: คำขอ แบบ บอจ.๑ | รายการจดทะเบียน แบบ บอจ.๔ | เอกสารประกอบคำขอจดทะเบียน (๑) แบบคำรับรองการจดทะเบียนบริษัทจำกัด ... (๔) หนังสือบริคณห์สนธิฉบับแก้ไขเพิ่มเติม ชำระอากร ๕๐ บาท จำนวน ๑ ฉบับ ... (๗) สำเนาบัตรประจำตัวของกรรมการที่ลงลายมือชื่อในคำขอจดทะเบียน | ลำดับ ๑๕ ... กรรมการ แก้ไขเพิ่มเติม - จำนวนหรือชื่อกรรมการซึ่งลงชื่อผูกพันบริษัท - ที่ตั้งสำนักงานแห่งใหญ่และ/หรือสำนักงานสาขา - ตราของบริษัท: คำขอ แบบ บอจ.๑ | รายการจดทะเบียน แบบ บอจ.๔ | เอกสารประกอบรายการจดทะเบียน แบบ ก. (ใช้เฉพาะกรณีมีกรรมการเข้าใหม่) | เอกสารประกอบคำขอจดทะเบียน (๓) แบบคำรับรองการจดทะเบียนบริษัทจำกัด ... (๖) สำเนาบัตรประจำตัวของกรรมการเข้าใหม่ทุกคน (ใช้ในกรณีมีกรรมการเข้าใหม่) ... (๑๐) แผนที่แสดงที่ตั้งสำนักงานแห่งใหญ่และสถานที่สำคัญบริเวณใกล้เคียงโดยสังเขป (๑๑) สำเนาบัตรประจำตัวของกรรมการที่ลงลายมือชื่อในคำขอจดทะเบียน",
-      "record_fingerprint_sha256": "326d6ab577236609d509ad8b3cd7b55c1c4aec44316c1a713497ed5ef346bb8c"
+      "record_fingerprint_sha256": "118d852c0f05be70d57bf8b93df129b0804e73157ec4092febf4236b3589789f"
     },
     {
       "row_id": "B03-S2-035",
@@ -1260,10 +1260,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Online filing route for company amendments is DBD Biz Regist (plus in-person walk-in at competent Bangkok/Provincial DBD registration office per Reg 2561 Cl. 27); legacy e-Registration was repealed effective 2025-06-01.",
       "official_verbatim_thai_text": "ระเบียบสำนักงานทะเบียนหุ้นส่วนบริษัทกลาง ว่าด้วยการยกเลิกระเบียบฯ ว่าด้วยการจดทะเบียนฯ ทางอิเล็กทรอนิกส์ (e-Registration) พ.ศ. ๒๕๖๘ ข้อ ๒ ให้ใช้บังคับตั้งแต่วันที่ ๑ มิถุนายน ๒๕๖๘ เป็นต้นไป | ระเบียบฯ ระบบ DBD Biz Regist (ฉบับที่ ๒) พ.ศ. ๒๕๖๘ ข้อ ๓ กำหนดวิธีการลงลายมือชื่อทางอิเล็กทรอนิกส์ ๕ วิธี (รวมแอปพลิเคชันเป๋าตัง) ใช้บังคับตั้งแต่วันที่ ๑๕ ธันวาคม ๒๕๖๘",
-      "record_fingerprint_sha256": "2f4a0cd92aaae1df7a960f4d5942a7aa5fdc55ef2bf7a33cd444f2f319eaa34c"
+      "record_fingerprint_sha256": "2c2ab9fbdc1f04829bb25a29b3a887ca7fa49eea53c1af49acb40f90261db74d"
     },
     {
       "row_id": "B03-S2-036",
@@ -1297,10 +1297,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "For paper amendment filings not signed before the Registrar in person in Thailand, effective 2026-01-01 ordinary Lawyers Council attorneys were REMOVED as authorized witnesses; signatures may be certified ONLY by: (a) local administrative/senior police officer, (b) Thai Bar ordinary/extraordinary member (MR 2549 Cl. 6(1)(ข)), (c) CPA, (d) TFAC-member/registered bookkeeper, (e) head/managing partner/director of a DBD-certified Quality Accounting Firm registered with TFAC & notified to DBD, or (f) licensed security enforcer under Business Collateral Act (or abroad via Thai embassy/consulate/notary per MR 2549 Cl. 6).",
       "official_verbatim_thai_text": "ข้อ ๑ ให้ยกเลิกประกาศสำนักงานทะเบียนหุ้นส่วนบริษัทกลาง เรื่อง กำหนดบุคคลที่ผู้ขอจดทะเบียนห้างหุ้นส่วนและบริษัทจำกัดจะลงลายมือชื่อต่อหน้าได้ พ.ศ. ๒๕๖๔ ลงวันที่ ๑๑ พฤศจิกายน พ.ศ. ๒๕๖๔ | ข้อ ๒ ให้บุคคลดังต่อไปนี้ เป็นบุคคลที่ผู้ขอจดทะเบียนห้างหุ้นส่วนและบริษัทจำกัดจะลงลายมือชื่อต่อหน้าได้ (๑) ผู้สอบบัญชีรับอนุญาตตามกฎหมายว่าด้วยวิชาชีพบัญชี (๒) ผู้ทำบัญชีที่เป็นสมาชิกสภาวิชาชีพบัญชีหรือขึ้นทะเบียนไว้กับสภาวิชาชีพบัญชี (๓) หัวหน้าสำนักงานบัญชี หรือหุ้นส่วนผู้จัดการหรือกรรมการของสำนักงานบัญชีที่ได้รับหนังสือรับรองคุณภาพสำนักงานบัญชีจากกรมพัฒนาธุรกิจการค้า (สำนักงานบัญชีคุณภาพ)... (๔) ผู้รับใบอนุญาตทำการเป็นผู้บังคับหลักประกัน ตามกฎหมายว่าด้วยหลักประกันทางธุรกิจ (ร่วมกับฝ่ายปกครอง/ตำรวจชั้นผู้ใหญ่ และสามัญสมาชิก/วิสามัญสมาชิกเนติบัณฑิตยสภาตามกฎกระทรวง พ.ศ. ๒๕๔๙ ข้อ ๖(๑)(ก)-(ข))",
-      "record_fingerprint_sha256": "9b9921e8d26719d49a7fff65edacecbab0ce60234158adca54a1b9611a89b675"
+      "record_fingerprint_sha256": "9df2ee0457f30029ee015303ad06402682c7419e39c01a115e9621809515f4e6"
     },
     {
       "row_id": "B03-S2-037",
@@ -1333,10 +1333,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Official DBD registration fee for amending post-formation MOA, AoA, directors, signing authority, company seal, or head-office address is 500 THB per registration filing (multiple routine amendment items filed in one application incur one 500 THB fee); updated company affidavit/certificate is 40 THB per item, certified copy 50 THB per page, registration certificate 100 THB.",
       "official_verbatim_thai_text": "ข้อ ๓ (๗) การจดทะเบียนดังต่อไปนี้ รายการใดรายการหนึ่ง หรือหลายรายการ ได้แก่ ... การจดทะเบียนแก้ไขเพิ่มเติมหนังสือบริคณห์สนธิก่อนหรือหลังจดทะเบียนบริษัทจำกัด การจดทะเบียนแก้ไขเพิ่มเติมข้อบังคับของบริษัทจำกัด การจดทะเบียนแก้ไขเพิ่มเติมกรรมการ ... หรือการจดทะเบียนเรื่องอื่น ๆ ครั้งละ ๕๐๐ บาท | (๘) ใบสำคัญแสดงการจดทะเบียน... ฉบับละ ๑๐๐ บาท | (๑๐) การขอสำเนา... หน้าละ ๕๐ บาท | (๑๑) การขอหนังสือรับรองข้อความในทะเบียน... รายการละ ๔๐ บาท",
-      "record_fingerprint_sha256": "06452f9381967786f2b777ba2cd850236010e3ce0ee0eac7451d87095f0cd57b"
+      "record_fingerprint_sha256": "1d21570032f37bd963f366a64b3c35421b4f2b751124a8d1e261562e1177079b"
     },
     {
       "row_id": "B03-S2-038",
@@ -1438,10 +1438,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Form แบบ บอจ.1 (คำขอจดทะเบียนบริษัทจำกัด) is the mandatory cover application form for ALL Workflow A (directors/signing authority/seal) and Workflow B (same-province & cross-province office move) amendments.",
       "official_verbatim_thai_text": "แบบ บอจ.๑ คำขอจดทะเบียนบริษัทจำกัด (ใช้เป็นคำขอหลักสำหรับการจดทะเบียนแก้ไขเพิ่มเติมตามระเบียบฯ ฉบับที่ ๘ ลำดับ ๑๓ และ ๑๕)",
-      "record_fingerprint_sha256": "9e4b6ab43686606cfade8ae7eac16ea3ab3da527c44b7768151fe5a491556f26"
+      "record_fingerprint_sha256": "08d32bcfbfdd5003cd0c682f1b9abe3b709f9153d184f13f8ef32dc0e9d2dc55"
     },
     {
       "row_id": "B03-S2-041",
@@ -1473,10 +1473,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Form แบบ บอจ.4 (รายการจดทะเบียนแก้ไขเพิ่มเติม และ/หรือ มติพิเศษ) is the mandatory amendment particulars form used to record director changes, signing-authority/seal changes, same-province office moves, and cross-province MOA Clause 2 / Special Resolution amendments.",
       "official_verbatim_thai_text": "แบบ บอจ. 4 รายการจดทะเบียนแก้ไขเพิ่มเติม และ/หรือ มติพิเศษ ... (ลงลายมือชื่อ) ... กรรมการผู้ขอจดทะเบียน",
-      "record_fingerprint_sha256": "a17dab3612097ceb5a1d02a7abf25187e2034f3ce278765574b797d84e6b6626"
+      "record_fingerprint_sha256": "bbfe171b43562dd2b37acab06c5f76a51a676cfff3f06050507f02756efc9e8e"
     },
     {
       "row_id": "B03-S2-042",
@@ -1509,10 +1509,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Form แบบ ก. (รายละเอียดกรรมการ) is required ONLY when registering one or more newly appointed incoming directors (NOT required for resignation-only, signing-authority-only, or office-move-only filings).",
       "official_verbatim_thai_text": "แบบ ก. รายละเอียดกรรมการ (ระเบียบฯ ฉบับที่ ๘ ลำดับ ๑๕ ระบุ: 'ใช้เฉพาะกรณีมีกรรมการเข้าใหม่')",
-      "record_fingerprint_sha256": "4d2bb061f4666e5db333d3592ac8035ffa7344e848257d4374d5617fc04e3723"
+      "record_fingerprint_sha256": "53c115deebb6c3b22a9ceeb92d542aa2be6ad5bf36fbd276a315184d9640dd9b"
     },
     {
       "row_id": "B03-S2-043",
@@ -1544,10 +1544,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Company Registration Certification Form (แบบคำรับรองการจดทะเบียนบริษัทจำกัด) is mandatory for BOTH Workflow A (Item 15(3)) and Workflow B (Item 13(1) / Item 15(3)) amendment filings.",
       "official_verbatim_thai_text": "แบบคำรับรองการจดทะเบียนบริษัทจำกัด (ประกอบคำขอจดทะเบียนแก้ไขเพิ่มเติมตามระเบียบฯ ฉบับที่ ๘ ลำดับ ๑๓(๑) และ ๑๕(๓))",
-      "record_fingerprint_sha256": "30df7ab6249d5e6c1bcd4df62b0532d293c39c28621255e39bd3fd305c902086"
+      "record_fingerprint_sha256": "e310e39e48175b5cde25e1f4f621f249db02ede445b99b1065f0d2eacba4a20d"
     },
     {
       "row_id": "B03-S2-044",
@@ -1580,10 +1580,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Amended Memorandum of Association Form (หนังสือบริคณห์สนธิ (ฉบับแก้ไขเพิ่มเติม)) is mandatory for cross-province head-office moves amending MOA Clause 2 (1 copy certified by director with 50 THB stamp duty paid per Reg No. 8 Annex Item 13(4)); NOT required for same-province office moves.",
       "official_verbatim_thai_text": "หนังสือบริคณห์สนธิ ของ บริษัท ... จำกัด (ฉบับแก้ไขเพิ่มเติม) โดยมติพิเศษของที่ประชุม ... ครั้งที่ ... เมื่อวันที่ ... ให้แก้ไขเพิ่มเติมหนังสือบริคณห์สนธิของบริษัท ข้อ ... เป็นดังนี้ ... ขอรับรองว่าเป็นข้อความถูกต้องตรงกับมติที่ประชุมดังกล่าวข้างต้น (กรรมการลงชื่อ) [ชำระอากร ๕๐ บาท จำนวน ๑ ฉบับ ตามระเบียบฯ ฉบับที่ ๘ ลำดับ ๑๓(๔)]",
-      "record_fingerprint_sha256": "6415e5b1d2fd789a7881032dd4ebc4c285652a48b01446571c95c6e334ed613c"
+      "record_fingerprint_sha256": "58b34c4406db21a6f0c7d05879d6b2d4d499c95c9f1b156fc2563684155a05ed"
     },
     {
       "row_id": "B03-S2-045",
@@ -1655,10 +1655,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "FOREIGN SIGNING-DIRECTOR AMENDMENT RULE (Order No. 2/2569 Cl. 4(2), Cl. 5 & Cl. 6, eff 2026-08-01; repeals Orders 2/2568 & 1/2569): Applies ONLY when ALL previously registered authorized signatory directors were Thai nationals AND the director/signing-authority amendment results in a foreign national becoming a sole or joint authorized signatory director (a foreign director WITHOUT signing power does NOT trigger Cl. 4(2)!). Requires Investment Confirmation (OP0002). Cl. 5 adds Amendment Investment Explanation (OP0003) + bank statements ONLY if the company was incorporated ON/AFTER 2026-08-01 AND files within 1 year of incorporation. Cl. 6 transitional clause grandfathers applications already lodged before 2026-08-01 under the Order in force at filing (Order 1/2569 Cl. 2 for 2026-04-01..2026-07-31; see ULQ-01 & ULQ-02).",
       "official_verbatim_thai_text": "ข้อ ๔ ให้ผู้ขอจดทะเบียนแก้ไขเพิ่มเติม...แก้ไขเพิ่มเติมให้คนต่างด้าวเป็นกรรมการผู้มีอำนาจลงนามในบริษัทจำกัด ส่งหนังสือยืนยันการลงทุนตามแบบแนบท้ายคำสั่งประกอบคำขอจดทะเบียน ... (๒) กรณีจดทะเบียนแก้ไขเพิ่มเติมบริษัทจำกัดจากเดิมที่กรรมการผู้มีอำนาจลงนามผูกพันบริษัททั้งหมดมีสัญชาติไทย เมื่อมีการขอจดทะเบียนแก้ไขเพิ่มเติมกรรมการหรือแก้ไขเพิ่มเติมจำนวนหรือชื่อกรรมการซึ่งลงชื่อผูกพันบริษัทแล้วมีผลทำให้มีคนต่างด้าวเป็นกรรมการผู้มีอำนาจลงนามหรือร่วมลงนามผูกพันบริษัท | ข้อ ๕ กรณีห้างหุ้นส่วนหรือบริษัทจำกัดที่จดทะเบียนจัดตั้งตั้งแต่วันที่คำสั่งนี้มีผลใช้บังคับเป็นต้นไป และได้ยื่นคำขอจดทะเบียนแก้ไขเพิ่มเติมตามข้อ ๔ ไม่เกินหนึ่งปี นับแต่วันที่จดทะเบียนจัดตั้งเป็นนิติบุคคล ให้ผู้ขอจดทะเบียนส่งหนังสือชี้แจงการลงทุนกรณีจดทะเบียนแก้ไขเพิ่มเติม... พร้อมกับแนบรายการเดินบัญชี (Bank Statement)...",
-      "record_fingerprint_sha256": "113c1aa72722f28d02bb7156bbc1b0fe560d12e1db052a7ec6512e22aa34f23a"
+      "record_fingerprint_sha256": "38058952322ccb3a79162aa9ff6ef46796eceb18a84974747f6b9b121f1df4c2"
     },
     {
       "row_id": "B03-S2-047",
@@ -1690,10 +1690,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "OUT-OF-SCOPE ROUTE-OUTS FOR SLICE 2: Capital increase/reduction (CCC §§1220-1228, Reg 2561 Cl. 88-92), share transfers/shareholder register disputes, amalgamation/dissolution/liquidation (Reg 2561 Cl. 92/1-102), regulated financial-institution director/office approvals (MOF/BOT/SEC per Reg No. 8 Annex Item 15(5)), Public Limited Companies (Slice 4), and commercial contracts (Slice 3) are OUT OF SCOPE — flag and route out cleanly without improvising procedures.",
       "official_verbatim_thai_text": "ระเบียบฯ ฉบับที่ ๘ ลำดับ ๑๕(๕) หลักฐานการอนุญาตให้ เพิ่มทุน ลดทุน แต่งตั้งกรรมการใหม่ แก้ไขเพิ่มเติมสำนักงานแห่งใหญ่... จากรัฐมนตรีว่าการกระทรวงการคลัง หรือธนาคารแห่งประเทศไทย หรือ ก.ล.ต. (เฉพาะธุรกิจการเงิน/หลักทรัพย์/ธนาคาร) | ขอบเขต Slice 2 ไม่รวม: บริษัทมหาชนจำกัด การจัดตั้งบริษัทใหม่ การเพิ่มทุน/ลดทุน การโอนหุ้น/ข้อพิพาทผู้ถือหุ้น การควบรวม/เลิกบริษัท/ชำระบัญชี และสัญญาทางพาณิชย์",
-      "record_fingerprint_sha256": "3b6be321d820e66f8695b38bbf9aceb687d00a24ce96303f38ffd015bdb22236"
+      "record_fingerprint_sha256": "551fe87f5557501dd59bb952d8ed874b7751c7f3991279c5a06c8ed9d51c7bfb"
     },
     {
       "row_id": "B03-S2-048",
@@ -1725,10 +1725,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "GUIDANCE-ONLY OPERATIONAL BOUNDARY: The assistant provides verified Thai corporate-law and DBD filing guidance ONLY — it does NOT submit forms to DBD Biz Regist or DBD counters, does NOT collect/handle ThaID/NDID/Paotang/DBD login credentials or citizen ID numbers, and does NOT promise Registrar approval (personal signatures are non-delegable under Reg 2561 Cl. 4(2) & 47, digital identity verification is personal under DBD Biz Regist Cl. 7, and the Registrar retains independent examination & refusal authority under CCC §1019 & Reg 2561 Cl. 9 & 11).",
       "official_verbatim_thai_text": "ระเบียบฯ พ.ศ. ๒๕๖๑ ข้อ ๔(๒) ห้ามมอบอำนาจให้ผู้อื่นลงลายมือชื่อในคำขอจดทะเบียนแทน; ข้อ ๙ และ ข้อ ๑๑ นายทะเบียนมีอำนาจตรวจสอบและเรียกเอกสารเพิ่มเติมตามกฎหมาย; ระเบียบฯ DBD Biz Regist ข้อ ๗ การยืนยันตัวตนและการลงลายมือชื่ออิเล็กทรอนิกส์เป็นเรื่องเฉพาะตัวของผู้ขอจดทะเบียน (REG24 ให้คำแนะนำเท่านั้น ไม่รับรหัสผ่าน/ThaID/OTP ไม่ยื่นคำขอแทน และไม่รับรองผลการอนุมัติ)",
-      "record_fingerprint_sha256": "ef5c8adf767c34ba0e4c40aacd96feeecb6712a7f950f98d0880012c38faef0d"
+      "record_fingerprint_sha256": "ff5ef097e5b087e20168f54dbf05aacd736343750f6dfdf33d7459a3767682cc"
     },
     {
       "row_id": "B03-S2-049",
@@ -1763,10 +1763,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Pre-cutover / already-lodged foreign signing-director amendment rule (2026-04-01 through 2026-07-31, incl. applications filed before 2026-08-01 grandfathered by Order 2/2569 Cl. 6): when an all-Thai-signatory company amends directors or signing authority so a foreign national becomes an authorized signatory or co-signatory, applicant submits Investment Confirmation (Order 1/2569 Annex form) ONLY — NO Order 2/2569 Cl. 5 OP0003 or bank statements.",
       "official_verbatim_thai_text": "ข้อ ๒ การจดทะเบียนแก้ไขเพิ่มเติมบริษัทจำกัดจากเดิมที่กรรมการผู้มีอำนาจลงนามผูกพันบริษัททั้งหมดมีสัญชาติไทย เมื่อมีการขอจดทะเบียนแก้ไขเพิ่มเติมกรรมการหรือแก้ไขเพิ่มเติมจำนวนหรือชื่อกรรมการซึ่งลงชื่อผูกพันบริษัทแล้วมีผลทำให้มีคนต่างด้าวเป็นกรรมการผู้มีอำนาจลงนามหรือร่วมลงนามผูกพันบริษัท ให้นายทะเบียนแจ้งกรรมการซึ่งลงลายมือชื่อขอจดทะเบียนมีหนังสือยืนยันการลงทุนตามแบบแนบท้ายคำสั่งนี้",
-      "record_fingerprint_sha256": "26275e93d24facc560dfe842fecc582e8a835af1af4f8d03e9b1f5f517348273"
+      "record_fingerprint_sha256": "b8ebe292d701a5802e4e67249dca4908a96068f878138ce35359ed4d85ed2e6b"
     },
     {
       "row_id": "B03-S2-050",
@@ -1799,10 +1799,10 @@
         "date_status": "verified"
       },
       "recommended_decision": "Approve",
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "required_fact": "Official DBD forms under Order No. 2/2569 (eff 2026-08-01): (1) OP0002 หนังสือยืนยันการลงทุน (Investment Confirmation, Cl. 4(2)) required whenever an all-Thai-signatory company adds a foreign authorized signatory/co-signatory; (2) OP0003 หนังสือชี้แจงการลงทุนกรณีจดทะเบียนแก้ไขเพิ่มเติม (Amendment Investment Explanation, Cl. 5) required ONLY when incorporated on/after 2026-08-01 AND filing within 1 year of incorporation.",
       "official_verbatim_thai_text": "OP0002: หนังสือยืนยันการลงทุน แนบท้ายคำสั่งสำนักงานทะเบียนหุ้นส่วนบริษัทกลาง ที่ 2/๒๕๖๙ ... ขอยืนยันว่า ... ผู้ถือหุ้นในบริษัทนี้ทุกคนได้ลงทุนและชำระค่าหุ้นจริง รวมถึงมิได้มีคนไทยให้ความช่วยเหลือ สนับสนุน หรือร่วมประกอบธุรกิจกับคนต่างด้าวในลักษณะนอมินี | OP0003: หนังสือชี้แจงการลงทุน แนบท้ายคำสั่งสำนักงานทะเบียนหุ้นส่วนบริษัทกลาง ที่ 2/๒๕๖๙ ... ตามที่...ได้ยื่นคำขอจดทะเบียนแก้ไขเพิ่มเติม... ให้ระบุรายละเอียดการรับชำระเงินจากผู้เป็นหุ้นส่วนหรือผู้ถือหุ้นครบถ้วนทุกรายตามคำสั่งฯ ข้อ 5",
-      "record_fingerprint_sha256": "e979dcf9a4313798baa11243931a0d088c65cfccab08b1e423a6c930aab09006"
+      "record_fingerprint_sha256": "b42760eb5ae46af9fb39c14f60ca5fa0fd1a8624cf598702b9dabb63ac27f6aa"
     },
     {
       "row_id": "B03-S2-051",
@@ -1851,9 +1851,9 @@
       "backing_content_sha256": "fb26f74f1e0841c8554191bb1de9f6337ac77d8730b904704b56d4d04046dd78",
       "effective_from": "1929-04-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "CCC §1144 governs director management under AoA and GM control.",
-      "edge_fingerprint_sha256": "85101384ec7b9bc03cbd351566b8f7f391133fbbd9b0bd04e555073f8ae080a2"
+      "edge_fingerprint_sha256": "239fd79df606ddec7298a552eb02d3a31408c10f1c8ae66f9522e15fd5de5380"
     },
     {
       "edge_id": "edge.b03.s2.gov.director_appt.ccc1150_1151",
@@ -1865,9 +1865,9 @@
       "backing_content_sha256": "fb26f74f1e0841c8554191bb1de9f6337ac77d8730b904704b56d4d04046dd78",
       "effective_from": "1929-04-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "CCC §§1150-1151 govern GM exclusive authority to appoint/remove directors and expand board size.",
-      "edge_fingerprint_sha256": "2895ea2a28dbee6fc41d62a8119890347708084cc5d13fce7f4ec88fedb6bfad"
+      "edge_fingerprint_sha256": "b937610055f48391896f8875ff9f6f78436972ba7109fb84db8ab5398309342c"
     },
     {
       "edge_id": "edge.b03.s2.gov.director_resign.ccc1153_1",
@@ -1879,9 +1879,9 @@
       "backing_content_sha256": "fb26f74f1e0841c8554191bb1de9f6337ac77d8730b904704b56d4d04046dd78",
       "effective_from": "2023-02-17",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "CCC §1153/1 governs resignation taking effect upon letter reaching the company.",
-      "edge_fingerprint_sha256": "a15a4321a3939f5fb5db2db927160992b30444c66c5c9b31e47a1b0e9fc4333d"
+      "edge_fingerprint_sha256": "82f5d5bef03f4b29088a2f330f60226ffed6bb3e5bd7334a642f5f7fe8606dc5"
     },
     {
       "edge_id": "edge.b03.s2.gov.director_deadline.ccc1157",
@@ -1893,9 +1893,9 @@
       "backing_content_sha256": "fb26f74f1e0841c8554191bb1de9f6337ac77d8730b904704b56d4d04046dd78",
       "effective_from": "2018-12-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "CCC §1157 & Reg 2561 Cl. 51(4), 56 govern the strict 14-day director-change registration deadline.",
-      "edge_fingerprint_sha256": "6a056980199299ba377e19cef1e3295bf108c5b0267a49e8b78d7195a59a9e5e"
+      "edge_fingerprint_sha256": "e565553c43433b546fb677c51574381069f9e442d337acaae4eddb92c537fbe7"
     },
     {
       "edge_id": "edge.b03.s2.gov.signing_filer.reg2561_cl83",
@@ -1907,9 +1907,9 @@
       "backing_content_sha256": "578093aa44146002208127c1e5ae39861cc7019fd907035cfcbe369f135b290d",
       "effective_from": "2018-12-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "Reg 2561 Cl. 83 governs who signs company amendment applications (existing registered authorized directors).",
-      "edge_fingerprint_sha256": "077af02f54a50791238eca7c292693b356ed943a1a1199f9177b702f86988916"
+      "edge_fingerprint_sha256": "8284d498839e584168f27179c388f268e03a6aaea057aad6ac10b74047ff6477"
     },
     {
       "edge_id": "edge.b03.s2.gov.seal.reg2561_cl40_43",
@@ -1921,9 +1921,9 @@
       "backing_content_sha256": "578093aa44146002208127c1e5ae39861cc7019fd907035cfcbe369f135b290d",
       "effective_from": "2018-12-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "Reg 2561 Cl. 40-43 govern optionality and registration of company seal.",
-      "edge_fingerprint_sha256": "134e3644c054249b423d2a8057eb6f90d9b1fb2268b0e8289b24d6631f87ce5f"
+      "edge_fingerprint_sha256": "ad2e8209705f5ffde9da6de64b5c9301fef30d5c3f15f3114ecd48bf68d06267"
     },
     {
       "edge_id": "edge.b03.s2.gov.foreign_sig.order2_2569",
@@ -1935,9 +1935,9 @@
       "backing_content_sha256": "32d79be2cececb73a4f415b651e7d9e6177955e7a5e243b639d75ae1f2415ba7",
       "effective_from": "2026-08-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "Order No. 2/2569 Cl. 4(2), 5, 6 govern post-2026-08-01 foreign signing-director amendments and pre-cutover grandfathering.",
-      "edge_fingerprint_sha256": "4bd7c6bbe497e71639d94b001771aeb996b6369cd9f0511bd3afe0287cd7116c"
+      "edge_fingerprint_sha256": "c1e5e6d2ec6df840f749fdc0a2581dcb633ea50c26d758e07eac38f7ec756040"
     },
     {
       "edge_id": "edge.b03.s2.gov.same_prov.ccc1148",
@@ -1949,9 +1949,9 @@
       "backing_content_sha256": "fb26f74f1e0841c8554191bb1de9f6337ac77d8730b904704b56d4d04046dd78",
       "effective_from": "1929-04-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "CCC §1148 governs registered head-office relocation notice (Board resolution for same-province move).",
-      "edge_fingerprint_sha256": "7261f3122eb025ead85f485f5559f904fadaf9c2ebee14562c1a4e61e5854cbd"
+      "edge_fingerprint_sha256": "74ee5d3f1a7ea251589e8e6b09fd0d4de700e8d3f2bb68ec2140f6199dd43189"
     },
     {
       "edge_id": "edge.b03.s2.gov.cross_prov.ccc1098_1145_1194",
@@ -1963,9 +1963,9 @@
       "backing_content_sha256": "fb26f74f1e0841c8554191bb1de9f6337ac77d8730b904704b56d4d04046dd78",
       "effective_from": "1929-04-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "CCC §§1145-1146 govern Special Resolution requirement for cross-province MOA Clause 2 amendments.",
-      "edge_fingerprint_sha256": "77bf3bcf587800bb7a55e9ca8021b0331a30b896281b3f52c65722cec4930baa"
+      "edge_fingerprint_sha256": "0f228e4c7f8f6ea4615e90276555b80345868096f8123b459dab1a61adc24597"
     },
     {
       "edge_id": "edge.b03.s2.gov.shared_office.order4_2568",
@@ -1977,9 +1977,9 @@
       "backing_content_sha256": "610b8c26a7cf081d3132c1f1d7a33e7f15ff4ced001bf056919c3a2b7421179c",
       "effective_from": "2026-01-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "Order No. 4/2568 Cl. 1-2 govern civil-registry house-ID check and >=5 registered entities consent on head-office moves.",
-      "edge_fingerprint_sha256": "83bce57bdc42768e0a5092f0d5f6bcb070498a1310d05f919a73644c0d04599d"
+      "edge_fingerprint_sha256": "6a77e461f4fe8de707f2c27776808df35875cfc0e07dcae930fb822062468ced"
     },
     {
       "edge_id": "edge.b03.s2.gov.checklist.reg2568_no8_13_15",
@@ -1991,9 +1991,9 @@
       "backing_content_sha256": "be374517b8a1f92e7c32a25f57c9920f57a25637c73cd43f2b20473679104b12",
       "effective_from": "2025-12-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "Reg (No. 8) B.E. 2568 Annex Items 13 & 15 govern mandatory forms and attachments for company amendments.",
-      "edge_fingerprint_sha256": "7e175f4e55a5592fa0968ee31f73acf14ff3a600611d29ef35a91f4cbb63f270"
+      "edge_fingerprint_sha256": "de4b8eab35d294b5c6ea4ace89421f3190ea197e8e7c640a17e07e898416b98d"
     },
     {
       "edge_id": "edge.b03.s2.gov.boundary.guidance_only",
@@ -2005,9 +2005,9 @@
       "backing_content_sha256": "578093aa44146002208127c1e5ae39861cc7019fd907035cfcbe369f135b290d",
       "effective_from": "2018-12-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "Reg 2561 Cl. 4(2), 9, 11, 47 & DBD Biz Regist Cl. 7 establish guidance-only operational boundary.",
-      "edge_fingerprint_sha256": "7e0a4af75eefbfcce8461580fdac2213836808f3fad716bdf3eeb322c50d8d0f"
+      "edge_fingerprint_sha256": "246d88b67f8f9718c05297ff93019108ac3ba9f424d80eed2b4071b75573df15"
     },
     {
       "edge_id": "edge.b03.s2.form.reg2568_requires_bororjor1",
@@ -2019,9 +2019,9 @@
       "backing_content_sha256": "433aace18e925d75236afe99e08796763744040e5f10f5781445e77d70796f72",
       "effective_from": "2025-12-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "Reg (No. 8) B.E. 2568 Annex Items 13 & 15 mandate Form BorOrJor.1.",
-      "edge_fingerprint_sha256": "a9ff0ff645708000a6267eee1ecfb836ae8cdd609778ff55687ab410efc82856"
+      "edge_fingerprint_sha256": "20c604f441ac3890d434f63943b0019de8ebe36ac32a8bc47e6f55d28f38b865"
     },
     {
       "edge_id": "edge.b03.s2.form.reg2568_requires_bororjor4",
@@ -2033,9 +2033,9 @@
       "backing_content_sha256": "fa2ea93c7d62cf8106af1f45243e8c4183936f65f3128f90e899d1ded5e9cd77",
       "effective_from": "2025-12-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "Reg (No. 8) B.E. 2568 Annex Items 13 & 15 mandate Form BorOrJor.4.",
-      "edge_fingerprint_sha256": "cc60da4d8cf6a3769c18f3145d353204aad9e88bd45fea5e659957d10fbb2e80"
+      "edge_fingerprint_sha256": "d4cf3fc0fd8ea975381d112b1bd1c255688fe30f348f7f0bc105cd9065615a89"
     },
     {
       "edge_id": "edge.b03.s2.form.reg2568_requires_gor_incoming_only",
@@ -2047,9 +2047,9 @@
       "backing_content_sha256": "40976d0d832db4ef57ae9b47d656db496476d3995a2e941651f07b518f075cb1",
       "effective_from": "2025-12-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "Reg (No. 8) B.E. 2568 Annex Item 15 mandates Form Gor. ONLY for incoming newly appointed directors.",
-      "edge_fingerprint_sha256": "8156d9d83794adba325c3af3958dff2eb5962499b919d2e395bbc2fe94ccd552"
+      "edge_fingerprint_sha256": "ca0e9cc13328b5efd769a9105267fc573bd008eaa4f5caa7b9ba8eb96225fa58"
     },
     {
       "edge_id": "edge.b03.s2.form.reg2568_requires_cert",
@@ -2061,9 +2061,9 @@
       "backing_content_sha256": "6af1e4126ed1b1f3dc044d664bd30e587a8ee2b8703cddfaf8a5c8c712e1ff4a",
       "effective_from": "2025-12-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "Reg (No. 8) B.E. 2568 Annex Items 13(1) & 15(3) mandate Company Certification Form.",
-      "edge_fingerprint_sha256": "3b49ff5be88421c8e65e48c7300758d0f3e75c31633721dbc12d63bcc0a28513"
+      "edge_fingerprint_sha256": "b71abaeb7e17f6652c9f32b778132d56ae7b126dbef68849861689a49ee3913c"
     },
     {
       "edge_id": "edge.b03.s2.form.reg2568_requires_moa_amended_cross_prov",
@@ -2075,9 +2075,9 @@
       "backing_content_sha256": "b52039ff7a1b0a004da0d4d9ca8312714cde843320af52f0e1e2e23edd2bcc51",
       "effective_from": "2025-12-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "Reg (No. 8) B.E. 2568 Annex Item 13(4) mandates Amended MOA (OP0147, 50 THB stamp duty) for cross-province moves.",
-      "edge_fingerprint_sha256": "d612e40b1789b005cddbaadbc8195a8fa1d72675e151bc6445e8c82b1f659303"
+      "edge_fingerprint_sha256": "57db141aaf002ad2cebebd2d9b7baf8557d426627bee7133be2313386ffec076"
     },
     {
       "edge_id": "edge.b03.s2.form.order2_2569_requires_op0002_op0003",
@@ -2089,9 +2089,9 @@
       "backing_content_sha256": "ca5b76b0308b3b3ffa09c791f9c1fc13e15eae78db5ff6bc0207d4caf703eea3",
       "effective_from": "2026-08-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "Order No. 2/2569 Cl. 4(2) & Cl. 5 mandate OP0002 and (when applicable) OP0003.",
-      "edge_fingerprint_sha256": "2faa86a198be1cd0c28b58ad6ce67bc00fea8e98b944d97951194d6f487c87c0"
+      "edge_fingerprint_sha256": "b3656ccd98b1442b6929abbb010d578bfd8e1b8eb81eecb419f1f717f7fa16a4"
     },
     {
       "edge_id": "edge.b03.s2.amend.order2_2569_repeals_order1_2569_with_cl6_transition",
@@ -2103,9 +2103,9 @@
       "backing_content_sha256": "32d79be2cececb73a4f415b651e7d9e6177955e7a5e243b639d75ae1f2415ba7",
       "effective_from": "2026-08-01",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "Order No. 2/2569 Cl. 1(2) repeals Order No. 1/2569 effective 2026-08-01 while Cl. 6 grandfathers pre-2026-08-01 lodged filings.",
-      "edge_fingerprint_sha256": "5264faf943f841ee749b4d66f865dc693360d7834132c57ab67caf1618abf09a"
+      "edge_fingerprint_sha256": "dbc49cd13d012c92c7178bca20a1f1c41d39306fbd800df8a234a0c77474d7aa"
     },
     {
       "edge_id": "edge.b03.s2.amend.act23_changes_ccc1175_gm_notice",
@@ -2117,10 +2117,10 @@
       "backing_content_sha256": "8688b55f055dbdcd391167f4833424b301fd982a5c02a5606ec500fc0e1b0d31",
       "effective_from": "2023-02-07",
       "effective_to": null,
-      "review_status": "PENDING_LEGAL_REVIEW",
+      "review_status": "APPROVED_FOR_ACTIVE_ANSWER_GENERATION",
       "evidence_note": "Act Amending CCC (No. 23) B.E. 2565 §12 abolishes mandatory newspaper GM notice for registered-share companies effective 2023-02-07 (subject to legacy AoA trap).",
-      "edge_fingerprint_sha256": "7b5b618a79145220e39d01456a7f50c7b58ef12a2c3e55e06193ede2dc16e2f3"
+      "edge_fingerprint_sha256": "af0ba391901afdd610420773193044d4e45b1ab03fe50728ee9b0cb85cd717a6"
     }
   ],
-  "package_fingerprint_sha256": "4576f3fa70b865fe446a054d90301e9d708873a65eec152b97c50a190d69c64c"
+  "package_fingerprint_sha256": "54ef6b370868ae3db16fd80e76122ceee5352c4859d11b16e0249fa86109c75b"
 }

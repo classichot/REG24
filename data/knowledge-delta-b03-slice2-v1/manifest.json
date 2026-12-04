@@ -6,14 +6,16 @@
   "frozen_rc8_corpus_fingerprint_sha256": "834d832ff684324f50ec58ca959ecf290341f2e408ecc195b12132e9d2ac22e2",
   "base_b02_overlaid_corpus_fingerprint_sha256": "d50042031373a597f0a245effe1a3be635ec5866c475720cac447078491afc84",
   "cleared_s1_corpus_fingerprint_sha256": "de10f6e392f75a80fc173d65ea758fc7af947bdd289bf480cb66911dfe249cb0",
-  "legal_clearance_status": "PENDING_LEGAL_REVIEW_0_APPROVED",
+  "legal_clearance_status": "CLEARED_2026_12_04",
+  "legal_cleared_by": "Rattaroj (Qualified Thai Corporate Lawyer)",
+  "legal_cleared_date": "2026-12-04",
+  "legal_clearance_record_sha256": "193512fee4f13d89692ecda6ef18f571e84c6e27b6531a1f84aedb37c6bbfd64",
   "live_activation_enabled": false,
   "decision_packet_sha256": "615ba6d71354dfeee7de793b08ae5af942697ef17a9562e3544c8f6c80d9eb26",
   "delta_package_file": "delta-package.json",
-  "delta_package_sha256": "ff94487603750114dd6ff4107d04e04fa45f1f01515997f383768075d571cae9",
-  "delta_package_bytes": 194998,
-  "active_approved_row_ids": [],
-  "recommended_approve_pending_row_ids": [
+  "delta_package_sha256": "54916b43a138ced0396d35cbda0fd2fcaef4d793063b75eafe3f252399653a1f",
+  "delta_package_bytes": 196017,
+  "active_approved_row_ids": [
     "B03-S2-001",
     "B03-S2-002",
     "B03-S2-003",
@@ -55,6 +57,7 @@
     "B03-S2-049",
     "B03-S2-050"
   ],
+  "recommended_approve_pending_row_ids": [],
   "hard_blocked_held_row_ids": [
     "B03-S2-026",
     "B03-S2-038",
@@ -88,5 +91,5 @@
   "total_edges": 20,
   "llm_calls_per_amendment_query": 0,
   "vector_enabled": false,
-  "generated_at_utc": "2026-12-04T11:25:00Z"
+  "generated_at_utc": "2026-12-04T12:23:44Z"
 }

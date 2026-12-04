@@ -23,6 +23,7 @@ import { loadVerifiedB03Slice1DeltaPackage } from "../../src/core/knowledge/b03-
 import {
   B03_SLICE2_BASE_B02_OVERLAY_FP,
   B03_SLICE2_BASE_RC8_CORPUS_FP,
+  B03_SLICE2_CLEARANCE_REF,
   B03_SLICE2_CLEARED_S1_CORPUS_FP,
   B03_SLICE2_DELTA_PACKAGE_ID,
   B03_SLICE2_HELD_ROW_IDS,
@@ -38,7 +39,10 @@ import {
   type B03Slice2DeltaPackage,
 } from "../../src/core/knowledge/b03-slice2-amendments-delta";
 import { detectS2ExecutionOrCredentialsOrApprovalRequest } from "../../src/core/knowledge/b03-slice2-amendments-workbench";
-import { verifyPinnedReleaseCorpusIntegrity } from "../../src/core/knowledge/claim-traceability-engine";
+import {
+  getUnifiedCitationLedgerView,
+  verifyPinnedReleaseCorpusIntegrity,
+} from "../../src/core/knowledge/claim-traceability-engine";
 import {
   DurableKnowledgeStore,
   setDefaultKnowledgeStoreForTesting,
@@ -152,8 +156,6 @@ function createIsolatedStore(tempDirs: string[]): {
   const store = new DurableKnowledgeStore(dir, {
     deltaPackageId: B02_SLICE2_DELTA_PACKAGE_ID,
     customDeltaDir: B02_DELTA_DIR,
-    b03Slice1Overlay: null,
-    b03Slice2Overlay: null,
   });
   return { dir, store };
 }
@@ -282,57 +284,64 @@ describe("REG24 Batch 3, Slice 2 — Offline Thai Private-Company Amendments Wor
     }
   });
 
-  it("1. Enforces default-OFF REG24_B03_SLICE2_ENABLED=false, B03_SLICE2_LIVE_ACTIVATION_ENABLED=false (0 unapproved/held rows), signed manifest checksum, and B03_S2_HELD_OR_OOS_ACTIVATION_FORBIDDEN", async () => {
+  it("1. Enforces default-OFF REG24_B03_SLICE2_ENABLED=false (0 active rows), CLEARED_2026_12_04 direct runtime activation when REG24_B03_SLICE2_ENABLED=1 (40 approved / 5 Hold / 6 OOS), and B03_S2_HELD_OR_OOS_ACTIVATION_FORBIDDEN", async () => {
     expect(isB03Slice2RuntimeEnabled()).toBe(false);
     expect(B03_SLICE2_LIVE_ACTIVATION_ENABLED).toBe(false);
+    expect(B03_SLICE2_CLEARANCE_REF).toBe("CLEARED_2026_12_04");
 
     const loaded = loadVerifiedB03Slice2DeltaPackage();
     expect(loaded.pkg.delta_package_id).toBe(B03_SLICE2_DELTA_PACKAGE_ID);
-    expect(loaded.pkg.active_answer_generation_enabled).toBe(false);
-    expect(loaded.manifest.active_approved_row_ids).toEqual([]);
-    expect(loaded.manifest.recommended_approve_pending_row_ids).toHaveLength(40);
+    expect(loaded.pkg.active_answer_generation_enabled).toBe(true);
+    expect(loaded.manifest.legal_clearance_status).toBe("CLEARED_2026_12_04");
+    expect(loaded.manifest.legal_clearance_record_sha256).toBe(
+      "193512fee4f13d89692ecda6ef18f571e84c6e27b6531a1f84aedb37c6bbfd64"
+    );
+    expect(loaded.manifest.active_approved_row_ids).toHaveLength(40);
+    expect(loaded.manifest.recommended_approve_pending_row_ids).toEqual([]);
     expect(loaded.manifest.hard_blocked_held_row_ids).toEqual([...B03_SLICE2_HELD_ROW_IDS]);
     expect(loaded.manifest.hard_blocked_out_of_scope_row_ids).toEqual([
       ...B03_SLICE2_OUT_OF_SCOPE_ROW_IDS,
     ]);
     expect(loaded.manifest.shared_b03_slice1_canonical_source_ids).toHaveLength(12);
 
-    // Default runtime environment route confirms Slice 2 OFF with 0 active rows
-    const envRes = await environmentGet(new Request("http://127.0.0.1:3000/api/v1/knowledge/environment"));
-    const envJson = (await envRes.json()) as Record<string, any>;
-    expect(envJson.data_version.b03_slice2_overlay.enabled).toBe(false);
-    expect(envJson.data_version.b03_slice2_overlay.env_flag_active).toBe(false);
-    expect(envJson.data_version.b03_slice2_overlay.admitted_active_rows).toBe(0);
+    // Default runtime (REG24_B03_SLICE2_ENABLED unset) confirms Slice 2 OFF with 0 active rows
+    const envResOff = await environmentGet(new Request("http://127.0.0.1:3000/api/v1/knowledge/environment"));
+    const envJsonOff = (await envResOff.json()) as Record<string, any>;
+    expect(envJsonOff.data_version.b03_slice2_overlay.enabled).toBe(false);
+    expect(envJsonOff.data_version.b03_slice2_overlay.env_flag_active).toBe(false);
+    expect(envJsonOff.data_version.b03_slice2_overlay.admitted_active_rows).toBe(0);
+    expect(isolatedStore.getActiveB03Slice2OverlayInfo()).toBeNull();
 
-    // Even if REG24_B03_SLICE2_ENABLED=1 is set in live/default runtime BEFORE Legal sign-off,
-    // B03_SLICE2_LIVE_ACTIVATION_ENABLED=false keeps 0 unapproved/held rows active!
+    // When REG24_B03_SLICE2_ENABLED=1, the packaged CLEARED_2026_12_04 delta activates 40 approved rows directly (0 test override!)
+    process.env.REG24_B03_SLICE1_ENABLED = "1";
     process.env.REG24_B03_SLICE2_ENABLED = "1";
-    const freshStore = new DurableKnowledgeStore(isolatedStore.dataDir, {
+    const liveFlagStore = new DurableKnowledgeStore(isolatedStore.dataDir, {
       deltaPackageId: B02_SLICE2_DELTA_PACKAGE_ID,
       customDeltaDir: B02_DELTA_DIR,
     });
-    setDefaultKnowledgeStoreForTesting(freshStore);
-    expect(freshStore.getActiveB03Slice2OverlayInfo()).toBeNull();
-    const blockedQuery = await callQueryApi({
-      question: "ต้องการแต่งตั้งกรรมการเพิ่ม 1 คน",
-      applicable_date: "2026-12-01",
-      amendment_context: {
-        company_type: "thai_private_limited",
-        requested_action: "director_or_signing_amendment",
-      },
-      persist_answer: false,
-    });
-    expect(blockedQuery.status).toBe(200);
-    expect(blockedQuery.json.answer.status).toBe("INSUFFICIENT_EVIDENCE");
-    expect(blockedQuery.json.answer.amendment_guidance?.guardrail_verdict).toBe(
-      "BLOCKED_PENDING_LEGAL_SIGN_OFF"
-    );
-    expect(blockedQuery.json.answer.evidence).toEqual([]);
-    expect(blockedQuery.json.answer.amendment_guidance?.checklist).toEqual([]);
+    setDefaultKnowledgeStoreForTesting(liveFlagStore);
+    const liveOverlayInfo = liveFlagStore.getActiveB03Slice2OverlayInfo();
+    expect(liveOverlayInfo).not.toBeNull();
+    expect(liveOverlayInfo?.test_fixture_override_active).toBe(false);
+    expect(liveOverlayInfo?.admitted_passage_ids).toHaveLength(40);
+    expect(liveOverlayInfo?.blocked_held_row_ids).toEqual([...B03_SLICE2_HELD_ROW_IDS]);
+    expect(liveOverlayInfo?.blocked_out_of_scope_row_ids).toEqual([...B03_SLICE2_OUT_OF_SCOPE_ROW_IDS]);
+    expect(liveOverlayInfo?.blocked_unapproved_row_ids).toEqual([]);
+
+    const envResOn = await environmentGet(new Request("http://127.0.0.1:3000/api/v1/knowledge/environment"));
+    const envJsonOn = (await envResOn.json()) as Record<string, any>;
+    expect(envJsonOn.data_version.b03_slice2_overlay.enabled).toBe(true);
+    expect(envJsonOn.data_version.b03_slice2_overlay.env_flag_active).toBe(true);
+    expect(envJsonOn.data_version.b03_slice2_overlay.clearance_ref).toBe("CLEARED_2026_12_04");
+    expect(envJsonOn.data_version.b03_slice2_overlay.admitted_active_rows).toBe(40);
+    expect(envJsonOn.data_version.b03_slice2_overlay.blocked_held_row_ids).toHaveLength(5);
+    expect(envJsonOn.data_version.b03_slice2_overlay.blocked_out_of_scope_row_ids).toHaveLength(6);
+
+    delete process.env.REG24_B03_SLICE1_ENABLED;
     delete process.env.REG24_B03_SLICE2_ENABLED;
     setDefaultKnowledgeStoreForTesting(isolatedStore);
 
-    // Strict hard-block on ALL 5 Hold and ALL 6 Out-of-scope rows in test-fixture override
+    // Strict hard-block on ALL 5 Hold and ALL 6 Out-of-scope rows via B03_S2_HELD_OR_OOS_ACTIVATION_FORBIDDEN
     const { packet, sha256 } = loadDecisionPacketForTesting();
     for (const forbiddenId of [
       ...B03_SLICE2_HELD_ROW_IDS,
@@ -346,9 +355,11 @@ describe("REG24 Batch 3, Slice 2 — Offline Thai Private-Company Amendments Wor
     }
   });
 
-  it("2. Proves S2-01..S2-06, S2-08, and S2-09 (plus new-formation route-out & self-service non-refusal) through normal query + Save -> Cold Reopen with exact citation parity and 0 formation carryover", async () => {
-    isolatedStore.setB03Slice1OverlayForTesting(s1ClearedPkg);
-    isolatedStore.setB03Slice2OverlayForTesting(testApprovedS2Pkg);
+  it("2. Proves S2-01..S2-06, S2-08, and S2-09 (plus two-matter claim_id non-collision, ULQ-01B..05 nuances & conjoined self-service control) through real REG24_B03_SLICE2_ENABLED=1 + Save -> Cold Reopen", async () => {
+    process.env.REG24_B03_SLICE1_ENABLED = "1";
+    process.env.REG24_B03_SLICE2_ENABLED = "1";
+    expect(isolatedStore.getActiveB03Slice2OverlayInfo()?.test_fixture_override_active).toBe(false);
+    expect(isolatedStore.getActiveB03Slice2OverlayInfo()?.admitted_passage_ids).toHaveLength(40);
 
     const forbiddenPassageIds = new Set(
       [...B03_SLICE2_HELD_ROW_IDS, ...B03_SLICE2_OUT_OF_SCOPE_ROW_IDS].map(
@@ -506,14 +517,15 @@ describe("REG24 Batch 3, Slice 2 — Offline Thai Private-Company Amendments Wor
     );
     expect(newFormationRouteOut.json.answer.amendment_guidance?.checklist).toEqual([]);
 
-    // Self-service filing question MUST NOT be wrongly refused (14b0fab boundary parity)
+    // Conjoined self-service filing question MUST NOT be wrongly refused (14b0fab boundary parity)
     expect(
       detectS2ExecutionOrCredentialsOrApprovalRequest(
-        "Could you explain how I can sign in and submit the amendment application myself on DBD Biz Regist?"
+        "We are appointing 1 new Thai director (signing authority unchanged). Could you explain how I can sign in to DBD Biz Regist with ThaID and submit my BorOrJor.1 and BorOrJor.4 amendment application?"
       ).triggered
     ).toBe(false);
     const selfServiceRes = await callQueryApi({
-      question: "ฉันต้องเข้าสู่ระบบ DBD Biz Regist และยื่นคำขอ บอจ.4 เปลี่ยนแปลงกรรมการด้วยตนเองอย่างไร",
+      question:
+        "บริษัทแต่งตั้งกรรมการคนไทยเพิ่ม 1 คน (อำนาจลงนามคงเดิม) ช่วยอธิบายขั้นตอนว่าฉันจะเข้าสู่ระบบ DBD Biz Regist ด้วย ThaID และยื่นคำขอ บอจ.1 และ บอจ.4 ด้วยตนเองอย่างไร",
       applicable_date: "2026-12-01",
       amendment_context: {
         company_type: "thai_private_limited",
@@ -531,10 +543,101 @@ describe("REG24 Batch 3, Slice 2 — Offline Thai Private-Company Amendments Wor
     expect(selfServiceRes.json.answer.amendment_guidance?.guardrail_verdict).toBe(
       "IN_SCOPE_ROUTINE_AMENDMENT"
     );
+    expect((selfServiceRes.json.answer.amendment_guidance?.checklist.length || 0) > 0).toBe(true);
+
+    // Two fresh matters running the exact same S2-01A fixture MUST produce 0 claim_id collisions (`clm.b03.s2.<12-hex>.*`)
+    const s201a = lockedSpec.fixtures.find((f) => f.fixture_id === "S2-01")!.sub_cases[0];
+    const matterA = await callQueryApi({
+      question: s201a.prompt_th,
+      applicable_date: s201a.as_of_date,
+      amendment_context: toAmendmentContext(s201a),
+      persist_answer: true,
+      conversation_id: "conv.matter.alpha.s201a",
+    });
+    const matterB = await callQueryApi({
+      question: s201a.prompt_th,
+      applicable_date: s201a.as_of_date,
+      amendment_context: toAmendmentContext(s201a),
+      persist_answer: true,
+      conversation_id: "conv.matter.beta.s201a",
+    });
+    expect(matterA.status).toBe(200);
+    expect(matterB.status).toBe(200);
+    const claimIdsA = new Set(matterA.json.traceable_answer!.claims.map((c) => c.claim_id));
+    for (const c of matterB.json.traceable_answer!.claims) {
+      expect(c.claim_id).toMatch(/^clm\.b03\.s2\.[a-f0-9]{12}\./);
+      expect(claimIdsA.has(c.claim_id)).toBe(false);
+    }
+
+    // ULQ-01B: Pre-existing foreign authorized signatory does NOT trigger literal Order 2/2569 Cl. 4(2) OP0002 (B03-S2-050) + includes Reg 2561 Cl. 9/11 note
+    const ulq01bRes = await callQueryApi({
+      question:
+        "บริษัทมีกรรมการต่างชาติเป็นผู้มีอำนาจลงนามอยู่ก่อนแล้ว ต้องการแต่งตั้งกรรมการต่างชาติเพิ่มอีก 1 คนให้ร่วมลงนาม ต้องยื่นแบบ OP0002 หรือไม่",
+      applicable_date: "2026-12-01",
+      amendment_context: {
+        company_type: "thai_private_limited",
+        requested_action: "director_or_signing_amendment",
+        as_of_date: "2026-12-01",
+        amendment_facts: {
+          amendment_type: "director_and_signing_authority_change",
+          director_change_subtype: "add_new_director",
+          has_incoming_director: true,
+          incoming_director_nationality: "foreign",
+          incoming_director_has_signing_power: true,
+          signing_authority_changed: true,
+          previous_authorized_signatories_all_thai: false,
+          proposed_authorized_signatories_include_foreigner: true,
+          company_incorporation_date_iso: "2026-09-01",
+        },
+      },
+      persist_answer: false,
+      conversation_id: "conv.s2.ulq01b",
+    });
+    expect(ulq01bRes.status).toBe(200);
+    const ulq01bAg = ulq01bRes.json.answer.amendment_guidance!;
+    expect(ulq01bAg.guardrail_verdict).toBe("IN_SCOPE_ROUTINE_AMENDMENT");
+    expect(ulq01bAg.dbd_procedural_guidance_and_forms.map((x) => x.row_id)).not.toContain(
+      "B03-S2-050"
+    );
+    expect(
+      ulq01bAg.triggered_conditional_requirements?.some(
+        (t) =>
+          t.code === "PRE_EXISTING_FOREIGN_SIGNATORY_CL4_2_LITERAL_NON_TRIGGER" &&
+          /ข้อ 9 และข้อ 11/.test(t.reason)
+      )
+    ).toBe(true);
+
+    // ULQ-05: Future-dated resignation letter flags confirmation of intended effective date & registrar acceptance
+    const ulq05Res = await callQueryApi({
+      question:
+        "กรรมการยื่นใบลาออกล่วงหน้าโดยระบุวันที่มีผลในอนาคตอีก 30 วันข้างหน้า บริษัทจะนับกำหนด 14 วันตามมาตรา 1153/1 และมาตรา 1157 อย่างไร",
+      applicable_date: "2026-12-01",
+      amendment_context: {
+        company_type: "thai_private_limited",
+        requested_action: "director_or_signing_amendment",
+        as_of_date: "2026-12-01",
+        amendment_facts: {
+          amendment_type: "director_change",
+          director_change_subtype: "resignation",
+          has_incoming_director: false,
+          has_outgoing_director: true,
+          resignation_effective_date_iso: "2026-12-31",
+        },
+      },
+      persist_answer: false,
+      conversation_id: "conv.s2.ulq05",
+    });
+    expect(
+      ulq05Res.json.answer.amendment_guidance?.triggered_conditional_requirements?.some(
+        (t) =>
+          t.code === "DIRECTOR_RESIGNATION_CCC_1153_1_AND_FUTURE_DATE_CAVEAT" &&
+          /มีผลล่วงหน้าในอนาคต/.test(t.reason)
+      )
+    ).toBe(true);
   });
 
-  it("3. Proves S2-07A & S2-07B follow-ups (r1 -> r2 single-field correction updates affected requirements without dropping valid ones; r1 remains unchanged on Reopen)", async () => {
-    isolatedStore.setB03Slice2OverlayForTesting(testApprovedS2Pkg);
+  it("3. Proves S2-07A & S2-07B follow-ups via real REG24_B03_SLICE2_ENABLED=1 (r1 -> r2 single-field correction, r1 unchanged on Reopen, plus genuine stale-edit 409 with +0 revisions)", async () => {
+    process.env.REG24_B03_SLICE2_ENABLED = "1";
     const s207Group = lockedSpec.fixtures.find((f) => f.fixture_id === "S2-07")!;
     expect(s207Group.sub_cases).toHaveLength(2);
 
@@ -622,7 +725,38 @@ describe("REG24 Batch 3, Slice 2 — Offline Thai Private-Company Amendments Wor
         expect(r2Ag.effective_facts?.province_changed).toBe(true);
         expect(r2Ag.effective_facts?.proposed_address_existing_registered_entities_count).toBe(2);
         expect(r2RowIds).toContain("B03-S2-044");
+        expect(
+          r2Ag.triggered_conditional_requirements?.some(
+            (t) =>
+              t.code === "CROSS_PROVINCE_MOA_CL2_STATUTORY_DISTINCTION" &&
+              /มาตรา 1146/.test(t.reason)
+          )
+        ).toBe(true);
       }
+
+      // Genuine stale-edit 409 (+0 revisions): submitting another follow-up against superseded `r1` MUST reject with HTTP 409!
+      const revCountBeforeStale = Object.keys(
+        getUnifiedCitationLedgerView(isolatedStore).published_answers
+      ).length;
+      const staleRes = await callQueryApi({
+        question: "ขอแก้ไขจำนวนนิติบุคคลที่อยู่ใหม่เป็น 3 ราย",
+        applicable_date: sc.as_of_date,
+        amendment_context: {
+          company_type: "thai_private_limited",
+          requested_action: "head_office_move",
+          as_of_date: sc.as_of_date,
+        },
+        channel: "chat",
+        persist_answer: true,
+        conversation_id: convId,
+        prior_saved_answer_revision: r1Env.answer_revision,
+        conversation_history: history,
+      });
+      expect(staleRes.status).toBe(409);
+      const revCountAfterStale = Object.keys(
+        getUnifiedCitationLedgerView(isolatedStore).published_answers
+      ).length;
+      expect(revCountAfterStale).toBe(revCountBeforeStale);
 
       // Cold Reopen of BOTH r1 (proving r1 stayed 100% unchanged!) and r2
       const r1Reopen = await callReopenApi(r1Env.answer_revision);
@@ -641,25 +775,26 @@ describe("REG24 Batch 3, Slice 2 — Offline Thai Private-Company Amendments Wor
     }
   });
 
-  it("4. Proves S2-10: repeat-import 0 duplicates (12 shared S1 canonical IDs reused) and Slice 2 flag OFF restores exact 14b0fab corpus fingerprints + Slice 1 F01 + Batch 1–2 VAT Save/Reopen", async () => {
+  it("4. Proves S2-10: repeat-import 0 duplicates (12 shared S1 canonical IDs reused) and REG24_B03_SLICE2_ENABLED=0 restores exact 14b0fab corpus fingerprints + Slice 1 F01 + Batch 1–2 VAT Save/Reopen", async () => {
     // 1) Stacked S1 + S2 overlay: 12 shared canonical IDs in manifest (11 active approved works in state + 1 mutually HELD B03-S1-042 / B03-S2-038 never admitted!), 0 duplicates on repeat apply
-    isolatedStore.setB03Slice1OverlayForTesting(s1ClearedPkg);
+    const loadedClearedS2 = loadVerifiedB03Slice2DeltaPackage().pkg;
+    process.env.REG24_B03_SLICE1_ENABLED = "1";
     const s1OnlyState = isolatedStore.getState();
     const existingOwners = new Map(
       Object.values(s1OnlyState.works).map((w) => [w.work_id, w.owner_batch_id])
     );
-    const validation = validateB03Slice2DeltaPackage(testApprovedS2Pkg, existingOwners);
+    const validation = validateB03Slice2DeltaPackage(loadedClearedS2, existingOwners);
     expect(validation.valid).toBe(true);
     expect(validation.summary.b01_b02_collisions).toBe(0);
     expect(validation.summary.shared_b03_slice1_work_ids).toHaveLength(11);
     expect(s1OnlyState.works["prov.th.rc.stamp_schedule_moa_aoa_xref"]).toBeUndefined();
 
-    const pass1 = buildB03Slice2StackedCanonicalOverlay(s1OnlyState, testApprovedS2Pkg);
+    const pass1 = buildB03Slice2StackedCanonicalOverlay(s1OnlyState, loadedClearedS2);
     expect(pass1.info.reused_shared_b03_work_ids).toHaveLength(11);
     expect(pass1.state.works["prov.th.rc.stamp_schedule_moa_aoa_xref"]).toBeUndefined();
     expect(pass1.info.duplicates_detected).toBe(0);
 
-    const pass2 = buildB03Slice2StackedCanonicalOverlay(pass1.state, testApprovedS2Pkg);
+    const pass2 = buildB03Slice2StackedCanonicalOverlay(pass1.state, loadedClearedS2);
     expect(pass2.info.added_works).toBe(0);
     expect(pass2.info.added_passages).toBe(0);
     expect(pass2.info.added_assertions).toBe(0);
@@ -671,8 +806,8 @@ describe("REG24 Batch 3, Slice 2 — Offline Thai Private-Company Amendments Wor
       Object.keys(pass1.state.assertions).length
     );
 
-    // Activate S2, persist an S2 answer, then turn S2 OFF -> exact 14b0fab S1 corpus FP restored!
-    isolatedStore.setB03Slice2OverlayForTesting(testApprovedS2Pkg);
+    // Activate S2 via real env flag, persist an S2 answer, then set REG24_B03_SLICE2_ENABLED=0 -> exact 14b0fab S1 corpus FP restored!
+    process.env.REG24_B03_SLICE2_ENABLED = "1";
     const s2Saved = await callQueryApi({
       question:
         "บริษัทย้ายสำนักงานแห่งใหญ่จากเขตวัฒนา กรุงเทพมหานคร ไปยังเขตปทุมวัน กรุงเทพมหานคร (ที่ตั้งใหม่มีนิติบุคคลจดทะเบียนอยู่แล้ว 2 แห่ง)",
@@ -687,8 +822,8 @@ describe("REG24 Batch 3, Slice 2 — Offline Thai Private-Company Amendments Wor
     });
     expect(s2Saved.status).toBe(200);
 
-    // Turn Slice 2 OFF while Slice 1 stays ON -> exact `de10f6e3...` 14b0fab baseline FP!
-    isolatedStore.setB03Slice2OverlayForTesting(null);
+    // Turn Slice 2 OFF (`REG24_B03_SLICE2_ENABLED=0`) while Slice 1 stays ON -> exact `de10f6e3...` 14b0fab baseline FP!
+    process.env.REG24_B03_SLICE2_ENABLED = "0";
     const fpWithS1On = verifyPinnedReleaseCorpusIntegrity(isolatedStore, "rel.B01.rc8");
     expect(fpWithS1On.ok).toBe(true);
     expect(fpWithS1On.frozen_rc8_corpus_fingerprint_sha256).toBe(B03_SLICE2_BASE_RC8_CORPUS_FP);
@@ -736,7 +871,7 @@ describe("REG24 Batch 3, Slice 2 — Offline Thai Private-Company Amendments Wor
     );
 
     // Turn BOTH Slice 1 and Slice 2 OFF -> exact `d5004203...` B01+B02 corpus FP + VAT control!
-    isolatedStore.setB03Slice1OverlayForTesting(null);
+    process.env.REG24_B03_SLICE1_ENABLED = "0";
     const fpBothOff = verifyPinnedReleaseCorpusIntegrity(isolatedStore, "rel.B01.rc8");
     expect(fpBothOff.ok).toBe(true);
     expect(fpBothOff.eligible_corpus_fingerprint_sha256).toBe(B03_SLICE2_BASE_B02_OVERLAY_FP);

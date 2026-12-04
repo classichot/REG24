@@ -196,7 +196,13 @@ export default function LegalTeamReviewStudioPage() {
       env_flag: string;
       env_flag_active: boolean;
       delta_package_id: string | null;
+      package_fingerprint_sha256: string | null;
+      clearance_ref: string | null;
       admitted_active_rows: number;
+      blocked_held_row_ids: string[];
+      blocked_out_of_scope_row_ids: string[];
+      llm_calls_per_amendment_query: number;
+      vector_enabled: boolean;
     } | null;
   } | null>(null);
   const [identityCheckBusy, setIdentityCheckBusy] = useState<boolean>(false);
@@ -313,8 +319,34 @@ export default function LegalTeamReviewStudioPage() {
                 ((d.b03_slice2_overlay as Record<string, unknown>).delta_package_id as
                   | string
                   | null) ?? null,
+              package_fingerprint_sha256:
+                ((d.b03_slice2_overlay as Record<string, unknown>).package_fingerprint_sha256 as
+                  | string
+                  | null) ?? null,
+              clearance_ref:
+                ((d.b03_slice2_overlay as Record<string, unknown>).clearance_ref as
+                  | string
+                  | null) ?? null,
               admitted_active_rows: Number(
                 (d.b03_slice2_overlay as Record<string, unknown>).admitted_active_rows || 0
+              ),
+              blocked_held_row_ids: Array.isArray(
+                (d.b03_slice2_overlay as Record<string, unknown>).blocked_held_row_ids
+              )
+                ? ((d.b03_slice2_overlay as Record<string, unknown>)
+                    .blocked_held_row_ids as string[])
+                : [],
+              blocked_out_of_scope_row_ids: Array.isArray(
+                (d.b03_slice2_overlay as Record<string, unknown>).blocked_out_of_scope_row_ids
+              )
+                ? ((d.b03_slice2_overlay as Record<string, unknown>)
+                    .blocked_out_of_scope_row_ids as string[])
+                : [],
+              llm_calls_per_amendment_query: Number(
+                (d.b03_slice2_overlay as Record<string, unknown>).llm_calls_per_amendment_query ?? 0
+              ),
+              vector_enabled: Boolean(
+                (d.b03_slice2_overlay as Record<string, unknown>).vector_enabled
               ),
             }
           : null,

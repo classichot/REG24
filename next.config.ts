@@ -4,6 +4,8 @@ const includePreviewStore =
   process.env.VERCEL_ENV === "preview" ||
   process.env.REG24_USE_B01_RC2_PREVIEW_STORE === "1";
 
+const b03Slice2DeltaTracingFiles = ["./data/knowledge-delta-b03-slice2-v1/**/*"];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   outputFileTracingIncludes: includePreviewStore
@@ -16,9 +18,15 @@ const nextConfig: NextConfig = {
           "./data/knowledge-store-b01-rc2-staging/reports/B01_*",
           "./data/knowledge-delta-b02-slice2-v1/**/*",
           "./data/knowledge-delta-b03-slice1-v1/**/*",
+          ...b03Slice2DeltaTracingFiles,
         ],
+        "/api/v1/knowledge/query": b03Slice2DeltaTracingFiles,
+        "/api/v1/knowledge/environment": b03Slice2DeltaTracingFiles,
       }
-    : undefined,
+    : {
+        "/api/v1/knowledge/query": b03Slice2DeltaTracingFiles,
+        "/api/v1/knowledge/environment": b03Slice2DeltaTracingFiles,
+      },
   outputFileTracingExcludes: includePreviewStore
     ? {
         "/**/*": [
