@@ -7,6 +7,12 @@ import {
   B03FormationGuidancePanel,
   type B03FormationPreset,
 } from "@/components/B03FormationGuidancePanel";
+import {
+  B03_AMENDMENT_PRESETS,
+  B03AmendmentContextForm,
+  B03AmendmentGuidancePanel,
+  type B03AmendmentPreset,
+} from "@/components/B03AmendmentGuidancePanel";
 import { OfficialCitationTraceabilityPanel } from "@/components/OfficialCitationTraceabilityPanel";
 import {
   CHALLENGING_THAI_TAX_SCENARIOS,
@@ -19,6 +25,7 @@ import type {
   TraceableAnswerEnvelope,
 } from "@/core/knowledge/citation-contracts";
 import type {
+  AmendmentWorkbenchContext,
   ConversationTurnInput,
   FormationWorkbenchContext,
   GroundedAnswer,
@@ -77,12 +84,16 @@ export default function LegalTeamReviewStudioPage() {
     }
   }, [inviteCode]);
   const [reviewModeTab, setReviewModeTab] = useState<
-    "challenging" | "pack30" | "unseen" | "formation"
+    "challenging" | "pack30" | "unseen" | "formation" | "amendments"
   >("pack30");
   const [formationContext, setFormationContext] = useState<FormationWorkbenchContext>(
     () => B03_FORMATION_PRESETS[0].context
   );
+  const [amendmentContext, setAmendmentContext] = useState<AmendmentWorkbenchContext>(
+    () => B03_AMENDMENT_PRESETS[0].context
+  );
   const [activeFormationPresetId, setActiveFormationPresetId] = useState<string | null>(null);
+  const [activeAmendmentPresetId, setActiveAmendmentPresetId] = useState<string | null>(null);
   const [spotcheckCases, setSpotcheckCases] = useState<SpotcheckCaseItem[]>([]);
   const [activeSpotcheckId, setActiveSpotcheckId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<"all" | ChallengingScenarioCategory>("all");
@@ -179,6 +190,13 @@ export default function LegalTeamReviewStudioPage() {
       blocked_held_row_ids: string[];
       llm_calls_per_formation_query: number;
       vector_enabled: boolean;
+    } | null;
+    b03_slice2_overlay: {
+      enabled: boolean;
+      env_flag: string;
+      env_flag_active: boolean;
+      delta_package_id: string | null;
+      admitted_active_rows: number;
     } | null;
   } | null>(null);
   const [identityCheckBusy, setIdentityCheckBusy] = useState<boolean>(false);
@@ -277,6 +295,26 @@ export default function LegalTeamReviewStudioPage() {
               ),
               vector_enabled: Boolean(
                 (d.b03_slice1_overlay as Record<string, unknown>).vector_enabled
+              ),
+            }
+          : null,
+      b03_slice2_overlay:
+        d.b03_slice2_overlay && typeof d.b03_slice2_overlay === "object"
+          ? {
+              enabled: Boolean((d.b03_slice2_overlay as Record<string, unknown>).enabled),
+              env_flag: String(
+                (d.b03_slice2_overlay as Record<string, unknown>).env_flag ||
+                  "REG24_B03_SLICE2_ENABLED"
+              ),
+              env_flag_active: Boolean(
+                (d.b03_slice2_overlay as Record<string, unknown>).env_flag_active
+              ),
+              delta_package_id:
+                ((d.b03_slice2_overlay as Record<string, unknown>).delta_package_id as
+                  | string
+                  | null) ?? null,
+              admitted_active_rows: Number(
+                (d.b03_slice2_overlay as Record<string, unknown>).admitted_active_rows || 0
               ),
             }
           : null,
@@ -724,6 +762,35 @@ export default function LegalTeamReviewStudioPage() {
     });
   };
 
+  const selectAmendmentPreset = (preset: B03AmendmentPreset) => {
+    setReviewModeTab("amendments");
+    setActiveAmendmentPresetId(preset.id);
+    setActiveSpotcheckId(`B03S2-${preset.id}`);
+    setActiveScenario(null);
+    setQuestion(preset.questionTh);
+    setAsOfDate(preset.asOfDate);
+    setAsOfDateSetByPreset(true);
+    setAmendmentContext({
+      ...preset.context,
+      amendment_facts: preset.context.amendment_facts ? { ...preset.context.amendment_facts } : undefined,
+    });
+    setQueryMode("standard");
+    setConversationId(createFreshConversationId());
+    setConversationHistory([]);
+    setReopenedFromRevision(null);
+    setAttachedDocIds([]);
+    setAttachmentSummary(null);
+    setShowAttachmentForm(false);
+    setAnswerResult(null);
+    setTraceableEnvelope(null);
+    setCheckedOriginalSource(false);
+    setCommentsTh("");
+    setStatusBanner({
+      kind: "info",
+      text: `เลือกโจทย์แก้ไขเพิ่มเติมบริษัทจำกัด (${preset.id}) — ตรวจสอบบริบทและกด "รันคำถามใหม่" (0 LLM calls · Guidance-Only)`,
+    });
+  };
+
   const handleVerifyAndAttachLaw = async () => {
     setAttBusy(true);
     setStatusBanner(null);
@@ -838,6 +905,13 @@ export default function LegalTeamReviewStudioPage() {
             as_of_date: dateToRun || formationContext.as_of_date || "2026-12-01",
           }
         : null;
+    const effectiveAmendmentContext: AmendmentWorkbenchContext | null =
+      reviewModeTab === "amendments" && envInfo?.b03_slice2_overlay?.enabled
+        ? {
+            ...amendmentContext,
+            as_of_date: dateToRun || amendmentContext.as_of_date || "2026-12-01",
+          }
+        : null;
     const attemptSignature = JSON.stringify({
       isFollowUpCall,
       priorRev: effectivePriorRevision || "",
@@ -846,6 +920,7 @@ export default function LegalTeamReviewStudioPage() {
       docs: attachedDocIds,
       fixture: syntheticFixture || "",
       formationCtx: effectiveFormationContext,
+      amendmentCtx: effectiveAmendmentContext,
     });
     const reusedAttempt =
       pendingQueryAttemptRef.current &&
@@ -905,6 +980,7 @@ export default function LegalTeamReviewStudioPage() {
           qa_synthetic_fixture: syntheticFixture ?? null,
           answer_generation_mode: answerGenerationMode,
           ...(effectiveFormationContext ? { formation_context: effectiveFormationContext } : {}),
+          ...(effectiveAmendmentContext ? { amendment_context: effectiveAmendmentContext } : {}),
         }),
       });
 
@@ -1457,6 +1533,29 @@ export default function LegalTeamReviewStudioPage() {
                   จัดตั้งบริษัท (B03-S1)
                 </button>
               ) : null}
+              {envInfo?.b03_slice2_overlay?.enabled ? (
+                <button
+                  type="button"
+                  data-testid="b03-amendments-tab-btn"
+                  onClick={() => {
+                    setReviewModeTab("amendments");
+                    if (!activeAmendmentPresetId && !question.trim()) {
+                      selectAmendmentPreset(B03_AMENDMENT_PRESETS[0]);
+                    }
+                  }}
+                  style={{
+                    background: reviewModeTab === "amendments" ? "#0369a1" : "#0b0d10",
+                    color: "#f0f9ff",
+                    border: "1px solid #0284c7",
+                    padding: "7px 6px",
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  แก้ไขบริษัท (B03-S2)
+                </button>
+              ) : null}
             </div>
 
             {reviewModeTab === "challenging" ? (
@@ -1940,6 +2039,14 @@ export default function LegalTeamReviewStudioPage() {
                   value={formationContext}
                   onChange={setFormationContext}
                   onSelectPreset={selectFormationPreset}
+                />
+              ) : null}
+
+              {reviewModeTab === "amendments" && envInfo?.b03_slice2_overlay?.enabled ? (
+                <B03AmendmentContextForm
+                  value={amendmentContext}
+                  onChange={setAmendmentContext}
+                  onSelectPreset={selectAmendmentPreset}
                 />
               ) : null}
 
@@ -2452,6 +2559,10 @@ export default function LegalTeamReviewStudioPage() {
 
                 {answerResult.formation_guidance ? (
                   <B03FormationGuidancePanel guidance={answerResult.formation_guidance} />
+                ) : null}
+
+                {answerResult.amendment_guidance ? (
+                  <B03AmendmentGuidancePanel guidance={answerResult.amendment_guidance} />
                 ) : null}
 
                 <div

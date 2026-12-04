@@ -12,6 +12,7 @@ import {
 } from "../../../../../core/knowledge/http-auth";
 import type { TraceablePublicationChannel } from "../../../../../core/knowledge/citation-contracts";
 import type {
+  AmendmentWorkbenchContext,
   ConversationTurnInput,
   FormationWorkbenchContext,
   QaSyntheticFixtureId,
@@ -63,6 +64,7 @@ export async function POST(req: Request) {
       thinking_level?: "minimal" | "low" | "medium" | "high" | null;
       graph_backend_mode?: "graph_off" | "rc8_packaged_graph" | "live_neo4j_aura" | null;
       formation_context?: FormationWorkbenchContext | null;
+      amendment_context?: AmendmentWorkbenchContext | null;
     };
 
     if (!body.question || typeof body.question !== "string" || !body.question.trim()) {
@@ -158,7 +160,11 @@ export async function POST(req: Request) {
         ? body.qa_synthetic_fixture ?? inlinePreviewFixture ?? null
         : null;
     const effectiveAsOf =
-      body.applicable_date ?? body.as_of_date ?? body.formation_context?.as_of_date ?? null;
+      body.applicable_date ??
+      body.as_of_date ??
+      body.formation_context?.as_of_date ??
+      body.amendment_context?.as_of_date ??
+      null;
     const wantsStream =
       body.stream === true ||
       (req.headers.get("accept") || "").toLowerCase().includes("text/event-stream");
@@ -257,6 +263,7 @@ export async function POST(req: Request) {
           graph_backend_mode:
             process.env.VERCEL_ENV !== "production" ? body.graph_backend_mode ?? null : null,
           formation_context: body.formation_context ?? null,
+          amendment_context: body.amendment_context ?? null,
         },
         actor,
         {

@@ -900,11 +900,15 @@ export function computeEligibleReleaseCorpusFingerprint(
 
   // Exclude historical rolled-back B03 ledger snapshots (materialized solely for historical
   // Save->Reopen self-containment) from the active release-corpus fingerprint when B03 Slice 1
-  // is not currently active in canonical state (`!state.works[docId]`).
-  const inactiveHistoricalB03DocIds = new Set<string>(
+  // or B03 Slice 2 is not currently active in canonical state (`!state.works[docId]`,
+  // `!state.versions[version_id]`, or `!state.passages[passage_id]`).
+  const b03DocIds = new Set<string>(
     Object.values(view.documents)
-      .filter((d) => d.owner_batch_id === "B03" && !state.works[d.doc_id])
+      .filter((d) => d.owner_batch_id === "B03")
       .map((d) => d.doc_id)
+  );
+  const inactiveHistoricalB03DocIds = new Set<string>(
+    Array.from(b03DocIds).filter((docId) => !state.works[docId])
   );
   const activeCorpusDocuments =
     inactiveHistoricalB03DocIds.size === 0
@@ -913,16 +917,24 @@ export function computeEligibleReleaseCorpusFingerprint(
           Object.entries(view.documents).filter(([id]) => !inactiveHistoricalB03DocIds.has(id))
         );
   const activeCorpusVersions =
-    inactiveHistoricalB03DocIds.size === 0
+    b03DocIds.size === 0
       ? view.versions
       : Object.fromEntries(
-          Object.entries(view.versions).filter(([, v]) => !inactiveHistoricalB03DocIds.has(v.doc_id))
+          Object.entries(view.versions).filter(
+            ([verId, v]) =>
+              !inactiveHistoricalB03DocIds.has(v.doc_id) &&
+              !(b03DocIds.has(v.doc_id) && !state.versions[verId])
+          )
         );
   const activeCorpusPassages =
-    inactiveHistoricalB03DocIds.size === 0
+    b03DocIds.size === 0
       ? view.passages
       : Object.fromEntries(
-          Object.entries(view.passages).filter(([, p]) => !inactiveHistoricalB03DocIds.has(p.doc_id))
+          Object.entries(view.passages).filter(
+            ([psgId, p]) =>
+              !inactiveHistoricalB03DocIds.has(p.doc_id) &&
+              !(b03DocIds.has(p.doc_id) && !state.passages[psgId])
+          )
         );
 
   const liveHash = hashCanonicalViewCorpus({

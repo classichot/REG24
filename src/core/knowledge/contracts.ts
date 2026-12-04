@@ -729,6 +729,222 @@ export interface FormationStructuredGuidance {
   };
 }
 
+// ============================================================================
+// BATCH 3, SLICE 2 — THAI PRIVATE-COMPANY AMENDMENTS WORKBENCH CONTRACTS
+// ============================================================================
+
+export interface AmendmentWorkbenchFacts {
+  amendment_type?: string | null;
+  director_change_mode?:
+    | "unchanged"
+    | "appoint_new_director"
+    | "add_new_director"
+    | "expand_board"
+    | "casual_vacancy_board_replacement"
+    | "fill_casual_vacancy_non_rotation"
+    | "resignation_only"
+    | "resignation"
+    | "removal"
+    | "remove_director"
+    | "rotation_at_agm"
+    | "rotation_retirement_agm"
+    | null;
+  director_change_subtype?: string | null;
+  current_directors?: string[] | null;
+  proposed_directors?: string[] | null;
+  current_directors_count?: number | null;
+  proposed_directors_count?: number | null;
+  remaining_directors_count?: number | null;
+  has_incoming_director?: boolean | null;
+  has_outgoing_director?: boolean | null;
+  incoming_new_directors_count?: number | null;
+  outgoing_directors_count?: number | null;
+  incoming_director_nationality?: "thai" | "foreign" | string | null;
+  incoming_director_has_signing_power?: boolean | null;
+  incoming_director_age_years?: number | null;
+  incoming_director_min_age_years?: number | null;
+  incoming_director_bankrupt_or_incompetent?: boolean | null;
+  incoming_director_on_amlo_watchlist?: boolean | null;
+  incoming_director_on_amlo_aoc_watchlist?: boolean | null;
+  incoming_director_holds_state_welfare_card?: boolean | null;
+  incoming_director_holds_welfare_card?: boolean | null;
+  outgoing_director_deceased?: boolean | null;
+  resignation_letter_received_date_iso?: string | null;
+  remaining_directors_below_quorum?: boolean | null;
+  remaining_directors_below_board_quorum?: boolean | null;
+
+  signing_authority_changed?: boolean | null;
+  current_signing_authority_text?: string | null;
+  proposed_signing_authority_text?: string | null;
+  previous_signing_rule?: string | null;
+  proposed_signing_rule?: string | null;
+  proposed_signing_mode?: "sole" | "joint" | "unchanged" | null;
+  company_seal_change?: "unchanged" | "adopt" | "modify" | "remove" | null;
+  company_seal_changed?: boolean | null;
+  requires_company_seal?: boolean | null;
+  aoa_specifies_signing_authority?: boolean | null;
+  has_bearer_shares?: boolean | null;
+  legacy_aoa_requires_newspaper_notice?: boolean | null;
+  legacy_aoa_requires_newspaper?: boolean | null;
+  uses_electronic_meeting?: boolean | null;
+
+  /** Distinct from ongoing company signing authority: who signs/submits BorOrJor.1/BorOrJor.4 to DBD. */
+  application_signed_by_existing_registered_authorized_directors?: boolean | null;
+  existing_registered_signatory_will_sign_application?: boolean | null;
+  application_filer_role_note?: string | null;
+  has_written_objection_or_dispute?: boolean | null;
+  uses_paper_filing_not_in_person?: boolean | null;
+
+  // Foreign signing-director change & transitional / effective-date rules
+  previous_signing_group_all_thai?: boolean | null;
+  previous_authorized_signatories_all_thai?: boolean | null;
+  proposed_authorized_signatories_include_foreigner?: boolean | null;
+  has_foreign_director_without_signing_power?: boolean | null;
+  has_foreign_director_with_signing_or_cosigning_power?: boolean | null;
+  company_incorporation_date_iso?: string | null;
+  incorporation_date?: string | null;
+  application_filing_date_iso?: string | null;
+  filing_date?: string | null;
+  application_lodging_status?: "new_filing" | "already_lodged" | null;
+  application_lodged_date_iso?: string | null;
+  application_lodged_date?: string | null;
+  application_lodged_before_cutover?: boolean | null;
+
+  // Head-office move & shared-address entity counting (excluding contractors/customers/suppliers)
+  head_office_move_scope?:
+    | "none"
+    | "same_province"
+    | "different_province"
+    | "govt_renumbering_only"
+    | null;
+  old_head_office_province?: string | null;
+  new_head_office_province?: string | null;
+  old_province?: string | null;
+  new_province?: string | null;
+  province_changed?: boolean | null;
+  old_head_office_location?: string | null;
+  new_head_office_location?: string | null;
+  existing_registered_entities_at_new_address_count?: number | null;
+  proposed_address_existing_registered_entities_count?: number | null;
+  unrelated_commercial_contracts_or_counterparties_count?: number | null;
+  has_unchanged_branch_offices?: boolean | null;
+
+  // Held-source & guidance-only boundary controls
+  requests_held_rule_verification?:
+    | "none"
+    | "pre_2008_special_resolution_commencement"
+    | "revenue_code_stamp_schedule_item_no"
+    | "dbd_waf_blocked_manual_14d_moa_practice"
+    | "pre_apr_2026_foreign_signatory_order_2_2568"
+    | null;
+  requests_form_submission_or_credentials_or_approval_promise?: boolean | null;
+}
+
+export interface AmendmentWorkbenchContext {
+  company_type?:
+    | "thai_private_limited"
+    | "public_limited"
+    | "partnership"
+    | "foreign_branch"
+    | "other"
+    | null;
+  requested_action?:
+    | "director_or_signing_amendment"
+    | "head_office_move"
+    | "combined_director_and_office_amendment"
+    | "administrative_registry_notification"
+    | "new_company_formation"
+    | "capital_increase_or_reduction"
+    | "share_transfer_or_shareholder_dispute"
+    | "amalgamation_dissolution_liquidation"
+    | "regulated_financial_entity_amendment"
+    | "commercial_contract"
+    | "unspecified"
+    | null;
+  as_of_date?: string | null;
+  amendment_facts?: AmendmentWorkbenchFacts | null;
+}
+
+export interface AmendmentStructuredGuidance {
+  batch_id: "B03";
+  slice_id: "B03-S2";
+  delta_package_id: string;
+  retrieval_mode_used: "lexical_only" | "lexical_plus_graph";
+  vector_enabled: false;
+  guardrail_verdict:
+    | "IN_SCOPE_ROUTINE_AMENDMENT"
+    | "FOREIGN_SIGNATORY_ORDER_2_2569_CL4_AND_CL5_TRIGGERED"
+    | "FOREIGN_SIGNATORY_ORDER_2_2569_CL4_ONLY"
+    | "PRE_CUTOVER_TRANSITIONAL_ORDER_1_2569_APPLIES"
+    | "MISSING_REQUIRED_FACTS_CLARIFY_FIRST"
+    | "INELIGIBLE_MANDATORY_REFUSAL"
+    | "HISTORICAL_RULE_WITHHELD_HELD_SOURCE"
+    | "OUT_OF_SCOPE_ROUTE_OUT"
+    | "REFUSE_EXECUTION_GUIDANCE_ONLY"
+    | "BLOCKED_PENDING_LEGAL_SIGN_OFF";
+  next_step: {
+    step_id: string;
+    title_th: string;
+    title_en: string;
+    summary_th: string;
+  };
+  authority_vs_filer_distinction: {
+    company_signing_authority_summary_th: string;
+    application_filer_rule_summary_th: string;
+  };
+  checklist: Array<{
+    step_id: string;
+    category: "LEGAL_REQUIREMENT" | "DBD_FILING_INSTRUCTION" | "OFFICIAL_FORM";
+    item_th: string;
+    row_id: string;
+    passage_id: string;
+    version_id: string;
+    official_url: string;
+  }>;
+  /** Strictly separated Binding Legal Authority (STATUTE and BINDING_REGISTRAR_RULE only). */
+  binding_legal_authority: FormationAuthorityGuidanceItem[];
+  /** Strictly separated DBD Procedural Guidance & Official Forms (PROCEDURAL_GUIDANCE and OFFICIAL_FORM only). */
+  dbd_procedural_guidance_and_forms: FormationAuthorityGuidanceItem[];
+  official_links: Array<{
+    row_id: string;
+    label: string;
+    authority_tier: FormationAuthorityGuidanceItem["authority_tier"];
+    url: string;
+    passage_id: string;
+    version_id: string;
+  }>;
+  guidance_only_boundary: {
+    can_submit_forms_to_dbd: false;
+    can_request_or_handle_credentials: false;
+    can_promise_registrar_approval: false;
+    notice_th: string;
+  };
+  held_blockers: Array<{
+    row_id: string;
+    reason_th: string;
+  }>;
+  effective_facts?: AmendmentWorkbenchFacts;
+  effective_requested_action?: AmendmentWorkbenchContext["requested_action"];
+  applied_fact_corrections?: Array<{
+    field: string;
+    previous_value: unknown;
+    updated_value: unknown;
+  }>;
+  triggered_conditional_requirements?: Array<{
+    code: string;
+    row_id: string;
+    reason: string;
+  }>;
+  gating_status: {
+    live_activation_enabled: boolean;
+    test_fixture_override_active: boolean;
+    admitted_row_count: number;
+    blocked_held_row_ids: string[];
+    blocked_out_of_scope_row_ids: string[];
+    blocked_unapproved_row_count: number;
+  };
+}
+
 export interface GroundedAnswer {
   release_id: string;
   knowledge_snapshot_at: string;
@@ -751,6 +967,7 @@ export interface GroundedAnswer {
   tax_foundation_trace?: Record<string, unknown>;
   llm_audit_trace?: Record<string, unknown>;
   formation_guidance?: FormationStructuredGuidance | null;
+  amendment_guidance?: AmendmentStructuredGuidance | null;
 }
 
 // ============================================================================
@@ -1151,6 +1368,8 @@ export interface QueryRequest {
   graph_backend_mode?: "graph_off" | "rc8_packaged_graph" | "live_neo4j_aura" | null;
   /** Batch 3 Slice 1 structured Thai private limited company formation context (optional; omitted on all B01-B02 tax queries). */
   formation_context?: FormationWorkbenchContext | null;
+  /** Batch 3 Slice 2 structured Thai private limited company amendments context (optional; omitted on all B01-B02 & B03-S1 queries). */
+  amendment_context?: AmendmentWorkbenchContext | null;
 }
 
 // ============================================================================

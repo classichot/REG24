@@ -53,6 +53,7 @@ import {
   evaluateSlice2ClauseTemporalEligibility,
 } from "./b02-slice2-delta-overlay";
 import { answerB03FormationWorkbenchQuery } from "./b03-slice1-formation-workbench";
+import { answerB03AmendmentWorkbenchQuery } from "./b03-slice2-amendments-workbench";
 import { loadSavedAnswerFromPostgres } from "./citation-postgres-store";
 import {
   orderSiblingPassages,
@@ -781,6 +782,46 @@ export async function queryKnowledge(
         channel: options?.channel,
         persistAnswerAtomically: options?.persistAnswerAtomically,
         predecessorGuidance,
+      }
+    );
+  }
+
+  // Batch 3 Slice 2: Route explicit Thai private limited company amendment workbench requests
+  // cleanly on a separate structured path (`amendment_context`), leaving B01-B02 and B03-S1
+  // 100% untouched. Fail-closed when B03 Slice 2 is OFF (`0` unapproved rows, `0` held rows).
+  const activeAmendmentCtx = effectiveReq.amendment_context ?? req.amendment_context ?? null;
+  if (activeAmendmentCtx) {
+    let predecessorAmendmentGuidance: GroundedAnswer["amendment_guidance"] | null = null;
+    const priorRevCandidate =
+      req.prior_saved_answer_revision?.trim() ||
+      [...(req.conversation_history || [])]
+        .reverse()
+        .find((t) => t.role === "assistant" && t.saved_answer_revision?.trim())
+        ?.saved_answer_revision?.trim() ||
+      null;
+    if (priorRevCandidate) {
+      const localLedger = getUnifiedCitationLedgerView(store);
+      const localPrev = localLedger.published_answers[priorRevCandidate];
+      if (localPrev?.grounded_answer_snapshot?.amendment_guidance) {
+        predecessorAmendmentGuidance = localPrev.grounded_answer_snapshot.amendment_guidance;
+      } else {
+        const pgPrev = await loadSavedAnswerFromPostgres(priorRevCandidate, actor).catch(() => null);
+        if (pgPrev?.found && pgPrev.answer?.grounded_answer_snapshot?.amendment_guidance) {
+          predecessorAmendmentGuidance = pgPrev.answer.grounded_answer_snapshot.amendment_guidance;
+        }
+      }
+    }
+    return answerB03AmendmentWorkbenchQuery(
+      store,
+      {
+        ...effectiveReq,
+        amendment_context: activeAmendmentCtx,
+      },
+      actor,
+      {
+        channel: options?.channel,
+        persistAnswerAtomically: options?.persistAnswerAtomically,
+        predecessorGuidance: predecessorAmendmentGuidance,
       }
     );
   }

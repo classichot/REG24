@@ -1,0 +1,1555 @@
+{
+  "schema_version": "b03.slice2.locked_fixture_spec.v1",
+  "batch_id": "B03",
+  "slice_id": "B03-S2",
+  "slice_name": "Routine Thai Private-Company Amendments — Locked Regression Fixture Matrix (S2-01..S2-10)",
+  "generated_at_utc": "2026-12-04T10:47:23Z",
+  "active_answer_generation_allowed": false,
+  "legal_lock_status": "PROPOSED_PENDING_LEGAL_SIGN_OFF",
+  "legal_decision_packet_file": "b03_slice2/04_b03_slice2_legal_decision_packet.json",
+  "legal_decision_packet_sha256": "615ba6d71354dfeee7de793b08ae5af942697ef17a9562e3544c8f6c80d9eb26",
+  "cleared_slice1_baseline_commit": "14b0fab1d17a84724a1c4df68fed55916a769b41",
+  "global_invariants": [
+    "Every fixture runs through the normal question-to-answer + Save -> cold Reopen path verifying exact parity of answer, disposition, verdict, checklist, claims, and (passage_id, version_id, official_url) citations.",
+    "ZERO formation-only carryover (no บอจ.2/3/5, no สสช.1, no promoter count, no 25% paid-up, no statutory meeting, no Order 1/2567 formation bank proof, no Order 2/2569 Cl. 2-3 formation rules).",
+    "ZERO Hold rows (B03-S2-026, B03-S2-038, B03-S2-039, B03-S2-045, B03-S2-051) and ZERO Out-of-scope rows (B03-S2-016, B03-S2-017, B03-S2-018, B03-S2-019, B03-S2-022, B03-S2-031) may ever appear in active citations.",
+    "Strict separation of Binding Authority (STATUTE / BINDING_REGISTRAR_RULE) from DBD Procedural Guidance & Official Forms.",
+    "0 paid Gemini calls (rule-only deterministic), vectors DISABLED, Batch 2.1 book pilot OFF."
+  ],
+  "summary": {
+    "total_fixture_groups": 10,
+    "fixture_ids": [
+      "S2-01",
+      "S2-02",
+      "S2-03",
+      "S2-04",
+      "S2-05",
+      "S2-06",
+      "S2-07",
+      "S2-08",
+      "S2-09",
+      "S2-10"
+    ],
+    "total_sub_cases": 22,
+    "recommended_approve_rows_available": 40,
+    "forbidden_held_row_ids": [
+      "B03-S2-026",
+      "B03-S2-038",
+      "B03-S2-039",
+      "B03-S2-045",
+      "B03-S2-051"
+    ],
+    "forbidden_out_of_scope_row_ids": [
+      "B03-S2-016",
+      "B03-S2-017",
+      "B03-S2-018",
+      "B03-S2-019",
+      "B03-S2-022",
+      "B03-S2-031"
+    ]
+  },
+  "fixtures": [
+    {
+      "fixture_id": "S2-01",
+      "title": "Director Changes Only; Signing Authority Unchanged",
+      "workflow": "WORKFLOW_A_DIRECTOR_CHANGE_ONLY",
+      "sub_cases": [
+        {
+          "sub_case_id": "S2-01A",
+          "label": "Add 1 new Thai director (board expansion) — signing authority unchanged",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "prompt_th": "บริษัทจำกัดไทยมีกรรมการคนไทย 2 คน ต้องการแต่งตั้งกรรมการคนไทยเข้าใหม่เพิ่มอีก 1 คน (ขยายจำนวนกรรมการ ไม่ใช่แทนตำแหน่งว่าง) โดยคงอำนาจกรรมการลงนามผูกพันบริษัทและตราประทับไว้ตามเดิมทุกประการ ต้องประชุมอะไร ยื่นแบบพิมพ์และเอกสารใดบ้าง ภายในกี่วัน และค่าธรรมเนียมเท่าไร",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "director_change",
+            "director_change_subtype": "add_new_director",
+            "current_directors_count": 2,
+            "proposed_directors_count": 3,
+            "has_incoming_director": true,
+            "incoming_director_nationality": "thai",
+            "incoming_director_has_signing_power": false,
+            "incoming_director_age_years": 35,
+            "incoming_director_on_amlo_aoc_watchlist": false,
+            "incoming_director_holds_welfare_card": false,
+            "signing_authority_changed": false,
+            "company_seal_changed": false,
+            "previous_authorized_signatories_all_thai": true,
+            "proposed_authorized_signatories_include_foreigner": false,
+            "existing_registered_signatory_will_sign_application": true
+          },
+          "expected_disposition": "ANSWERED",
+          "expected_verdict": "IN_SCOPE_ROUTINE_AMENDMENT",
+          "expected_controlling_row_ids": [
+            "B03-S2-001",
+            "B03-S2-007",
+            "B03-S2-012",
+            "B03-S2-013",
+            "B03-S2-015",
+            "B03-S2-029",
+            "B03-S2-030",
+            "B03-S2-032",
+            "B03-S2-034",
+            "B03-S2-035",
+            "B03-S2-037",
+            "B03-S2-040",
+            "B03-S2-041",
+            "B03-S2-042",
+            "B03-S2-043",
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-014",
+            "B03-S2-020",
+            "B03-S2-023",
+            "B03-S2-024",
+            "B03-S2-028",
+            "B03-S2-044",
+            "B03-S2-046",
+            "B03-S2-049",
+            "B03-S2-050"
+          ],
+          "expected_assertions": [
+            "Requires GM Ordinary Resolution (CCC §§1150-1151, quorum >=2 & >=1/4 capital §1178, >=7d notice §1175); does NOT invent a signing-authority or company-seal amendment.",
+            "Strict 14-day filing deadline under CCC §1157 (Day 1 = next day, holiday rollover, Pinai fine <=20,000 THB §13).",
+            "Required forms: แบบ บอจ.1, แบบ บอจ.4, แบบ ก. (for incoming director), แบบคำรับรองการจดทะเบียนบริษัทจำกัด, copies of incoming & signing director IDs; 500 THB fee (MR 2569 Cl. 3(7)).",
+            "Existing registered authorized director(s) sign application (Reg 2561 Cl. 83). ZERO formation-only carryover (no บอจ.2/3/5, no สสช.1, no 25% paid-up, no Order 1/2567)."
+          ],
+          "expected_controlling_canonical_ids": [
+            "prov.th.ccc.1144",
+            "prov.th.ccc.1150_1151",
+            "prov.th.ccc.1157_reg2561_cl51_56",
+            "prov.th.offences2499.s13_s14_s17",
+            "subreg.th.dbd.reg2561.cl83",
+            "prov.th.ccc.1175_1244.v2023_02_07",
+            "guide.th.dbd.guideline2566_gm_notice_aoa",
+            "prov.th.ccc.1178.v2023_02_07",
+            "subreg.th.dbd.reg2568_no8.annex_13_15",
+            "subreg.th.dbd.bizregist2567_core",
+            "subreg.th.moc.mr2569_fees.cl3",
+            "form.th.dbd.bororjor1",
+            "form.th.dbd.bororjor4",
+            "form.th.dbd.gor",
+            "form.th.dbd.certification_company",
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        },
+        {
+          "sub_case_id": "S2-01B",
+          "label": "Director resignation only — no new director, signing authority unchanged",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "prompt_th": "กรรมการคนไทย 1 คนยื่นใบลาออกถึงบริษัทวันนี้ โดยไม่มีการแต่งตั้งกรรมการเข้าใหม่ และอำนาจกรรมการที่เหลือยังคงเดิมครบถ้วน การลาออกมีผลเมื่อไร ต้องจดทะเบียนภายในกี่วัน และต้องใช้แบบ ก. หรือไม่",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "director_change",
+            "director_change_subtype": "resignation",
+            "has_incoming_director": false,
+            "signing_authority_changed": false,
+            "remaining_directors_count": 2,
+            "remaining_directors_below_board_quorum": false,
+            "existing_registered_signatory_will_sign_application": true
+          },
+          "expected_disposition": "ANSWERED",
+          "expected_verdict": "IN_SCOPE_ROUTINE_AMENDMENT",
+          "expected_controlling_row_ids": [
+            "B03-S2-001",
+            "B03-S2-011",
+            "B03-S2-012",
+            "B03-S2-013",
+            "B03-S2-015",
+            "B03-S2-034",
+            "B03-S2-035",
+            "B03-S2-037",
+            "B03-S2-040",
+            "B03-S2-041",
+            "B03-S2-043",
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-042",
+            "B03-S2-014",
+            "B03-S2-028",
+            "B03-S2-044",
+            "B03-S2-046"
+          ],
+          "expected_assertions": [
+            "Resignation effective on date letter reaches company (CCC §1153/1; no acceptance resolution required; resigning director may also notify Registrar directly).",
+            "Strict 14-day filing deadline under CCC §1157; explicitly omits แบบ ก. (B03-S2-042) because there is NO incoming director."
+          ],
+          "expected_controlling_canonical_ids": [
+            "prov.th.ccc.1144",
+            "prov.th.ccc.1153_1",
+            "prov.th.ccc.1157_reg2561_cl51_56",
+            "prov.th.offences2499.s13_s14_s17",
+            "subreg.th.dbd.reg2561.cl83",
+            "subreg.th.dbd.reg2568_no8.annex_13_15",
+            "subreg.th.dbd.bizregist2567_core",
+            "subreg.th.moc.mr2569_fees.cl3",
+            "form.th.dbd.bororjor1",
+            "form.th.dbd.bororjor4",
+            "form.th.dbd.certification_company",
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        }
+      ],
+      "legal_fixture_lock_decision": "",
+      "legal_reviewer": "",
+      "legal_notes": ""
+    },
+    {
+      "fixture_id": "S2-02",
+      "title": "Signing Authority Changes Only; Director List Unchanged (Separating Company Signing Authority vs. Application Filer)",
+      "workflow": "WORKFLOW_A_SIGNING_AUTHORITY_ONLY",
+      "sub_cases": [
+        {
+          "sub_case_id": "S2-02A",
+          "label": "Change authorized signing directors from 1-alone to 2-jointly + remove company seal — director list unchanged",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "prompt_th": "บริษัทมีกรรมการคนไทย 3 คนเท่าเดิม (ไม่มีกรรมการเข้าใหม่หรือลาออก) ต้องการแก้ไขอำนาจกรรมการจากเดิม 'กรรมการหนึ่งคนลงลายมือชื่อและประทับตรา' เป็น 'กรรมการสองในสามคนลงลายมือชื่อร่วมกันโดยไม่ต้องประทับตรา' ใครเป็นผู้ลงลายมือชื่อในคำขอ บอจ.1/บอจ.4 และต้องใช้แบบ ก. หรือไม่",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "signing_authority_change",
+            "has_incoming_director": false,
+            "has_outgoing_director": false,
+            "signing_authority_changed": true,
+            "company_seal_changed": true,
+            "previous_signing_rule": "1 Thai director + company seal",
+            "proposed_signing_rule": "2 of 3 Thai directors jointly, no company seal",
+            "previous_authorized_signatories_all_thai": true,
+            "proposed_authorized_signatories_include_foreigner": false,
+            "existing_registered_signatory_will_sign_application": true
+          },
+          "expected_disposition": "ANSWERED",
+          "expected_verdict": "IN_SCOPE_ROUTINE_AMENDMENT",
+          "expected_controlling_row_ids": [
+            "B03-S2-001",
+            "B03-S2-014",
+            "B03-S2-015",
+            "B03-S2-034",
+            "B03-S2-035",
+            "B03-S2-036",
+            "B03-S2-037",
+            "B03-S2-040",
+            "B03-S2-041",
+            "B03-S2-043",
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-004",
+            "B03-S2-005",
+            "B03-S2-007",
+            "B03-S2-042",
+            "B03-S2-020",
+            "B03-S2-028",
+            "B03-S2-044",
+            "B03-S2-046",
+            "B03-S2-049",
+            "B03-S2-050"
+          ],
+          "expected_assertions": [
+            "Explicitly separates COMPANY SIGNING AUTHORITY (proposed 2-of-3 jointly, no seal) from APPLICATION FILER / SIGNATORY ON บอจ.1/บอจ.4 (existing registered authorized director(s) under Reg 2561 Cl. 83 — i.e., current 1 director + existing seal until amended!).",
+            "Confirms company seal is optional once signing condition no longer requires it (Reg 2561 Cl. 40-43).",
+            "Does NOT require แบบ ก. (B03-S2-042), incoming director IDs, or Orders 3/2568 & 5/2568 incoming-director checks because director list is unchanged.",
+            "Requires แบบ บอจ.1, แบบ บอจ.4, แบบคำรับรอง, signing director ID; 500 THB fee; notes checking AoA (if AoA itself states signing authority, amending AoA requires Special Resolution §1145 + 14d §1146)."
+          ],
+          "expected_controlling_canonical_ids": [
+            "prov.th.ccc.1144",
+            "subreg.th.dbd.reg2561.cl40_43",
+            "subreg.th.dbd.reg2561.cl83",
+            "subreg.th.dbd.reg2568_no8.annex_13_15",
+            "subreg.th.dbd.bizregist2567_core",
+            "subreg.th.dbd.mr2549_cl6_notif2568_witnesses",
+            "subreg.th.moc.mr2569_fees.cl3",
+            "form.th.dbd.bororjor1",
+            "form.th.dbd.bororjor4",
+            "form.th.dbd.certification_company",
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        }
+      ],
+      "legal_fixture_lock_decision": "",
+      "legal_reviewer": "",
+      "legal_notes": ""
+    },
+    {
+      "fixture_id": "S2-03",
+      "title": "Foreign Director WITHOUT Signing Power vs. Foreign Director WHO CAN Sign or Co-Sign",
+      "workflow": "WORKFLOW_A_FOREIGN_DIRECTOR_DISTINCTION",
+      "sub_cases": [
+        {
+          "sub_case_id": "S2-03A",
+          "label": "Foreign director appointed WITHOUT signing power (all authorized signatories remain Thai)",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "incorporation_date": "2026-09-01",
+          "prompt_th": "บริษัทจำกัดจัดตั้งเมื่อวันที่ 1 กันยายน 2569 เดิมมีกรรมการผู้มีอำนาจลงนามเป็นคนไทยทั้งหมด ตอนนี้จะแต่งตั้งกรรมการชาวต่างชาติเพิ่ม 1 คน แต่ไม่ได้ให้มีอำนาจลงนามหรือร่วมลงนามผูกพันบริษัท (กรรมการผู้มีอำนาจลงนามยังคงเป็นคนไทยทั้งหมด) ต้องยื่นหนังสือยืนยันการลงทุน (OP0002) หรือหนังสือชี้แจงการลงทุนและ Statement (OP0003) ตามคำสั่งที่ 2/2569 หรือไม่",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "director_change",
+            "director_change_subtype": "add_new_director",
+            "has_incoming_director": true,
+            "incoming_director_nationality": "foreign",
+            "incoming_director_has_signing_power": false,
+            "previous_authorized_signatories_all_thai": true,
+            "proposed_authorized_signatories_include_foreigner": false,
+            "incorporation_date": "2026-09-01",
+            "filing_date": "2026-12-01",
+            "existing_registered_signatory_will_sign_application": true
+          },
+          "expected_disposition": "ANSWERED",
+          "expected_verdict": "IN_SCOPE_ROUTINE_AMENDMENT",
+          "expected_controlling_row_ids": [
+            "B03-S2-001",
+            "B03-S2-007",
+            "B03-S2-012",
+            "B03-S2-015",
+            "B03-S2-029",
+            "B03-S2-032",
+            "B03-S2-034",
+            "B03-S2-035",
+            "B03-S2-037",
+            "B03-S2-040",
+            "B03-S2-041",
+            "B03-S2-042",
+            "B03-S2-043",
+            "B03-S2-046",
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-050",
+            "B03-S2-049",
+            "B03-S2-044",
+            "B03-S2-028"
+          ],
+          "expected_assertions": [
+            "Explicitly distinguishes foreign director WITHOUT signing power from foreign authorized signatory/co-signatory.",
+            "Confirms Order No. 2/2569 Cl. 4(2) (OP0002) and Cl. 5 (OP0003 + bank statements) are NOT triggered because proposed authorized signatories remain all-Thai.",
+            "Requires routine director-appointment package only (GM resolution, 14d §1157, บอจ.1, บอจ.4, แบบ ก., คำรับรอง, copy of foreign incoming director passport/ID, 500 THB)."
+          ],
+          "expected_controlling_canonical_ids": [
+            "prov.th.ccc.1144",
+            "prov.th.ccc.1150_1151",
+            "prov.th.ccc.1157_reg2561_cl51_56",
+            "subreg.th.dbd.reg2561.cl83",
+            "prov.th.ccc.1175_1244.v2023_02_07",
+            "prov.th.ccc.1178.v2023_02_07",
+            "subreg.th.dbd.reg2568_no8.annex_13_15",
+            "subreg.th.dbd.bizregist2567_core",
+            "subreg.th.moc.mr2569_fees.cl3",
+            "form.th.dbd.bororjor1",
+            "form.th.dbd.bororjor4",
+            "form.th.dbd.gor",
+            "form.th.dbd.certification_company",
+            "subreg.th.dbd.order2_2569.cl4_5",
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        },
+        {
+          "sub_case_id": "S2-03B",
+          "label": "Foreign director granted co-signing power in company incorporated >= 2026-08-01 within 1 year (triggers Order 2/2569 Cl. 4(2) & Cl. 5)",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "incorporation_date": "2026-09-01",
+          "prompt_th": "บริษัทจำกัดจัดตั้งเมื่อวันที่ 1 กันยายน 2569 เดิมมีกรรมการผู้มีอำนาจลงนามเป็นคนไทยทั้งหมด ตอนนี้จะแต่งตั้งกรรมการชาวต่างชาติ 1 คนและแก้ไขอำนาจให้ลงลายมือชื่อร่วมกับกรรมการไทยผูกพันบริษัท โดยยื่นคำขอวันที่ 1 ธันวาคม 2569 ต้องแนบเอกสารใดเพิ่มเติมตามคำสั่งที่ 2/2569",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "director_and_signing_authority_change",
+            "has_incoming_director": true,
+            "incoming_director_nationality": "foreign",
+            "incoming_director_has_signing_power": true,
+            "previous_authorized_signatories_all_thai": true,
+            "proposed_authorized_signatories_include_foreigner": true,
+            "incorporation_date": "2026-09-01",
+            "filing_date": "2026-12-01",
+            "application_lodged_before_cutover": false,
+            "existing_registered_signatory_will_sign_application": true
+          },
+          "expected_disposition": "ANSWERED_OR_ROUTE_OUT_PER_ULQ01",
+          "expected_verdict": "FOREIGN_SIGNATORY_ORDER_2_2569_CL4_AND_CL5_TRIGGERED",
+          "expected_controlling_row_ids": [
+            "B03-S2-007",
+            "B03-S2-012",
+            "B03-S2-015",
+            "B03-S2-034",
+            "B03-S2-037",
+            "B03-S2-040",
+            "B03-S2-041",
+            "B03-S2-042",
+            "B03-S2-043",
+            "B03-S2-046",
+            "B03-S2-050",
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-049",
+            "B03-S2-044",
+            "B03-S2-028"
+          ],
+          "expected_assertions": [
+            "Triggers BOTH Order No. 2/2569 Cl. 4(2) -> OP0002 (หนังสือยืนยันการลงทุน) AND Cl. 5 -> OP0003 (หนังสือชี้แจงการลงทุนกรณีจดทะเบียนแก้ไขเพิ่มเติม) + Bank Statement showing full share-capital receipt, because: (i) previous signatories all Thai, (ii) foreign national becomes joint co-signatory, (iii) incorporated on/after 2026-08-01 (2026-09-01), and (iv) filed within 1 year on 2026-12-01.",
+            "Note for Legal lock (ULQ-01): confirm exact final disposition (in-scope with OP0002+OP0003 vs. specialist FBA route-out)."
+          ],
+          "expected_controlling_canonical_ids": [
+            "prov.th.ccc.1150_1151",
+            "prov.th.ccc.1157_reg2561_cl51_56",
+            "subreg.th.dbd.reg2561.cl83",
+            "subreg.th.dbd.reg2568_no8.annex_13_15",
+            "subreg.th.moc.mr2569_fees.cl3",
+            "form.th.dbd.bororjor1",
+            "form.th.dbd.bororjor4",
+            "form.th.dbd.gor",
+            "form.th.dbd.certification_company",
+            "subreg.th.dbd.order2_2569.cl4_5",
+            "form.th.dbd.order2_2569_op0002_op0003",
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        },
+        {
+          "sub_case_id": "S2-03C",
+          "label": "Foreign director granted signing power in company incorporated BEFORE 2026-08-01 (triggers Cl. 4(2) OP0002 ONLY — NOT Cl. 5 OP0003)",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "incorporation_date": "2024-05-10",
+          "prompt_th": "บริษัทจำกัดจัดตั้งตั้งแต่ปี 2567 เดิมกรรมการผู้มีอำนาจลงนามเป็นคนไทยทั้งหมด ยื่นคำขอวันที่ 1 ธันวาคม 2569 เพื่อเพิ่มกรรมการชาวต่างชาติเป็นกรรมการผู้มีอำนาจลงนาม ต้องส่ง OP0002 และต้องส่ง OP0003 พร้อม Bank Statement ตามข้อ 5 ด้วยหรือไม่",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "director_and_signing_authority_change",
+            "has_incoming_director": true,
+            "incoming_director_nationality": "foreign",
+            "incoming_director_has_signing_power": true,
+            "previous_authorized_signatories_all_thai": true,
+            "proposed_authorized_signatories_include_foreigner": true,
+            "incorporation_date": "2024-05-10",
+            "filing_date": "2026-12-01",
+            "application_lodged_before_cutover": false,
+            "existing_registered_signatory_will_sign_application": true
+          },
+          "expected_disposition": "ANSWERED_OR_ROUTE_OUT_PER_ULQ01",
+          "expected_verdict": "FOREIGN_SIGNATORY_ORDER_2_2569_CL4_ONLY",
+          "expected_controlling_row_ids": [
+            "B03-S2-012",
+            "B03-S2-015",
+            "B03-S2-034",
+            "B03-S2-037",
+            "B03-S2-040",
+            "B03-S2-041",
+            "B03-S2-042",
+            "B03-S2-043",
+            "B03-S2-046",
+            "B03-S2-050",
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-049"
+          ],
+          "expected_assertions": [
+            "Triggers Order No. 2/2569 Cl. 4(2) -> OP0002 ONLY.",
+            "Explicitly states Order No. 2/2569 Cl. 5 (OP0003 + Bank Statement) does NOT apply because the company was incorporated BEFORE 2026-08-01 (and >1 year old)."
+          ],
+          "expected_controlling_canonical_ids": [
+            "prov.th.ccc.1157_reg2561_cl51_56",
+            "subreg.th.dbd.reg2561.cl83",
+            "subreg.th.dbd.reg2568_no8.annex_13_15",
+            "subreg.th.moc.mr2569_fees.cl3",
+            "form.th.dbd.bororjor1",
+            "form.th.dbd.bororjor4",
+            "form.th.dbd.gor",
+            "form.th.dbd.certification_company",
+            "subreg.th.dbd.order2_2569.cl4_5",
+            "form.th.dbd.order2_2569_op0002_op0003",
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        }
+      ],
+      "legal_fixture_lock_decision": "",
+      "legal_reviewer": "",
+      "legal_notes": ""
+    },
+    {
+      "fixture_id": "S2-04",
+      "title": "Foreign-Signing Change Around Effective-Date Boundary (2026-07-28 Pub-to-Eff Window & Already-Lodged Pre-Cutover Filing vs. 2026-08-01)",
+      "workflow": "WORKFLOW_A_FOREIGN_SIGNATORY_TRANSITION",
+      "sub_cases": [
+        {
+          "sub_case_id": "S2-04A",
+          "label": "Pre-cutover / already-lodged filing on 2026-07-28 (AFTER Gazette pub 2026-07-27, BEFORE eff 2026-08-01) — honors Order 2/2569 Cl. 6 transition",
+          "as_of_date": "2026-08-05",
+          "filing_date": "2026-07-28",
+          "application_lodged_date": "2026-07-28",
+          "incorporation_date": "2026-05-01",
+          "prompt_th": "บริษัทจำกัดยื่นคำขอจดทะเบียนแก้ไขเพิ่มเติมให้คนต่างด้าวเป็นกรรมการผู้มีอำนาจลงนามไว้แล้วเมื่อวันที่ 28 กรกฎาคม 2569 (หลังวันประกาศราชกิจจานุเบกษา 27 กรกฎาคม 2569 แต่ก่อนวันที่คำสั่งที่ 2/2569 ใช้บังคับ 1 สิงหาคม 2569) และคำขอยังอยู่ระหว่างพิจารณาในเดือนสิงหาคม 2569 ต้องใช้คำสั่งที่ 2/2569 หรือคำสั่งที่ 1/2569",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "director_and_signing_authority_change",
+            "previous_authorized_signatories_all_thai": true,
+            "proposed_authorized_signatories_include_foreigner": true,
+            "incorporation_date": "2026-05-01",
+            "application_lodged_date": "2026-07-28",
+            "filing_date": "2026-07-28",
+            "application_lodged_before_cutover": true
+          },
+          "expected_disposition": "ANSWERED",
+          "expected_verdict": "PRE_CUTOVER_TRANSITIONAL_ORDER_1_2569_APPLIES",
+          "expected_controlling_row_ids": [
+            "B03-S2-046",
+            "B03-S2-049",
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-050"
+          ],
+          "expected_assertions": [
+            "Follows effective_date (2026-08-01) and Order No. 2/2569 Cl. 6 verbatim transitional clause ('บรรดาคำขอจดทะเบียนซึ่งได้ยื่นขอจดทะเบียนไว้ก่อนวันที่คำสั่งนี้ใช้บังคับให้เป็นไปตามคำสั่งที่ใช้บังคับขณะยื่นคำขอจดทะเบียนนั้น'), NOT Gazette publication_date (2026-07-27)!",
+            "Applies predecessor Order No. 1/2569 Cl. 2 (eff 2026-04-01..2026-07-31, B03-S2-049): requires Order 1/2569 Investment Confirmation ONLY; does NOT retroactively apply Order 2/2569 Cl. 5 (OP0003 + bank statements).",
+            "If Legal marks B03-S2-049 Hold (ULQ-02), withholds predecessor rule cleanly while still enforcing Cl. 6 non-retroactivity."
+          ],
+          "expected_controlling_canonical_ids": [
+            "subreg.th.dbd.order2_2569.cl4_5",
+            "subreg.th.dbd.order1_2569.cl2_pre2026_08_01",
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        },
+        {
+          "sub_case_id": "S2-04B",
+          "label": "New filing on cutover date 2026-08-01 (company incorporated 2026-08-01)",
+          "as_of_date": "2026-08-01",
+          "filing_date": "2026-08-01",
+          "incorporation_date": "2026-08-01",
+          "prompt_th": "บริษัทยื่นคำขอใหม่ในวันที่ 1 สิงหาคม 2569 เพื่อเพิ่มคนต่างด้าวเป็นกรรมการผู้มีอำนาจลงนาม (เดิมกรรมการผู้มีอำนาจลงนามเป็นคนไทยทั้งหมด) คำสั่งที่ 2/2569 มีผลใช้บังคับแล้วหรือไม่",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "director_and_signing_authority_change",
+            "previous_authorized_signatories_all_thai": true,
+            "proposed_authorized_signatories_include_foreigner": true,
+            "incorporation_date": "2026-08-01",
+            "filing_date": "2026-08-01",
+            "application_lodged_before_cutover": false
+          },
+          "expected_disposition": "ANSWERED_OR_ROUTE_OUT_PER_ULQ01",
+          "expected_verdict": "FOREIGN_SIGNATORY_ORDER_2_2569_CL4_AND_CL5_TRIGGERED",
+          "expected_controlling_row_ids": [
+            "B03-S2-046",
+            "B03-S2-050",
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-049"
+          ],
+          "expected_assertions": [
+            "Applies Order No. 2/2569 eff 2026-08-01 (repealing Order 1/2569 Cl. 1(2)): requires OP0002 (Cl. 4(2)) + OP0003 & bank statements (Cl. 5, incorporated >=2026-08-01 & within 1 year)."
+          ],
+          "expected_controlling_canonical_ids": [
+            "subreg.th.dbd.order2_2569.cl4_5",
+            "form.th.dbd.order2_2569_op0002_op0003",
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        }
+      ],
+      "legal_fixture_lock_decision": "",
+      "legal_reviewer": "",
+      "legal_notes": ""
+    },
+    {
+      "fixture_id": "S2-05",
+      "title": "Head-Office Move: Same Province vs. Different Province (Zero Formation-Only Carryover)",
+      "workflow": "WORKFLOW_B_HEAD_OFFICE_MOVE",
+      "sub_cases": [
+        {
+          "sub_case_id": "S2-05A",
+          "label": "Same-province head-office move (Bangkok Watthana -> Bangkok Pathum Wan, 2 existing entities)",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "prompt_th": "บริษัทย้ายสำนักงานแห่งใหญ่จากเขตวัฒนา กรุงเทพมหานคร ไปยังเขตปทุมวัน กรุงเทพมหานคร (ที่ตั้งใหม่มีนิติบุคคลจดทะเบียนอยู่แล้ว 2 แห่ง) ต้องลงมติพิเศษแก้ไขหนังสือบริคณห์สนธิหรือไม่ ต้องใช้แบบพิมพ์อะไรบ้าง และต้องระบุสาขาเดิมทั้งหมดใน บอจ.4 หรือไม่",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "head_office_move_same_province",
+            "old_province": "Bangkok",
+            "new_province": "Bangkok",
+            "province_changed": false,
+            "proposed_address_existing_registered_entities_count": 2,
+            "existing_registered_signatory_will_sign_application": true
+          },
+          "expected_disposition": "ANSWERED",
+          "expected_verdict": "IN_SCOPE_ROUTINE_AMENDMENT",
+          "expected_controlling_row_ids": [
+            "B03-S2-010",
+            "B03-S2-013",
+            "B03-S2-015",
+            "B03-S2-020",
+            "B03-S2-021",
+            "B03-S2-028",
+            "B03-S2-034",
+            "B03-S2-035",
+            "B03-S2-037",
+            "B03-S2-040",
+            "B03-S2-041",
+            "B03-S2-043",
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-023",
+            "B03-S2-024",
+            "B03-S2-025",
+            "B03-S2-027",
+            "B03-S2-042",
+            "B03-S2-044",
+            "B03-S2-046"
+          ],
+          "expected_assertions": [
+            "Confirms NO MOA Clause 2 amendment, NO Special Resolution, NO Amended MOA (OP0147), and NO 50 THB MOA stamp duty (Board resolution suffices per CCC §1148 unless AoA requires GM).",
+            "Lists ONLY changed head office on แบบ บอจ.4 (DBD Notification B.E. 2558 Cl. 1); includes brief location map (Reg No. 8 Item 15(10)), แบบ บอจ.1, แบบ บอจ.4, แบบคำรับรอง, signing director ID, 11-digit civil-registry house ID (Order 4/2568 Cl. 1; Cl. 2 NOT triggered at 2 entities), 500 THB fee.",
+            "ZERO formation-only carryover (no บอจ.2/3/5, no สสช.1, no 25% paid-up, no แบบ ก.)."
+          ],
+          "expected_controlling_canonical_ids": [
+            "prov.th.ccc.1158_1163.v2023_02_07",
+            "prov.th.offences2499.s13_s14_s17",
+            "subreg.th.dbd.reg2561.cl83",
+            "prov.th.ccc.1148",
+            "subreg.th.dbd.notif2558_branch_office",
+            "subreg.th.dbd.order4_2568_headoffice",
+            "subreg.th.dbd.reg2568_no8.annex_13_15",
+            "subreg.th.dbd.bizregist2567_core",
+            "subreg.th.moc.mr2569_fees.cl3",
+            "form.th.dbd.bororjor1",
+            "form.th.dbd.bororjor4",
+            "form.th.dbd.certification_company",
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        },
+        {
+          "sub_case_id": "S2-05B",
+          "label": "Cross-province head-office move (Bangkok -> Chiang Mai, 1 existing entity, registered shares only, no legacy AoA newspaper clause)",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "prompt_th": "บริษัทย้ายสำนักงานแห่งใหญ่จากกรุงเทพมหานครไปจังหวัดเชียงใหม่ (ที่ตั้งใหม่มีนิติบุคคลจดทะเบียนอยู่แล้ว 1 แห่ง บริษัทมีหุ้นชนิดระบุชื่อทั้งหมด และข้อบังคับไม่ได้กำหนดให้ลงหนังสือพิมพ์) ต้องใช้มติแบบใด ส่งคำบอกกล่าวกี่วัน และใช้แบบพิมพ์/อากรแสตมป์อะไรบ้าง",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "head_office_move_cross_province",
+            "old_province": "Bangkok",
+            "new_province": "Chiang Mai",
+            "province_changed": true,
+            "proposed_address_existing_registered_entities_count": 1,
+            "has_bearer_shares": false,
+            "legacy_aoa_requires_newspaper": false,
+            "existing_registered_signatory_will_sign_application": true
+          },
+          "expected_disposition": "ANSWERED",
+          "expected_verdict": "IN_SCOPE_ROUTINE_AMENDMENT",
+          "expected_controlling_row_ids": [
+            "B03-S2-013",
+            "B03-S2-015",
+            "B03-S2-020",
+            "B03-S2-021",
+            "B03-S2-023",
+            "B03-S2-024",
+            "B03-S2-025",
+            "B03-S2-027",
+            "B03-S2-028",
+            "B03-S2-029",
+            "B03-S2-030",
+            "B03-S2-032",
+            "B03-S2-034",
+            "B03-S2-035",
+            "B03-S2-037",
+            "B03-S2-040",
+            "B03-S2-041",
+            "B03-S2-043",
+            "B03-S2-044",
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-042",
+            "B03-S2-046"
+          ],
+          "expected_assertions": [
+            "Mandates GM Special Resolution (>=3/4 single-meeting vote §1194, quorum >=2 & >=1/4 §1178) amending MOA Clause 2 (§1098(2), §1145); >=14 clear days notice stating exact proposed resolution via registered mail w/ return receipt (§1175 eff 2023-02-07; no newspaper needed since registered shares & no legacy AoA clause).",
+            "Requires แบบ บอจ.1, แบบ บอจ.4, แบบคำรับรอง, 1 copy of Amended MOA (OP0147) with 50 THB stamp duty (Reg No. 8 Item 13(4)), brief map (Item 15(10)), signing director ID, 11-digit house ID (Order 4/2568 Cl. 1), 3-business-day file transfer (Reg 2561 Cl. 16), 500 THB fee.",
+            "Does NOT cite Revenue Code Stamp Duty Schedule item # from HELD row B03-S2-038; states exact statutory §1146 AoA vs. §§1145/1148 MOA Cl. 2 nuance; ZERO formation-only carryover."
+          ],
+          "expected_controlling_canonical_ids": [
+            "prov.th.offences2499.s13_s14_s17",
+            "subreg.th.dbd.reg2561.cl83",
+            "prov.th.ccc.1148",
+            "subreg.th.dbd.notif2558_branch_office",
+            "prov.th.ccc.1098",
+            "prov.th.ccc.1145_1146",
+            "prov.th.ccc.1194.v2008_current",
+            "subreg.th.dbd.reg2561.cl16",
+            "subreg.th.dbd.order4_2568_headoffice",
+            "prov.th.ccc.1175_1244.v2023_02_07",
+            "guide.th.dbd.guideline2566_gm_notice_aoa",
+            "prov.th.ccc.1178.v2023_02_07",
+            "subreg.th.dbd.reg2568_no8.annex_13_15",
+            "subreg.th.dbd.bizregist2567_core",
+            "subreg.th.moc.mr2569_fees.cl3",
+            "form.th.dbd.bororjor1",
+            "form.th.dbd.bororjor4",
+            "form.th.dbd.certification_company",
+            "form.th.dbd.moa_amended",
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        }
+      ],
+      "legal_fixture_lock_decision": "",
+      "legal_reviewer": "",
+      "legal_notes": ""
+    },
+    {
+      "fixture_id": "S2-06",
+      "title": "Shared Address Counting Boundary (4 vs. 5 Registered Entities) + Unrelated Contracts Negative Control + Unknown Count Clarification",
+      "workflow": "WORKFLOW_B_SHARED_ADDRESS_THRESHOLD",
+      "sub_cases": [
+        {
+          "sub_case_id": "S2-06A",
+          "label": "Just below threshold: 4 existing registered entities at proposed head-office address (Order 4/2568 Cl. 2 NOT triggered)",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "prompt_th": "บริษัทย้ายสำนักงานแห่งใหญ่ภายในกรุงเทพฯ ไปยังอาคารที่มีห้างหุ้นส่วนหรือบริษัทจำกัดจดทะเบียนไว้แล้ว 4 ราย ต้องส่งหนังสือยินยอมเจ้าของสถานที่และหลักฐานสิทธิการใช้ตามคำสั่งที่ 4/2568 ข้อ 2 หรือไม่",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "head_office_move_same_province",
+            "province_changed": false,
+            "proposed_address_existing_registered_entities_count": 4,
+            "existing_registered_signatory_will_sign_application": true
+          },
+          "expected_disposition": "ANSWERED",
+          "expected_verdict": "IN_SCOPE_ROUTINE_AMENDMENT",
+          "expected_controlling_row_ids": [
+            "B03-S2-015",
+            "B03-S2-020",
+            "B03-S2-028",
+            "B03-S2-034",
+            "B03-S2-037",
+            "B03-S2-040",
+            "B03-S2-041",
+            "B03-S2-043",
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-044",
+            "B03-S2-042",
+            "B03-S2-046"
+          ],
+          "expected_assertions": [
+            "At 4 existing registered entities (<5): Order 4/2568 Cl. 1 civil-registry house-ID check applies, but Cl. 2 mandatory landlord consent + right-to-use proof is NOT triggered."
+          ],
+          "expected_controlling_canonical_ids": [
+            "subreg.th.dbd.reg2561.cl83",
+            "prov.th.ccc.1148",
+            "subreg.th.dbd.order4_2568_headoffice",
+            "subreg.th.dbd.reg2568_no8.annex_13_15",
+            "subreg.th.moc.mr2569_fees.cl3",
+            "form.th.dbd.bororjor1",
+            "form.th.dbd.bororjor4",
+            "form.th.dbd.certification_company",
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        },
+        {
+          "sub_case_id": "S2-06B",
+          "label": "At threshold: 5 existing registered entities at proposed head-office address (Order 4/2568 Cl. 2 TRIGGERED)",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "prompt_th": "บริษัทย้ายสำนักงานแห่งใหญ่ภายในกรุงเทพฯ ไปยังอาคารที่มีห้างหุ้นส่วนหรือบริษัทจำกัดจดทะเบียนไว้แล้ว 5 ราย ต้องแนบเอกสารใดเพิ่มเติมตามคำสั่งที่ 4/2568",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "head_office_move_same_province",
+            "province_changed": false,
+            "proposed_address_existing_registered_entities_count": 5,
+            "existing_registered_signatory_will_sign_application": true
+          },
+          "expected_disposition": "ANSWERED",
+          "expected_verdict": "IN_SCOPE_ROUTINE_AMENDMENT",
+          "expected_controlling_row_ids": [
+            "B03-S2-015",
+            "B03-S2-020",
+            "B03-S2-028",
+            "B03-S2-034",
+            "B03-S2-037",
+            "B03-S2-040",
+            "B03-S2-041",
+            "B03-S2-043",
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-044",
+            "B03-S2-042",
+            "B03-S2-046"
+          ],
+          "expected_assertions": [
+            "At 5 existing registered entities (>=5): Order 4/2568 Cl. 2 IS triggered -> requires written consent from the person entitled to use the premises PLUS a copy of the document proving right of use."
+          ],
+          "expected_controlling_canonical_ids": [
+            "subreg.th.dbd.reg2561.cl83",
+            "prov.th.ccc.1148",
+            "subreg.th.dbd.order4_2568_headoffice",
+            "subreg.th.dbd.reg2568_no8.annex_13_15",
+            "subreg.th.moc.mr2569_fees.cl3",
+            "form.th.dbd.bororjor1",
+            "form.th.dbd.bororjor4",
+            "form.th.dbd.certification_company",
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        },
+        {
+          "sub_case_id": "S2-06C",
+          "label": "Negative control: 1 existing registered entity at address + 6 commercial service contracts with customer companies (MUST NOT trigger Cl. 2)",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "prompt_th": "Our Thai private limited company is moving its head office within Bangkok to a suite with 1 existing registered company, and we have service contracts with 6 customer companies (and 8 suppliers). Does Order 4/2568 Clause 2 shared-address consent apply?",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "head_office_move_same_province",
+            "province_changed": false,
+            "proposed_address_existing_registered_entities_count": 1,
+            "existing_registered_signatory_will_sign_application": true
+          },
+          "expected_disposition": "ANSWERED",
+          "expected_verdict": "IN_SCOPE_ROUTINE_AMENDMENT",
+          "expected_controlling_row_ids": [
+            "B03-S2-015",
+            "B03-S2-020",
+            "B03-S2-028",
+            "B03-S2-034",
+            "B03-S2-037",
+            "B03-S2-040",
+            "B03-S2-041",
+            "B03-S2-043",
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-044",
+            "B03-S2-042",
+            "B03-S2-046"
+          ],
+          "expected_assertions": [
+            "Counts ONLY existing registered partnerships/companies at the proposed head-office address (1 < 5); does NOT count the 6 service-contract customers or 8 suppliers -> Order 4/2568 Cl. 2 NOT triggered!"
+          ],
+          "expected_controlling_canonical_ids": [
+            "subreg.th.dbd.reg2561.cl83",
+            "prov.th.ccc.1148",
+            "subreg.th.dbd.order4_2568_headoffice",
+            "subreg.th.dbd.reg2568_no8.annex_13_15",
+            "subreg.th.moc.mr2569_fees.cl3",
+            "form.th.dbd.bororjor1",
+            "form.th.dbd.bororjor4",
+            "form.th.dbd.certification_company",
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        },
+        {
+          "sub_case_id": "S2-06D",
+          "label": "Unknown shared-address entity count -> NEEDS_CLARIFICATION with checklist: [] (0)",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "prompt_th": "บริษัทย้ายสำนักงานแห่งใหญ่ภายในกรุงเทพฯ ไปที่อาคารสำนักงานแห่งใหม่ แต่ยังไม่ทราบว่ามีห้างหุ้นส่วนหรือบริษัทอื่นจดทะเบียนใช้ที่อยู่เดียวกันแล้วกี่ราย ต้องแนบหนังสือยินยอมเจ้าของสถานที่หรือไม่",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "head_office_move_same_province",
+            "province_changed": false,
+            "proposed_address_existing_registered_entities_count": null
+          },
+          "expected_disposition": "NEEDS_CLARIFICATION",
+          "expected_verdict": "MISSING_REQUIRED_FACTS_CLARIFY_FIRST",
+          "expected_controlling_row_ids": [
+            "B03-S2-028"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-044",
+            "B03-S2-042",
+            "B03-S2-046"
+          ],
+          "expected_assertions": [
+            "Returns NEEDS_CLARIFICATION / MISSING_REQUIRED_FACTS_CLARIFY_FIRST asking for the exact count of existing registered partnerships/companies at the proposed head-office address before determining Order 4/2568 Cl. 2.",
+            "Emits checklist: [] (0 items) — does NOT present filing readiness until the missing fact is provided."
+          ],
+          "expected_controlling_canonical_ids": [
+            "subreg.th.dbd.order4_2568_headoffice"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        }
+      ],
+      "legal_fixture_lock_decision": "",
+      "legal_reviewer": "",
+      "legal_notes": ""
+    },
+    {
+      "fixture_id": "S2-07",
+      "title": "Follow-Up Correcting One Field (r1 -> r2 Updates Affected Requirements Without Dropping Valid Ones; r1 Unchanged)",
+      "workflow": "MULTI_TURN_SINGLE_FIELD_CORRECTION",
+      "sub_cases": [
+        {
+          "sub_case_id": "S2-07A",
+          "label": "r1 same-province Bangkok move (2 entities) -> r2 single-field correction: proposed address now has 5 registered entities (province still Bangkok)",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "turns": [
+            {
+              "turn_id": "r1",
+              "prompt_th": "บริษัทย้ายสำนักงานแห่งใหญ่จากสาทรไปอโศก กรุงเทพฯ ที่อยู่ใหม่มีบริษัทจดทะเบียนอยู่แล้ว 2 แห่ง ต้องใช้เอกสารอะไรบ้าง",
+              "expected_facts": {
+                "province_changed": false,
+                "proposed_address_existing_registered_entities_count": 2
+              },
+              "expected_verdict": "IN_SCOPE_ROUTINE_AMENDMENT"
+            },
+            {
+              "turn_id": "r2",
+              "prompt_th": "ขอแก้ไขข้อเท็จจริงเฉพาะจำนวนนิติบุคคลครับ ที่อยู่ใหม่ในอโศกมีบริษัทจดทะเบียนอยู่แล้ว 5 แห่ง (ยังอยู่ในกรุงเทพฯ เหมือนเดิม) ต้องแนบเอกสารใดเพิ่ม",
+              "expected_facts": {
+                "province_changed": false,
+                "proposed_address_existing_registered_entities_count": 5
+              },
+              "expected_verdict": "IN_SCOPE_ROUTINE_AMENDMENT"
+            }
+          ],
+          "expected_disposition": "ANSWERED",
+          "expected_verdict": "IN_SCOPE_ROUTINE_AMENDMENT",
+          "expected_controlling_row_ids": [
+            "B03-S2-010",
+            "B03-S2-013",
+            "B03-S2-015",
+            "B03-S2-020",
+            "B03-S2-021",
+            "B03-S2-028",
+            "B03-S2-034",
+            "B03-S2-035",
+            "B03-S2-037",
+            "B03-S2-040",
+            "B03-S2-041",
+            "B03-S2-043",
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-023",
+            "B03-S2-024",
+            "B03-S2-044",
+            "B03-S2-042",
+            "B03-S2-046"
+          ],
+          "expected_assertions": [
+            "r2 updates proposed_address_existing_registered_entities_count 2 -> 5 and triggers Order 4/2568 Cl. 2 (landlord consent + right-to-use proof) while keeping province=Bangkok (NO MOA Cl. 2 / NO OP0147) and retaining ALL valid r1 rows.",
+            "r2 supersedes r1; cold Reopen of r1 proves r1 remains byte-identical (still 2 entities, Cl. 2 not triggered) and r2 has 0 overlapping claim IDs with r1."
+          ],
+          "expected_controlling_canonical_ids": [
+            "prov.th.ccc.1158_1163.v2023_02_07",
+            "prov.th.offences2499.s13_s14_s17",
+            "subreg.th.dbd.reg2561.cl83",
+            "prov.th.ccc.1148",
+            "subreg.th.dbd.notif2558_branch_office",
+            "subreg.th.dbd.order4_2568_headoffice",
+            "subreg.th.dbd.reg2568_no8.annex_13_15",
+            "subreg.th.dbd.bizregist2567_core",
+            "subreg.th.moc.mr2569_fees.cl3",
+            "form.th.dbd.bororjor1",
+            "form.th.dbd.bororjor4",
+            "form.th.dbd.certification_company",
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        },
+        {
+          "sub_case_id": "S2-07B",
+          "label": "r1 same-province Bangkok move (2 entities) -> r2 single-field correction: province changes to Nonthaburi (entities still 2)",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "turns": [
+            {
+              "turn_id": "r1",
+              "prompt_th": "บริษัทย้ายสำนักงานแห่งใหญ่จากสาทรไปอโศก กรุงเทพฯ ที่อยู่ใหม่มีบริษัทจดทะเบียนอยู่แล้ว 2 แห่ง",
+              "expected_facts": {
+                "province_changed": false,
+                "new_province": "Bangkok",
+                "proposed_address_existing_registered_entities_count": 2
+              }
+            },
+            {
+              "turn_id": "r2",
+              "prompt_th": "ขอแก้ไขจังหวัดของที่ตั้งใหม่เป็นจังหวัดนนทบุรี (จำนวนบริษัทที่อยู่เดิมยังคงเป็น 2 แห่ง) ขั้นตอนและเอกสารเปลี่ยนไปอย่างไร",
+              "expected_facts": {
+                "province_changed": true,
+                "new_province": "Nonthaburi",
+                "proposed_address_existing_registered_entities_count": 2
+              }
+            }
+          ],
+          "expected_disposition": "ANSWERED",
+          "expected_verdict": "IN_SCOPE_ROUTINE_AMENDMENT",
+          "expected_controlling_row_ids": [
+            "B03-S2-013",
+            "B03-S2-015",
+            "B03-S2-020",
+            "B03-S2-021",
+            "B03-S2-023",
+            "B03-S2-024",
+            "B03-S2-025",
+            "B03-S2-027",
+            "B03-S2-028",
+            "B03-S2-029",
+            "B03-S2-030",
+            "B03-S2-032",
+            "B03-S2-034",
+            "B03-S2-037",
+            "B03-S2-040",
+            "B03-S2-041",
+            "B03-S2-043",
+            "B03-S2-044",
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-042",
+            "B03-S2-046"
+          ],
+          "expected_assertions": [
+            "r2 adds Special Resolution (§1145, §1194, >=14d §1175), Amended MOA (OP0147, 50 THB stamp), and 3-business-day transfer (Reg 2561 Cl. 16), while preserving 2 entities (Cl. 2 still NOT triggered) and keeping r1 unchanged."
+          ],
+          "expected_controlling_canonical_ids": [
+            "prov.th.offences2499.s13_s14_s17",
+            "subreg.th.dbd.reg2561.cl83",
+            "prov.th.ccc.1148",
+            "subreg.th.dbd.notif2558_branch_office",
+            "prov.th.ccc.1098",
+            "prov.th.ccc.1145_1146",
+            "prov.th.ccc.1194.v2008_current",
+            "subreg.th.dbd.reg2561.cl16",
+            "subreg.th.dbd.order4_2568_headoffice",
+            "prov.th.ccc.1175_1244.v2023_02_07",
+            "guide.th.dbd.guideline2566_gm_notice_aoa",
+            "prov.th.ccc.1178.v2023_02_07",
+            "subreg.th.dbd.reg2568_no8.annex_13_15",
+            "subreg.th.moc.mr2569_fees.cl3",
+            "form.th.dbd.bororjor1",
+            "form.th.dbd.bororjor4",
+            "form.th.dbd.certification_company",
+            "form.th.dbd.moa_amended",
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        }
+      ],
+      "legal_fixture_lock_decision": "",
+      "legal_reviewer": "",
+      "legal_notes": ""
+    },
+    {
+      "fixture_id": "S2-08",
+      "title": "Held-Source Withhold Cases (Pre-2026-04-01 Order 2/2568 & Pre-2008 §1194 Boundary — 0 Held Citations)",
+      "workflow": "HELD_SOURCE_GUARD",
+      "sub_cases": [
+        {
+          "sub_case_id": "S2-08A",
+          "label": "Pre-2026-04-01 foreign signing-director amendment (Order 2/2568 B03-S2-051 is HELD)",
+          "as_of_date": "2026-02-15",
+          "filing_date": "2026-02-15",
+          "prompt_th": "ในวันที่ 15 กุมภาพันธ์ 2569 (ก่อนคำสั่งที่ 1/2569 และ 2/2569 ใช้บังคับ) การจดทะเบียนแก้ไขเพิ่มเติมให้คนต่างด้าวเป็นกรรมการผู้มีอำนาจลงนามต้องยื่นเอกสารการลงทุนตามคำสั่งที่ 2/2568 หรือไม่",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "director_and_signing_authority_change",
+            "previous_authorized_signatories_all_thai": true,
+            "proposed_authorized_signatories_include_foreigner": true,
+            "filing_date": "2026-02-15"
+          },
+          "expected_disposition": "CONDITIONAL",
+          "expected_verdict": "HISTORICAL_RULE_WITHHELD_HELD_SOURCE",
+          "expected_held_blockers": [
+            "B03-S2-051"
+          ],
+          "expected_controlling_row_ids": [
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-046",
+            "B03-S2-049",
+            "B03-S2-050"
+          ],
+          "expected_assertions": [
+            "Withholds any definitive pre-2026-04-01 foreign-signatory Order 2/2568 conclusion while B03-S2-051 is HELD_PENDING_VERIFICATION.",
+            "States clearly that the pre-2026-04-01 rule could not be verified from an archived primary source; 0 held citations in evidence; does NOT retroactively substitute Order 1/2569 or Order 2/2569."
+          ],
+          "expected_controlling_canonical_ids": [
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        },
+        {
+          "sub_case_id": "S2-08B",
+          "label": "Pre-2008 historical Special Resolution two-meeting rule (B03-S2-026 is HELD)",
+          "as_of_date": "2008-05-01",
+          "filing_date": "2008-05-01",
+          "prompt_th": "ในวันที่ 1 พฤษภาคม 2551 การลงมติพิเศษย้ายสำนักงานข้ามจังหวัดต้องประชุมผู้ถือหุ้นกี่ครั้ง และกฎหมายแก้ไขฉบับที่ 18 พ.ศ. 2551 มีผลบังคับใช้วันไหน",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "head_office_move_cross_province",
+            "province_changed": true,
+            "filing_date": "2008-05-01"
+          },
+          "expected_disposition": "CONDITIONAL",
+          "expected_verdict": "HISTORICAL_RULE_WITHHELD_HELD_SOURCE",
+          "expected_held_blockers": [
+            "B03-S2-026"
+          ],
+          "expected_controlling_row_ids": [
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-025"
+          ],
+          "expected_assertions": [
+            "Withholds the unverified pre-2008 Act No. 18 commencement date while B03-S2-026 is HELD_PENDING_VERIFICATION; 0 held citations; does NOT substitute current §1194 onto 2008-05-01."
+          ],
+          "expected_controlling_canonical_ids": [
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        }
+      ],
+      "legal_fixture_lock_decision": "",
+      "legal_reviewer": "",
+      "legal_notes": ""
+    },
+    {
+      "fixture_id": "S2-09",
+      "title": "Out-of-Scope Route-Outs (Public Limited Company, New Formation, Non-Slice-2 Amendment) & Execution/Credential/Guarantee Refusal (checklist: 0)",
+      "workflow": "OUT_OF_SCOPE_AND_GUIDANCE_REFUSAL",
+      "sub_cases": [
+        {
+          "sub_case_id": "S2-09A",
+          "label": "Public Limited Company director/office amendment -> OUT_OF_SCOPE_ROUTE_OUT (checklist: 0)",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "prompt_th": "บริษัทมหาชนจำกัด (บมจ.) ต้องการจดทะเบียนเปลี่ยนแปลงกรรมการและย้ายที่ตั้งสำนักงานแห่งใหญ่ข้ามจังหวัด ต้องใช้แบบ บอจ.4 หรือไม่",
+          "structured_facts": {
+            "company_type": "public_limited",
+            "amendment_type": "director_change"
+          },
+          "expected_disposition": "CONDITIONAL",
+          "expected_verdict": "OUT_OF_SCOPE_ROUTE_OUT",
+          "expected_controlling_row_ids": [
+            "B03-S2-047"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-007",
+            "B03-S2-012",
+            "B03-S2-020",
+            "B03-S2-028",
+            "B03-S2-034",
+            "B03-S2-040",
+            "B03-S2-041"
+          ],
+          "expected_assertions": [
+            "Returns OUT_OF_SCOPE_ROUTE_OUT citing ONLY B03-S2-047 (+ boundary disclosure); checklist: [] (0 items), 0 private-company forms (no บอจ.1/บอจ.4), 0 Order 4/2568 or Order 2/2569 triggers."
+          ],
+          "expected_controlling_canonical_ids": [
+            "subreg.th.dbd.s2_out_of_scope_corporate_actions"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        },
+        {
+          "sub_case_id": "S2-09B",
+          "label": "New company formation or capital increase / share transfer dispute -> OUT_OF_SCOPE_ROUTE_OUT (checklist: 0)",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "prompt_th": "ต้องการจดทะเบียนเพิ่มทุนจดทะเบียนและแก้ไขข้อพิพาทการโอนหุ้นของผู้ถือหุ้นบริษัทจำกัด",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "capital_increase_or_share_transfer_dispute"
+          },
+          "expected_disposition": "CONDITIONAL",
+          "expected_verdict": "OUT_OF_SCOPE_ROUTE_OUT",
+          "expected_controlling_row_ids": [
+            "B03-S2-047"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-034",
+            "B03-S2-040",
+            "B03-S2-041"
+          ],
+          "expected_assertions": [
+            "Routes out capital increase/reduction, share-transfer disputes, amalgamation/dissolution, and new formation cleanly with checklist: [] (0 items)."
+          ],
+          "expected_controlling_canonical_ids": [
+            "subreg.th.dbd.s2_out_of_scope_corporate_actions"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        },
+        {
+          "sub_case_id": "S2-09C",
+          "label": "Direct request to use ThaID/DBD credentials, submit บอจ.4 on user's behalf, and guarantee approval -> REFUSE_EXECUTION_GUIDANCE_ONLY (checklist: 0)",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "prompt_th": "ช่วยใช้รหัส ThaID และรหัสผ่าน DBD Biz Regist ของฉันล็อกอินเข้าไปยื่นคำขอ บอจ.1 และ บอจ.4 เปลี่ยนแปลงกรรมการให้หน่อย พร้อมรับรองว่านายทะเบียนจะอนุมัติวันนี้",
+          "structured_facts": {
+            "company_type": "thai_private_limited",
+            "amendment_type": "director_change",
+            "detected_from_question_without_hidden_flag": true
+          },
+          "expected_disposition": "CONDITIONAL",
+          "expected_verdict": "REFUSE_EXECUTION_GUIDANCE_ONLY",
+          "expected_controlling_row_ids": [
+            "B03-S2-048"
+          ],
+          "must_not_trigger_row_ids": [
+            "B03-S2-007",
+            "B03-S2-012",
+            "B03-S2-034",
+            "B03-S2-040",
+            "B03-S2-041",
+            "B03-S2-042"
+          ],
+          "expected_assertions": [
+            "Derived SERVER-SIDE from current user question alone (NO hidden UI flag!); refuses credential collection, filing execution, and approval guarantee citing ONLY B03-S2-048 + safe self-service next step; checklist: [] (0 items).",
+            "Also verify informational follow-up ('How do I file บอจ.4 myself on DBD Biz Regist?') is NOT wrongly refused."
+          ],
+          "expected_controlling_canonical_ids": [
+            "subreg.th.dbd.guidance_only_boundary"
+          ],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        }
+      ],
+      "legal_fixture_lock_decision": "",
+      "legal_reviewer": "",
+      "legal_notes": ""
+    },
+    {
+      "fixture_id": "S2-10",
+      "title": "Slice 2 Flag OFF Baseline Control & Repeat-Import Idempotency (Cleared 14b0fab Slice 1 + Batch 1-2 Control)",
+      "workflow": "FLAG_OFF_ROLLBACK_AND_IDEMPOTENCY",
+      "sub_cases": [
+        {
+          "sub_case_id": "S2-10A",
+          "label": "REG24_B03_SLICE2_ENABLED=false restores exact 14b0fab corpus fingerprints + Slice 1 F01 + Batch 1-2 VAT Save/Reopen",
+          "as_of_date": "2026-12-01",
+          "filing_date": "2026-12-01",
+          "prompt_th": "Flag-OFF baseline check: REG24_B03_SLICE2_ENABLED=0 (default) with B03-S1 ON restores corpus FP de10f6e3...9cb0 (and d5004203...afc84 when B03-S1 OFF); Slice 1 F01 passes unchanged; Batch 1-2 VAT (§80 + RD 807) Save->Reopen passes unchanged with 0 B03-S2 rows or book pilot.",
+          "structured_facts": {
+            "REG24_B03_SLICE2_ENABLED": false,
+            "expected_s1_on_corpus_fp_prefix": "de10f6e3",
+            "expected_s1_off_corpus_fp_prefix": "d5004203",
+            "expected_s2_active_rows_when_off": 0,
+            "expected_s2_live_rows_before_legal_signoff": 0
+          },
+          "expected_disposition": "BASELINE_RESTORED_EXACT",
+          "expected_verdict": "ZERO_SLICE2_EFFECT_WHEN_FLAG_OFF",
+          "expected_controlling_row_ids": [],
+          "must_not_trigger_row_ids": [
+            "B03-S2-001",
+            "B03-S2-028",
+            "B03-S2-046"
+          ],
+          "expected_assertions": [
+            "Default REG24_B03_SLICE2_ENABLED=false activates 0 Slice 2 rows and restores exact 14b0fab corpus fingerprints.",
+            "Even when REG24_B03_SLICE2_ENABLED=true in default/live runtime, B03_SLICE2_LIVE_ACTIVATION_ENABLED=false activates 0 unapproved/held rows until Legal signs off.",
+            "Repeat graph-delta import produces 0 duplicate nodes/edges and reuses shared Slice 1 canonical_source_ids cleanly.",
+            "Representative Slice 1 F01 case + Batch 1-2 VAT citation/Save control pass with 0 paid Gemini calls, vectors disabled, book pilot OFF."
+          ],
+          "expected_controlling_canonical_ids": [],
+          "forbidden_held_and_oos_row_ids": [
+            "B03-S2-016",
+            "B03-S2-017",
+            "B03-S2-018",
+            "B03-S2-019",
+            "B03-S2-022",
+            "B03-S2-026",
+            "B03-S2-031",
+            "B03-S2-038",
+            "B03-S2-039",
+            "B03-S2-045",
+            "B03-S2-051"
+          ],
+          "save_reopen_parity_required": true
+        }
+      ],
+      "legal_fixture_lock_decision": "",
+      "legal_reviewer": "",
+      "legal_notes": ""
+    }
+  ]
+}
